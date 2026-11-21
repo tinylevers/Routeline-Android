@@ -1,0 +1,42 @@
+# Workspace & OS
+.DS_Store
+.label.toml
+Scratch/
+
+# Derived / local data (maps, feeds, timetables, punctuality outputs)
+data/
+app/src/main/assets/maps/
+app/src/main/assets/seed/
+app/src/main/assets/punctuality/
+
+# Gradle & Android build outputs
+.gradle/
+build/
+*/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+
+# Signing & secrets
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.kotlin/
+
+# Logs & dumps
+*.log
+*.hprof
+hs_err_pid*
