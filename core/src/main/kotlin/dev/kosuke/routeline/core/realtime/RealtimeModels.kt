@@ -33,7 +33,27 @@ data class StopPrediction(
     val departureDelay: Int?,
     val scheduleRelationship: String = "",
     val skipped: Boolean,
-)
+) {
+    /** Positional compatibility constructor matching `(stopId, sequence, arrival, departure, arrivalDelay, departureDelay, skipped)`. */
+    constructor(
+        stopId: String,
+        sequence: Int?,
+        arrival: Instant?,
+        departure: Instant?,
+        arrivalDelay: Int?,
+        departureDelay: Int?,
+        skipped: Boolean,
+    ) : this(
+        sequence = sequence,
+        stopId = stopId,
+        arrival = arrival,
+        departure = departure,
+        arrivalDelay = arrivalDelay,
+        departureDelay = departureDelay,
+        scheduleRelationship = "",
+        skipped = skipped,
+    )
+}
 
 /** Decoded GTFS-Realtime trip update containing per-stop predictions. */
 data class TripPrediction(

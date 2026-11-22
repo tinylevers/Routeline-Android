@@ -8,7 +8,9 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import java.time.Instant
 import java.time.OffsetDateTime
+import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 internal fun safePlusSeconds(instant: Instant, seconds: Long): Instant {
     if (seconds == 0L) return instant
@@ -27,6 +29,39 @@ internal fun safePlusSeconds(instant: Instant, seconds: Long): Instant {
 
 internal fun safeMinusSeconds(instant: Instant, seconds: Long): Instant =
     if (seconds == Long.MIN_VALUE) Instant.MAX else safePlusSeconds(instant, -seconds)
+
+internal fun safePlusSecondsDouble(instant: Instant, seconds: Double): Instant {
+    if (seconds.isNaN()) return instant
+    if (seconds == Double.POSITIVE_INFINITY) return Instant.MAX
+    if (seconds == Double.NEGATIVE_INFINITY) return Instant.MIN
+    if (seconds == 0.0) return instant
+
+    val maxHeadroom = (Instant.MAX.epochSecond - instant.epochSecond).toDouble() +
+        (Instant.MAX.nano - instant.nano) / 1_000_000_000.0
+    if (seconds >= maxHeadroom) return Instant.MAX
+    val minHeadroom = (Instant.MIN.epochSecond - instant.epochSecond).toDouble() +
+        (Instant.MIN.nano - instant.nano) / 1_000_000_000.0
+    if (seconds <= minHeadroom) return Instant.MIN
+
+    val floored = floor(seconds)
+    var whole = floored.toLong()
+    var nanos = ((seconds - floored) * 1_000_000_000.0).roundToLong()
+    if (nanos >= 1_000_000_000L) {
+        whole += 1L
+        nanos -= 1_000_000_000L
+    } else if (nanos < 0L) {
+        nanos = 0L
+    }
+    val shifted = safePlusSeconds(instant, whole)
+    if (nanos == 0L) return shifted
+    return if (shifted.epochSecond == Instant.MAX.epochSecond && shifted.nano + nanos > Instant.MAX.nano) {
+        Instant.MAX
+    } else {
+        shifted.plusNanos(nanos)
+    }
+}
+
+internal fun normalizeZero(value: Double): Double = if (value == 0.0) 0.0 else value
 
 internal fun secondsBetween(from: Instant, to: Instant): Double =
     (to.epochSecond - from.epochSecond).toDouble() +
