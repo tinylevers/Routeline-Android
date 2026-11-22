@@ -149,13 +149,11 @@ data class ServiceDate(val value: Int) : Comparable<ServiceDate> {
 /** Coarse day classification used by schedule and punctuality lookups. */
 enum class DayType(val rawValue: Int) {
     WEEKDAY(0),
-    SATURDAY(1),
-    SUNDAY(2);
+    WEEKEND(1);
 
     companion object {
         fun from(date: ServiceDate, zoneId: ZoneId): DayType = when (date.weekdayIndex(zoneId)) {
-            5 -> SATURDAY
-            6 -> SUNDAY
+            5, 6 -> WEEKEND
             else -> WEEKDAY
         }
     }

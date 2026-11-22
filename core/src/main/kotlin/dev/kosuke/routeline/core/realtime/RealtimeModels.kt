@@ -31,7 +31,7 @@ data class StopPrediction(
     val departure: Instant?,
     val arrivalDelay: Int?,
     val departureDelay: Int?,
-    val scheduleRelationship: String,
+    val scheduleRelationship: String = "",
     val skipped: Boolean,
 )
 
@@ -42,9 +42,11 @@ data class TripPrediction(
     val routeId: String,
     val directionId: Int?,
     val startDate: String,
+    val startTime: String = "",
     val scheduleRelationship: String,
     val vehicleId: String,
     val timestamp: Instant?,
+    val delay: Int? = null,
     val stops: List<StopPrediction>,
 )
 
@@ -62,23 +64,29 @@ data class AlertPeriod(
 
 /** Decoded GTFS-Realtime service alert. */
 data class ServiceAlert(
-    val id: String,
+    val entityId: String,
     val header: String,
     val detail: String,
-    val cause: String,
+    val cause: String = "",
     val effect: String,
     val url: String?,
-    val periods: List<AlertPeriod>,
+    val activePeriods: List<AlertPeriod>,
     val routeIds: List<String>,
     val stopIds: List<String>,
 ) {
+    /** Stable entity identifier matching [entityId]. */
+    val id: String get() = entityId
+
+    /** Alias for [activePeriods] retained for compatibility. */
+    val periods: List<AlertPeriod> get() = activePeriods
+
     /** True if no periods are specified or [at] falls inside at least one period. */
     fun isActive(at: Instant): Boolean =
-        periods.isEmpty() || periods.any { at in it }
+        activePeriods.isEmpty() || activePeriods.any { at in it }
 
     /** True if not currently active and at least one valid period starts strictly after [at]. */
     fun isUpcoming(at: Instant): Boolean =
-        !isActive(at) && periods.any { period ->
+        !isActive(at) && activePeriods.any { period ->
             val start = period.start ?: return@any false
             start.isAfter(at) && (period.end == null || !period.end.isBefore(start))
         }

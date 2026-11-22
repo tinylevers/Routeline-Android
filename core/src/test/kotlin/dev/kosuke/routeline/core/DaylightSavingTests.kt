@@ -69,6 +69,69 @@ class DaylightSavingTests {
     }
 
     @Test
+    fun aBusAtItsTimetableTimeIsNotAnHourLate(@TempDir tempDir: Path) {
+        val sched = schedule(tempDir, first = "14:00:00", second = "14:10:00")
+        val scheduled = sched.scheduledArrival("t", 2, ServiceDate(20_261_101))!!
+        val prediction = TripPrediction(
+            entityId = "1",
+            tripId = "t",
+            routeId = "R",
+            directionId = null,
+            startDate = "",
+            startTime = "",
+            scheduleRelationship = "SCHEDULED",
+            vehicleId = "1",
+            timestamp = null,
+            delay = null,
+            stops = listOf(
+                StopPrediction(
+                    stopId = "s1",
+                    sequence = 2,
+                    arrival = scheduled.plusSeconds(120),
+                    arrivalDelay = null,
+                    departure = null,
+                    departureDelay = null,
+                    skipped = false,
+                ),
+            ),
+        )
+        val vehicle = VehicleSample(
+            entityId = "1",
+            vehicleId = "1",
+            label = "",
+            tripId = "t",
+            routeId = "R",
+            directionId = null,
+            startDate = "",
+            latitude = 43.0,
+            longitude = -89.39,
+            bearing = null,
+            speed = null,
+            timestamp = null,
+            currentStopSequence = null,
+            stopId = "",
+        )
+        val now = utc(2026, 11, 1, 20, 5) // 14:05 on the wall
+        val delay = ServiceStatusBuilder.delay(vehicle, prediction, sched, now)
+        assertEquals(120.0, delay)
+    }
+
+    @Test
+    fun theBoardListsTheTripAtItsWallClockTimeToo(@TempDir tempDir: Path) {
+        val sched = schedule(tempDir, first = "14:00:00", second = "14:10:00")
+        val now = utc(2026, 11, 1, 19, 55) // 13:55 on the wall
+        val list = Arrivals.upcoming(
+            schedule = sched,
+            stopId = "s0",
+            now = now,
+            predictions = emptyList(),
+            vehicles = emptyList(),
+        )
+        assertEquals(listOf(utc(2026, 11, 1, 20)), list.map { it.scheduled })
+        assertEquals(5, list.first().minutes(now))
+    }
+
+    @Test
     fun aTimetableTimeOnTheDayTheClocksGoForwardIsTheWallClockTime(@TempDir tempDir: Path) {
         val sched = schedule(tempDir, first = "08:00:00", second = "08:10:00")
         // 2027-03-14 08:10 on the wall is CDT (UTC-5): 13:10 UTC.
@@ -99,9 +162,10 @@ class DaylightSavingTests {
     @Test
     fun todayIsTheDateOnTheWall() {
         assertEquals(20_270_313, ServiceDate.from(utc(2027, 3, 14, 5, 30), chicago).value) // 23:30 CST on Saturday
-        assertEquals(DayType.SATURDAY, DayType.from(ServiceDate.from(utc(2027, 3, 14, 5, 30), chicago), chicago))
+        assertEquals(DayType.WEEKEND, DayType.from(ServiceDate.from(utc(2027, 3, 14, 5, 30), chicago), chicago))
+        assertEquals(DayType.WEEKDAY, DayType.from(ServiceDate.from(utc(2027, 3, 13, 5, 30), chicago), chicago)) // Friday
         assertEquals(20_270_314, ServiceDate.from(utc(2027, 3, 14, 8, 0), chicago).value) // 03:00 CDT, just after jump
-        assertEquals(DayType.SUNDAY, DayType.from(ServiceDate.from(utc(2027, 3, 14, 8, 0), chicago), chicago))
+        assertEquals(DayType.WEEKEND, DayType.from(ServiceDate.from(utc(2027, 3, 14, 8, 0), chicago), chicago))
         assertEquals(20_261_101, ServiceDate.from(utc(2026, 11, 1, 6, 30), chicago).value) // 01:30 CDT (first)
         assertEquals(20_261_101, ServiceDate.from(utc(2026, 11, 1, 7, 30), chicago).value) // 01:30 CST (second)
         assertEquals(20_261_101, ServiceDate.from(utc(2026, 11, 2, 5, 59), chicago).value) // 23:59 CST

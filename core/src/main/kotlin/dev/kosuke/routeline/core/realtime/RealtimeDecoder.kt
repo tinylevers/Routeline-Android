@@ -103,9 +103,11 @@ object RealtimeDecoder {
             routeId = trip.routeId,
             directionId = if (trip.hasDirectionId()) trip.directionId else null,
             startDate = trip.startDate,
+            startTime = if (trip.hasStartTime()) trip.startTime else "",
             scheduleRelationship = if (trip.hasScheduleRelationship()) trip.scheduleRelationship.name else "",
             vehicleId = desc?.id ?: "",
             timestamp = positiveTimestamp(update.hasTimestamp(), update.timestamp),
+            delay = if (update.hasDelay()) update.delay else null,
             stops = stops,
         )
     }
@@ -134,13 +136,13 @@ object RealtimeDecoder {
         val url = if (alert.hasUrl()) parseValidUri(translatedText(alert.url)) else null
 
         return ServiceAlert(
-            id = entityId,
+            entityId = entityId,
             header = if (alert.hasHeaderText()) translatedText(alert.headerText) else "",
             detail = if (alert.hasDescriptionText()) translatedText(alert.descriptionText) else "",
             cause = if (alert.hasCause()) alert.cause.name else "",
             effect = if (alert.hasEffect()) alert.effect.name else "",
             url = url,
-            periods = periods,
+            activePeriods = periods,
             routeIds = routes.toList(),
             stopIds = stops.toList(),
         )
