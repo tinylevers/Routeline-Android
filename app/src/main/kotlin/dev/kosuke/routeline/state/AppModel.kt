@@ -1,0 +1,1141 @@
+package dev.kosuke.routeline.state
+
+import android.annotation.SuppressLint
+import android.app.Application
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
+import android.os.SystemClock
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import dev.kosuke.routeline.core.Arrival
+import dev.kosuke.routeline.core.Arrivals
+import dev.kosuke.routeline.core.BusNextTrip
+import dev.kosuke.routeline.core.Coordinate
+import dev.kosuke.routeline.core.DataKind
+import dev.kosuke.routeline.core.DataUsage
+import dev.kosuke.routeline.core.FleetCounts
+import dev.kosuke.routeline.core.NextTrip
+import dev.kosuke.routeline.core.PollingPolicy
+import dev.kosuke.routeline.core.PredictionRefresh
+import dev.kosuke.routeline.core.PublishLag
+import dev.kosuke.routeline.core.PunctualityTable
+import dev.kosuke.routeline.core.RealtimeClient
+import dev.kosuke.routeline.core.RealtimeFeed
+import dev.kosuke.routeline.core.RouteNetwork
+import dev.kosuke.routeline.core.Schedule
+import dev.kosuke.routeline.core.ServiceAlert
+import dev.kosuke.routeline.core.ServiceDate
+import dev.kosuke.routeline.core.ServiceStatus
+import dev.kosuke.routeline.core.ServiceStatusBuilder
+import dev.kosuke.routeline.core.StopCodes
+import dev.kosuke.routeline.core.TripPrediction
+import dev.kosuke.routeline.core.TripStopEta
+import dev.kosuke.routeline.core.VehicleSample
+import dev.kosuke.routeline.core.distanceFromRoute
+import dev.kosuke.routeline.map.BusAnimator
+import dev.kosuke.routeline.map.CameraRequest
+import dev.kosuke.routeline.map.DrawnBus
+import dev.kosuke.routeline.map.FocusRules
+import dev.kosuke.routeline.map.IdleMark
+import dev.kosuke.routeline.map.MapDefaults
+import dev.kosuke.routeline.map.MapFocus
+import dev.kosuke.routeline.map.MapOverlay
+import dev.kosuke.routeline.map.MapOverlayData
+import dev.kosuke.routeline.map.MapPreferences
+import dev.kosuke.routeline.map.MapTap
+import dev.kosuke.routeline.map.OverlayStore
+import dev.kosuke.routeline.support.AndroidNetworkMonitor
+import dev.kosuke.routeline.support.DataMeter
+import dev.kosuke.routeline.support.LiveStatusText
+import dev.kosuke.routeline.support.NetworkStatusClassifier
+import dev.kosuke.routeline.support.OkHttpTransport
+import dev.kosuke.routeline.support.Preferences
+import dev.kosuke.routeline.support.PreferencesStore
+import dev.kosuke.routeline.support.SharedPrefsKeyValueStore
+import dev.kosuke.routeline.support.safeSecondsBetween
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.Instant
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.roundToInt
+
+/** Active bottom detail sheet displayed over the map. */
+sealed class ActiveSheet {
+    data class Stop(
+        val stopId: String,
+        val showFullTimetable: Boolean = false,
+        val showHiddenRoutes: Boolean = false,
+    ) : ActiveSheet()
+
+    data class Bus(
+        val vehicleId: String,
+        val returnToStopId: String? = null,
+    ) : ActiveSheet()
+
+    data class Trip(
+        val tripId: String,
+        val serviceDate: ServiceDate,
+        val returnToStopId: String? = null,
+    ) : ActiveSheet()
+}
+
+/** Complete observable UI state emitted by [AppModel]. */
+data class AppUiState(
+    val isLoadingSchedule: Boolean = true,
+    val schedule: Schedule? = null,
+    val overlay: MapOverlay? = null,
+    val punctuality: PunctualityTable = PunctualityTable.EMPTY,
+    val preferences: Preferences = Preferences(),
+    val dataUsage: DataUsage = DataUsage(),
+    val isOnline: Boolean = true,
+    val isMetered: Boolean = false,
+    val isDataSaver: Boolean = false,
+    val vehicles: List<VehicleSample> = emptyList(),
+    val drawnBuses: List<DrawnBus> = emptyList(),
+    val idleBuses: List<IdleMark> = emptyList(),
+    val predictions: List<TripPrediction> = emptyList(),
+    val alerts: List<ServiceAlert> = emptyList(),
+    val serviceStatus: ServiceStatus? = null,
+    val fleetCounts: FleetCounts = FleetCounts(),
+    val vehicleDelays: Map<String, Double> = emptyMap(),
+    val nextTripsByVehicle: Map<String, NextTrip> = emptyMap(),
+    val offRouteVehicleIds: Set<String> = emptySet(),
+    val alertRoutes: Set<String> = emptySet(),
+    val feedTimestamp: Instant? = null,
+    val lastVehicleSuccessAt: Instant? = null,
+    val lastPredictionSuccessAt: Instant? = null,
+    val feedAgeSeconds: Double? = null,
+    val isFeedFailing: Boolean = false,
+    val feedErrorMessage: String? = null,
+    val statusPillText: String = "Connecting\u2026",
+    val focus: MapFocus = MapFocus(),
+    val activeSheet: ActiveSheet? = null,
+    val dockedStopId: String? = null,
+    val dockedVehicleId: String? = null,
+    val routeChooserCandidates: List<String> = emptyList(),
+    val showLiveSummary: Boolean = false,
+    val showDataSettings: Boolean = false,
+    val stopBoardEarlierSeconds: Long = 0L,
+    val stopBoardWindowSeconds: Long = 3L * 3_600L,
+    val cameraRequest: CameraRequest? = null,
+    val now: Instant = Instant.now(),
+)
+
+/**
+ * Core application state holder managing static GTFS loading, `OverlayStore` caching,
+ * fast vehicle position polling with `PublishLag` + 30s watchdog, separate non-blocking
+ * prediction/alert polling, `BusAnimator`, sheet/dock navigation, and `DataMeter`.
+ */
+class AppModel(
+    context: Context,
+    private val scope: CoroutineScope,
+) {
+    private val appContext = context.applicationContext
+    private val kvStore = SharedPrefsKeyValueStore(appContext)
+    val preferencesStore = PreferencesStore(kvStore)
+    val dataMeter = DataMeter(kvStore)
+    val networkMonitor = AndroidNetworkMonitor(appContext)
+    val busAnimator = BusAnimator()
+
+    private val overlayStore = OverlayStore(appContext.filesDir)
+    private val transport = OkHttpTransport()
+    private val publishLag = PublishLag()
+    private val cameraReqCounter = AtomicLong(1L)
+
+    private val realtimeClient = RealtimeClient(
+        transport = transport,
+        onTransfer = { feed, bytes ->
+            dataMeter.record(
+                kind = DataKind.from(feed),
+                bytes = bytes,
+                metered = networkMonitor.isMetered.value,
+            )
+        },
+    )
+
+    private val _uiState = MutableStateFlow(
+        AppUiState(
+            preferences = preferencesStore.values,
+            dataUsage = dataMeter.usage,
+            isOnline = networkMonitor.isOnline.value,
+            isMetered = networkMonitor.isMetered.value,
+            isDataSaver = networkMonitor.isDataSaver.value,
+        ),
+    )
+    val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
+
+    private val recomputeMutex = Mutex()
+    private var vehiclePollJob: Job? = null
+    private var slowPollJob: Job? = null
+    private var watchdogJob: Job? = null
+    private var nextVehiclePollDeadlineMs: Long = Long.MAX_VALUE
+    private var lastAlertFetchElapsedMs: Long = 0L
+    private var lastPredictionFetchElapsedMs: Long = 0L
+    private var learnedFeedPeriodSeconds: Double = 30.0
+    private var lastObservedFeedTimestamp: Instant? = null
+    private var isPausedInBackground: Boolean = false
+
+    init {
+        observeStores()
+        loadInitialData()
+        startPollingLoops()
+    }
+
+    private fun observeStores() {
+        scope.launch {
+            var lastPrefs = preferencesStore.values
+            preferencesStore.flow.collect { prefs ->
+                _uiState.update { it.copy(preferences = prefs) }
+                if (prefs != lastPrefs) {
+                    val slowChanged = prefs.saveMobileData != lastPrefs.saveMobileData ||
+                        prefs.predictionsOnWiFi != lastPrefs.predictionsOnWiFi ||
+                        prefs.predictionsOnMobile != lastPrefs.predictionsOnMobile
+                    val vehicleChanged = prefs.updateInterval != lastPrefs.updateInterval
+                    val animChanged = prefs.estimateBusPositions != lastPrefs.estimateBusPositions ||
+                        prefs.smoothBusMovement != lastPrefs.smoothBusMovement
+                    lastPrefs = prefs
+
+                    if (!isPausedInBackground) {
+                        if (slowChanged) restartSlowLoop()
+                        if (vehicleChanged) restartVehicleLoop()
+                    }
+                    if (animChanged) {
+                        scope.launch { recomputeDerivedRealtime() }
+                    }
+                }
+            }
+        }
+        scope.launch {
+            dataMeter.flow.collect { usage ->
+                _uiState.update { it.copy(dataUsage = usage) }
+            }
+        }
+        scope.launch {
+            var wasOnline = networkMonitor.isOnline.value
+            networkMonitor.isOnline.collect { online ->
+                val becameOnline = !wasOnline && online
+                wasOnline = online
+                _uiState.update { state ->
+                    val next = state.copy(isOnline = online)
+                    next.copy(statusPillText = computePillText(next))
+                }
+                if (becameOnline && !isPausedInBackground) {
+                    restartVehicleLoop()
+                }
+            }
+        }
+        scope.launch {
+            networkMonitor.isMetered.collect { metered ->
+                _uiState.update { it.copy(isMetered = metered) }
+            }
+        }
+        scope.launch {
+            networkMonitor.isDataSaver.collect { saver ->
+                _uiState.update { it.copy(isDataSaver = saver) }
+            }
+        }
+    }
+
+    private fun loadInitialData() {
+        scope.launch(Dispatchers.Default) {
+            // 1. Instant cached map overlay if available
+            val cachedOverlay = overlayStore.load()
+            if (cachedOverlay != null) {
+                _uiState.update { it.copy(overlay = cachedOverlay) }
+            }
+
+            // 2. Load punctuality table from assets if available
+            val punctuality = loadPunctualityFromAssets()
+            _uiState.update { it.copy(punctuality = punctuality) }
+
+            // 3. Extract seed GTFS zip if missing and parse Schedule
+            val gtfsZip = File(appContext.filesDir, "mmt_gtfs.zip")
+            ensureSeedGtfsExtracted(gtfsZip)
+
+            val schedule = try {
+                if (gtfsZip.isFile && gtfsZip.length() > 0L) {
+                    Schedule.loadZip(gtfsZip.toPath())
+                } else {
+                    null
+                }
+            } catch (_: Exception) {
+                null
+            }
+
+            if (schedule != null) {
+                val overlay = if (cachedOverlay != null &&
+                    cachedOverlay.data.feedVersion == schedule.feedVersion &&
+                    !cachedOverlay.isOutdated
+                ) {
+                    cachedOverlay
+                } else {
+                    val network = RouteNetwork.from(schedule)
+                    val builtData = MapOverlayData.fromSchedule(schedule, network)
+                    overlayStore.save(builtData)
+                    MapOverlay(builtData)
+                }
+
+                _uiState.update { state ->
+                    state.copy(
+                        isLoadingSchedule = false,
+                        schedule = schedule,
+                        overlay = overlay,
+                    )
+                }
+                recomputeDerivedRealtime()
+            } else {
+                _uiState.update { it.copy(isLoadingSchedule = false) }
+            }
+
+            // 4. Conditional background timetable update check
+            checkTimetableUpdate(gtfsZip, schedule)
+        }
+    }
+
+    private fun loadPunctualityFromAssets(): PunctualityTable = try {
+        appContext.assets.open("punctuality/punctuality.json")
+            .bufferedReader(Charsets.UTF_8)
+            .use { PunctualityTable.decodeJson(it.readText()) }
+    } catch (_: Exception) {
+        PunctualityTable.EMPTY
+    }
+
+    private fun ensureSeedGtfsExtracted(targetZip: File) {
+        if (targetZip.isFile && targetZip.length() > 0L) return
+        try {
+            targetZip.parentFile?.mkdirs()
+            val tmp = File(targetZip.parentFile, "${targetZip.name}.seed.tmp")
+            appContext.assets.open("seed/mmt_gtfs.zip").use { input ->
+                tmp.outputStream().buffered().use { output ->
+                    input.copyTo(output, bufferSize = 64 * 1024)
+                }
+            }
+            if (!tmp.renameTo(targetZip)) {
+                tmp.copyTo(targetZip, overwrite = true)
+                tmp.delete()
+            }
+        } catch (_: Exception) {
+            // Seed asset missing or unreadable.
+        }
+    }
+
+    private suspend fun checkTimetableUpdate(gtfsZip: File, currentSchedule: Schedule?) {
+        val now = Instant.now()
+        val expired = currentSchedule?.feedEnd?.let { end ->
+            val today = ServiceDate.from(now, currentSchedule.timeZone)
+            today > end
+        } ?: (currentSchedule == null)
+
+        val updatedSchedule = try {
+            transport.updateTimetableIfNeeded(
+                targetZip = gtfsZip,
+                store = kvStore,
+                dataMeter = dataMeter,
+                isMetered = networkMonitor.isMetered.value,
+                timetableOnlyOnWiFi = preferencesStore.values.timetableOnlyOnWiFi,
+                expired = expired,
+                forced = false,
+            )
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            null
+        } ?: return
+
+        val network = RouteNetwork.from(updatedSchedule)
+        val builtData = MapOverlayData.fromSchedule(updatedSchedule, network)
+        overlayStore.save(builtData)
+        val newOverlay = MapOverlay(builtData)
+        _uiState.update {
+            it.copy(
+                schedule = updatedSchedule,
+                overlay = newOverlay,
+            )
+        }
+        recomputeDerivedRealtime()
+    }
+
+    private fun startPollingLoops() {
+        if (isPausedInBackground) return
+        restartVehicleLoop()
+        restartSlowLoop()
+        startWatchdogLoop()
+    }
+
+    fun onBackground() {
+        if (!preferencesStore.values.pauseLiveInBackground || isPausedInBackground) return
+        isPausedInBackground = true
+        vehiclePollJob?.cancel()
+        vehiclePollJob = null
+        slowPollJob?.cancel()
+        slowPollJob = null
+        watchdogJob?.cancel()
+        watchdogJob = null
+    }
+
+    fun onForeground() {
+        if (isPausedInBackground) {
+            isPausedInBackground = false
+            startPollingLoops()
+        } else {
+            checkPoll()
+        }
+    }
+
+    /**
+     * Fast vehicle polling loop: NEVER slowed down by `Save mobile data`!
+     */
+    private fun restartVehicleLoop() {
+        if (isPausedInBackground) return
+        vehiclePollJob?.cancel()
+        nextVehiclePollDeadlineMs = SystemClock.elapsedRealtime() + 30_000L
+        vehiclePollJob = scope.launch {
+            while (isActive) {
+                nextVehiclePollDeadlineMs = SystemClock.elapsedRealtime() + 30_000L
+                val waitSec = fetchVehiclesOnce()
+                val waitMs = (waitSec * 1_000.0).roundToInt().coerceIn(2_000, 60_000).toLong()
+                nextVehiclePollDeadlineMs = SystemClock.elapsedRealtime() + maxOf(30_000L, waitMs + 15_000L)
+                delay(waitMs)
+            }
+        }
+    }
+
+    /**
+     * Separate non-blocking slow loop for `TRIPS` predictions and `ALERTS` (> 60s),
+     * respecting Wi-Fi vs metered connection and `Save mobile data`.
+     */
+    private fun restartSlowLoop() {
+        if (isPausedInBackground) return
+        slowPollJob?.cancel()
+        slowPollJob = scope.launch {
+            while (isActive) {
+                val prefs = preferencesStore.values
+                val metered = networkMonitor.isMetered.value
+                val choice = if (metered) prefs.predictionsOnMobile else prefs.predictionsOnWiFi
+                val urgent = _uiState.value.activeSheet != null || _uiState.value.showLiveSummary
+                val slowdown = networkMonitor.slowdown(prefs.saveMobileData)
+                val intervalSec = PollingPolicy.predictionIntervalSeconds(
+                    choice = choice,
+                    urgent = urgent,
+                    slowdown = slowdown,
+                    watching = false,
+                )
+
+                if (intervalSec.isFinite() && intervalSec > 0.0) {
+                    fetchPredictionsAndAlertsOnce()
+                    delay((intervalSec * 1_000.0).roundToInt().coerceIn(15_000, 600_000).toLong())
+                } else {
+                    // Manual mode: check again in 15s in case user changes settings
+                    delay(15_000L)
+                }
+            }
+        }
+    }
+
+    /**
+     * Watchdog checking that the vehicle polling loop has not stalled beyond its expected deadline.
+     */
+    private fun startWatchdogLoop() {
+        if (isPausedInBackground) return
+        watchdogJob?.cancel()
+        watchdogJob = scope.launch {
+            while (isActive) {
+                delay(15_000L)
+                val now = Instant.now()
+                _uiState.update { state ->
+                    val age = state.feedTimestamp?.let { ts ->
+                        safeSecondsBetween(ts, now).takeIf { it.isFinite() }?.coerceAtLeast(0.0)
+                    }
+                    val next = state.copy(now = now, feedAgeSeconds = age)
+                    next.copy(statusPillText = computePillText(next))
+                }
+                checkPoll()
+            }
+        }
+    }
+
+    fun checkPoll() {
+        if (isPausedInBackground) return
+        val nowMs = SystemClock.elapsedRealtime()
+        if (vehiclePollJob?.isActive != true || nowMs > nextVehiclePollDeadlineMs) {
+            restartVehicleLoop()
+        }
+    }
+
+    private suspend fun fetchVehiclesOnce(): Double {
+        val prefs = preferencesStore.values
+        return try {
+            val snap = realtimeClient.fetch(RealtimeFeed.VEHICLES)
+            val referenceNow = snap.serverDate ?: Instant.now()
+            val feedTs = snap.feedTimestamp ?: referenceNow
+            val ageSec = safeSecondsBetween(feedTs, referenceNow).takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+            publishLag.note(ageSec)
+
+            val prevFeedTs = lastObservedFeedTimestamp
+            if (prevFeedTs != null && feedTs.isAfter(prevFeedTs)) {
+                val delta = safeSecondsBetween(prevFeedTs, feedTs)
+                if (delta.isFinite() && delta in 10.0..90.0) {
+                    learnedFeedPeriodSeconds = 0.7 * learnedFeedPeriodSeconds + 0.3 * delta
+                }
+            }
+            lastObservedFeedTimestamp = feedTs
+
+            _uiState.update { state ->
+                state.copy(
+                    vehicles = snap.vehicles,
+                    feedTimestamp = feedTs,
+                    lastVehicleSuccessAt = Instant.now(),
+                    feedAgeSeconds = ageSec,
+                    isFeedFailing = false,
+                    feedErrorMessage = null,
+                    isOnline = true,
+                    now = referenceNow,
+                )
+            }
+            recomputeDerivedRealtime()
+
+            if (prefs.updateInterval > 0) {
+                PollingPolicy.vehicleIntervalSeconds(prefs.updateInterval, publishLag.estimate)
+            } else {
+                val period = learnedFeedPeriodSeconds.coerceIn(15.0, 45.0)
+                val targetAge = period + publishLag.estimate
+                (targetAge - ageSec).coerceIn(3.5, 30.0)
+            }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            val isOffline = NetworkStatusClassifier.isConnectivityError(e) || !networkMonitor.isOnline.value
+            val now = Instant.now()
+            _uiState.update { state ->
+                val age = state.feedTimestamp?.let { ts ->
+                    safeSecondsBetween(ts, now).takeIf { it.isFinite() }?.coerceAtLeast(0.0)
+                }
+                val next = state.copy(
+                    isOnline = !isOffline,
+                    isFeedFailing = !isOffline,
+                    feedErrorMessage = if (isOffline) "Offline" else (e.message ?: "Feed error"),
+                    feedAgeSeconds = age,
+                    now = now,
+                )
+                next.copy(statusPillText = computePillText(next))
+            }
+            10.0
+        }
+    }
+
+    private suspend fun fetchPredictionsAndAlertsOnce(forceAlerts: Boolean = false) {
+        val nowMs = SystemClock.elapsedRealtime()
+        try {
+            val tripSnap = realtimeClient.fetch(RealtimeFeed.TRIPS)
+            lastPredictionFetchElapsedMs = nowMs
+            _uiState.update { state ->
+                state.copy(
+                    predictions = tripSnap.predictions,
+                    lastPredictionSuccessAt = Instant.now(),
+                )
+            }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            // Non-blocking: keep previous predictions if trip update fetch fails
+        }
+
+        if (forceAlerts || lastAlertFetchElapsedMs == 0L || (nowMs - lastAlertFetchElapsedMs) > 60_000L) {
+            try {
+                val alertSnap = realtimeClient.fetch(RealtimeFeed.ALERTS)
+                lastAlertFetchElapsedMs = SystemClock.elapsedRealtime()
+                _uiState.update { state ->
+                    state.copy(alerts = alertSnap.alerts)
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                // Keep previous alerts
+            }
+        }
+
+        recomputeDerivedRealtime()
+    }
+
+    fun ensurePredictions() {
+        val elapsed = SystemClock.elapsedRealtime() - lastPredictionFetchElapsedMs
+        if (lastPredictionFetchElapsedMs == 0L || elapsed > 25_000L) {
+            scope.launch {
+                fetchPredictionsAndAlertsOnce()
+            }
+        }
+    }
+
+    fun refreshNow() {
+        scope.launch {
+            launch { fetchVehiclesOnce() }
+            launch { fetchPredictionsAndAlertsOnce(forceAlerts = true) }
+        }
+    }
+
+    private suspend fun recomputeDerivedRealtime() = withContext(Dispatchers.Default) {
+        recomputeMutex.withLock {
+            val state = _uiState.value
+            val schedule = state.schedule
+            val now = Instant.now()
+            val nowSec = SystemClock.elapsedRealtime() / 1_000.0
+
+            val activeVehicles = state.vehicles.filter { it.tripId.isNotBlank() }
+            val unassignedVehicles = state.vehicles.filter { it.tripId.isBlank() }
+
+            busAnimator.update(
+                vehicles = activeVehicles,
+                schedule = schedule,
+                estimate = state.preferences.estimateBusPositions,
+                smooth = state.preferences.smoothBusMovement,
+                nowSeconds = nowSec,
+                wall = now,
+            )
+            val animFrame = busAnimator.positions(nowSec)
+
+            val status = if (schedule != null) {
+                ServiceStatusBuilder.build(
+                    schedule = schedule,
+                    predictions = state.predictions,
+                    vehicles = state.vehicles,
+                    now = now,
+                )
+            } else {
+                null
+            }
+
+            val delaysMap = HashMap<String, Double>()
+            if (status != null) {
+                for (r in status.routes) {
+                    for (bd in r.busDelays) {
+                        delaysMap[bd.vehicleId] = bd.seconds
+                    }
+                }
+            }
+
+            val focusedRoute = state.focus.routes.singleOrNull()
+            val fleetCounts = if (schedule != null) {
+                ServiceStatusBuilder.fleetCounts(
+                    schedule = schedule,
+                    vehicles = state.vehicles,
+                    vehicleDelays = delaysMap,
+                    routeId = focusedRoute,
+                    directionId = state.focus.direction,
+                    headsign = state.focus.headsign,
+                )
+            } else {
+                FleetCounts(total = activeVehicles.size)
+            }
+
+            val nextTrips = HashMap<String, NextTrip>()
+            val idleList = ArrayList<IdleMark>()
+            if (schedule != null) {
+                for (v in state.vehicles) {
+                    val next = BusNextTrip.of(v, state.predictions, schedule, now)
+                    if (next != null) {
+                        nextTrips[v.id] = next
+                    }
+                }
+                for (v in unassignedVehicles) {
+                    val next = nextTrips[v.id]
+                    val routeShort = next?.routeId?.let { schedule.routes[it]?.shortName ?: it }
+                    val minsUntil = next?.let {
+                        ((it.departure.epochSecond - now.epochSecond) / 60L).toInt().coerceAtLeast(0)
+                    }
+                    idleList.add(
+                        IdleMark(
+                            vehicleId = v.id,
+                            coordinate = Coordinate(v.latitude, v.longitude),
+                            nextRouteShortName = routeShort,
+                            minutesUntilDeparture = minsUntil,
+                        ),
+                    )
+                }
+            }
+
+            val offRouteIds = HashSet<String>()
+            if (schedule != null) {
+                for (v in activeVehicles) {
+                    val dist = schedule.distanceFromRoute(v)
+                    if (dist != null && dist > 75.0) {
+                        offRouteIds.add(v.id)
+                    }
+                }
+            }
+
+            val activeAlerts = state.alerts.filter { it.isActive(now) || it.isUpcoming(now) }
+            val alertRouteIds = activeAlerts.flatMap { it.routeIds }.toSet()
+
+            val ageSec = state.feedTimestamp?.let { ts ->
+                safeSecondsBetween(ts, now).takeIf { it.isFinite() }?.coerceAtLeast(0.0)
+            }
+
+            _uiState.update { cur ->
+                val next = cur.copy(
+                    drawnBuses = animFrame.list,
+                    idleBuses = idleList,
+                    serviceStatus = status,
+                    fleetCounts = fleetCounts,
+                    vehicleDelays = delaysMap,
+                    nextTripsByVehicle = nextTrips,
+                    offRouteVehicleIds = offRouteIds,
+                    alertRoutes = alertRouteIds,
+                    feedAgeSeconds = ageSec,
+                    now = now,
+                )
+                next.copy(statusPillText = computePillText(next))
+            }
+        }
+    }
+
+    private fun computePillText(state: AppUiState): String {
+        val lateFeed = (state.feedAgeSeconds ?: 0.0) > 75.0
+        val busCount = state.serviceStatus?.busesOnRoad ?: state.vehicles.count { it.tripId.isNotBlank() }
+        return LiveStatusText.pill(
+            ageSeconds = state.feedAgeSeconds,
+            buses = busCount,
+            offline = !state.isOnline,
+            failing = state.isFeedFailing,
+            late = lateFeed,
+        )
+    }
+
+    // --- Map Tap & Sheet / Focus / Dock Navigation ---
+
+    fun handleMapTap(tap: MapTap) {
+        when (tap) {
+            is MapTap.Bus -> selectBus(tap.vehicleId, fly = true)
+            is MapTap.Stop -> selectStop(tap.stopId, fly = true)
+            is MapTap.Routes -> {
+                if (tap.routeIds.size == 1) {
+                    focusRoute(tap.routeIds.first(), fit = false)
+                } else if (tap.routeIds.size > 1) {
+                    _uiState.update { it.copy(routeChooserCandidates = tap.routeIds) }
+                }
+            }
+            MapTap.Empty -> {
+                _uiState.update { it.copy(routeChooserCandidates = emptyList()) }
+            }
+        }
+    }
+
+    fun dismissRouteChooser() {
+        _uiState.update { it.copy(routeChooserCandidates = emptyList()) }
+    }
+
+    fun selectStop(stopId: String, fly: Boolean = true) {
+        ensurePredictions()
+        val state = _uiState.value
+        val stop = state.overlay?.stops?.get(stopId)
+        val camReq = if (fly && stop != null) {
+            CameraRequest.FlyTo(
+                id = cameraReqCounter.getAndIncrement(),
+                coordinate = Coordinate(stop.latitude, stop.longitude),
+                zoom = 15.5,
+                bottomInsetDp = 340.0,
+            )
+        } else {
+            state.cameraRequest
+        }
+        _uiState.update { cur ->
+            cur.copy(
+                activeSheet = ActiveSheet.Stop(stopId = stopId),
+                dockedStopId = if (cur.dockedStopId == stopId) null else cur.dockedStopId,
+                stopBoardEarlierSeconds = 0L,
+                stopBoardWindowSeconds = 3L * 3_600L,
+                routeChooserCandidates = emptyList(),
+                cameraRequest = camReq,
+            )
+        }
+    }
+
+    fun selectBus(vehicleId: String, returnToStopId: String? = null, fly: Boolean = true) {
+        ensurePredictions()
+        val state = _uiState.value
+        val vehicle = state.vehicles.firstOrNull { it.id == vehicleId }
+        val schedule = state.schedule
+        val overlay = state.overlay
+
+        val trip = vehicle?.tripId?.let { schedule?.trips?.get(it) }
+        val routeId = trip?.routeId ?: vehicle?.routeId
+        val newFocus = if (routeId != null && routeId.isNotEmpty() && overlay != null) {
+            FocusRules.tripFocus(
+                routeId = routeId,
+                directionId = trip?.directionId ?: vehicle?.directionId,
+                headsign = trip?.headsign,
+                patterns = overlay.network.patterns,
+            )
+        } else {
+            state.focus
+        }
+
+        val camReq = if (fly && vehicle != null) {
+            CameraRequest.FlyTo(
+                id = cameraReqCounter.getAndIncrement(),
+                coordinate = Coordinate(vehicle.latitude, vehicle.longitude),
+                zoom = 15.2,
+                bottomInsetDp = 340.0,
+            )
+        } else {
+            state.cameraRequest
+        }
+
+        _uiState.update { cur ->
+            cur.copy(
+                activeSheet = ActiveSheet.Bus(vehicleId = vehicleId, returnToStopId = returnToStopId),
+                dockedVehicleId = if (cur.dockedVehicleId == vehicleId) null else cur.dockedVehicleId,
+                focus = newFocus,
+                routeChooserCandidates = emptyList(),
+                cameraRequest = camReq,
+            )
+        }
+        scope.launch { recomputeDerivedRealtime() }
+    }
+
+    fun selectTrip(arrival: Arrival, returnToStopId: String? = null) {
+        val vehicle = arrival.vehicle
+        if (vehicle != null) {
+            selectBus(vehicle.id, returnToStopId = returnToStopId, fly = true)
+            return
+        }
+        ensurePredictions()
+        val overlay = _uiState.value.overlay
+        val trip = _uiState.value.schedule?.trips?.get(arrival.tripId)
+        val newFocus = if (overlay != null) {
+            MapFocus(
+                routes = setOf(arrival.routeId),
+                direction = trip?.directionId,
+                headsign = arrival.headsign.takeIf { it.isNotBlank() },
+            )
+        } else {
+            _uiState.value.focus
+        }
+        _uiState.update {
+            it.copy(
+                activeSheet = ActiveSheet.Trip(
+                    tripId = arrival.tripId,
+                    serviceDate = arrival.serviceDate,
+                    returnToStopId = returnToStopId,
+                ),
+                focus = newFocus,
+            )
+        }
+        scope.launch { recomputeDerivedRealtime() }
+    }
+
+    fun focusRoute(
+        routeId: String,
+        directionId: Int? = null,
+        headsign: String? = null,
+        fit: Boolean = true,
+    ) {
+        val state = _uiState.value
+        val overlay = state.overlay ?: return
+        val patterns = overlay.network.patternsOf(routeId, directionId)
+        val matchedPattern = if (headsign != null) {
+            patterns.firstOrNull { it.headsign == headsign }
+        } else {
+            null
+        }
+        val focus = MapFocus(
+            routes = setOf(routeId),
+            direction = directionId,
+            headsign = matchedPattern?.headsign,
+            headsignStops = matchedPattern?.stops?.toSet().orEmpty(),
+            fromBus = false,
+        )
+        val coords = overlay.coordinates(
+            route = routeId,
+            direction = directionId,
+            headsign = matchedPattern?.headsign,
+        )
+        val camReq = if (fit && coords.size >= 2) {
+            CameraRequest.FitBounds(
+                id = cameraReqCounter.getAndIncrement(),
+                coordinates = coords,
+                bottomInsetDp = if (state.activeSheet != null) 340.0 else 60.0,
+            )
+        } else {
+            state.cameraRequest
+        }
+        _uiState.update {
+            it.copy(
+                focus = focus,
+                routeChooserCandidates = emptyList(),
+                cameraRequest = camReq,
+            )
+        }
+        scope.launch { recomputeDerivedRealtime() }
+    }
+
+    fun clearFocus() {
+        _uiState.update { it.copy(focus = MapFocus()) }
+        scope.launch { recomputeDerivedRealtime() }
+    }
+
+    fun closeSheet() {
+        _uiState.update { cur ->
+            val clearFromBusFocus = cur.focus.fromBus && cur.activeSheet is ActiveSheet.Bus
+            cur.copy(
+                activeSheet = null,
+                focus = if (clearFromBusFocus) MapFocus() else cur.focus,
+            )
+        }
+        scope.launch { recomputeDerivedRealtime() }
+    }
+
+    fun minimizeSheet() {
+        _uiState.update { cur ->
+            when (val sheet = cur.activeSheet) {
+                is ActiveSheet.Stop -> cur.copy(
+                    activeSheet = null,
+                    dockedStopId = sheet.stopId,
+                )
+                is ActiveSheet.Bus -> cur.copy(
+                    activeSheet = null,
+                    dockedVehicleId = sheet.vehicleId,
+                )
+                is ActiveSheet.Trip -> cur.copy(activeSheet = null)
+                null -> cur
+            }
+        }
+    }
+
+    fun reopenDockedStop() {
+        val stopId = _uiState.value.dockedStopId ?: return
+        selectStop(stopId, fly = true)
+    }
+
+    fun reopenDockedBus() {
+        val vehicleId = _uiState.value.dockedVehicleId ?: return
+        selectBus(vehicleId, fly = true)
+    }
+
+    fun closeDockedStop() {
+        _uiState.update { it.copy(dockedStopId = null) }
+    }
+
+    fun closeDockedBus() {
+        _uiState.update { cur ->
+            val clearFocus = cur.focus.fromBus
+            cur.copy(
+                dockedVehicleId = null,
+                focus = if (clearFocus) MapFocus() else cur.focus,
+            )
+        }
+        scope.launch { recomputeDerivedRealtime() }
+    }
+
+    fun toggleFullTimetable(show: Boolean) {
+        _uiState.update { cur ->
+            val sheet = cur.activeSheet as? ActiveSheet.Stop ?: return@update cur
+            cur.copy(activeSheet = sheet.copy(showFullTimetable = show))
+        }
+    }
+
+    fun toggleShowHiddenRoutesInStopSheet() {
+        _uiState.update { cur ->
+            val sheet = cur.activeSheet as? ActiveSheet.Stop ?: return@update cur
+            cur.copy(activeSheet = sheet.copy(showHiddenRoutes = !sheet.showHiddenRoutes))
+        }
+    }
+
+    fun showEarlierDepartures() {
+        _uiState.update { cur ->
+            cur.copy(stopBoardEarlierSeconds = (cur.stopBoardEarlierSeconds + 30L * 60L).coerceAtMost(6L * 3_600L))
+        }
+    }
+
+    fun showLaterDepartures() {
+        _uiState.update { cur ->
+            cur.copy(stopBoardWindowSeconds = (cur.stopBoardWindowSeconds + 2L * 3_600L).coerceAtMost(24L * 3_600L))
+        }
+    }
+
+    fun resetBoard() {
+        _uiState.update {
+            it.copy(
+                stopBoardEarlierSeconds = 0L,
+                stopBoardWindowSeconds = 3L * 3_600L,
+            )
+        }
+    }
+
+    fun setShowLiveSummary(show: Boolean) {
+        if (show) ensurePredictions()
+        _uiState.update { it.copy(showLiveSummary = show) }
+    }
+
+    fun setShowDataSettings(show: Boolean) {
+        _uiState.update { it.copy(showDataSettings = show) }
+    }
+
+    fun saveCameraPosition(latitude: Double, longitude: Double, zoom: Double) {
+        if (!preferencesStore.values.rememberMapPosition) return
+        preferencesStore.update {
+            it.copy(
+                lastLatitude = latitude,
+                lastLongitude = longitude,
+                lastZoom = zoom,
+            )
+        }
+    }
+
+    // --- Queries for Active Sheets ---
+
+    fun upcomingArrivals(stopId: String, includeHiddenRoutes: Boolean): List<Arrival> {
+        val state = _uiState.value
+        val schedule = state.schedule ?: return emptyList()
+        val all = Arrivals.upcoming(
+            schedule = schedule,
+            stopId = stopId,
+            now = state.now,
+            windowSeconds = state.stopBoardWindowSeconds,
+            predictions = state.predictions,
+            vehicles = state.vehicles,
+            limit = 40,
+            earlierSeconds = state.stopBoardEarlierSeconds,
+        )
+        val hidden = state.preferences.hiddenRoutes
+        return if (includeHiddenRoutes || hidden.isEmpty()) {
+            all
+        } else {
+            all.filter { it.routeId !in hidden || it.routeId in state.focus.routes }
+        }
+    }
+
+    fun alertsForStop(stopId: String, routeIdsAtStop: List<String>): List<ServiceAlert> {
+        val state = _uiState.value
+        val stopCode = state.overlay?.stops?.get(stopId)?.code.orEmpty()
+        return state.alerts.filter { alert ->
+            if (!alert.isActive(state.now) && !alert.isUpcoming(state.now)) return@filter false
+            val matchesStopId = stopId in alert.stopIds
+            val matchesCode = stopCode.isNotEmpty() &&
+                (stopCode in StopCodes.find(alert.header) || stopCode in StopCodes.find(alert.detail))
+            val matchesRoute = alert.routeIds.any { it in routeIdsAtStop }
+            matchesStopId || matchesCode || matchesRoute
+        }
+    }
+
+    fun alertsForRoute(routeId: String): List<ServiceAlert> {
+        val state = _uiState.value
+        return state.alerts.filter { alert ->
+            (alert.isActive(state.now) || alert.isUpcoming(state.now)) && routeId in alert.routeIds
+        }
+    }
+
+    fun tripStops(
+        tripId: String,
+        serviceDate: ServiceDate? = null,
+        currentSequence: Int? = null,
+    ): List<TripStopEta> {
+        val state = _uiState.value
+        val schedule = state.schedule ?: return emptyList()
+        val pred = state.predictions.firstOrNull { it.tripId == tripId }
+        return Arrivals.tripStops(
+            schedule = schedule,
+            tripId = tripId,
+            now = state.now,
+            prediction = pred,
+            currentSequence = currentSequence,
+            serviceDate = serviceDate,
+        )
+    }
+
+    /**
+     * Centers the map camera on the user's current location using standard Android [LocationManager]
+     * (zero Google Play Services dependencies).
+     */
+    @SuppressLint("MissingPermission")
+    fun locateMe(context: Context): Boolean {
+        val hasFine = ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        val hasCoarse = ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.ACCESS_COARSE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!hasFine && !hasCoarse) return false
+
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return false
+        val providers = listOf(
+            LocationManager.GPS_PROVIDER,
+            LocationManager.NETWORK_PROVIDER,
+            LocationManager.PASSIVE_PROVIDER,
+        )
+        var bestLocation: Location? = null
+        for (provider in providers) {
+            val loc = try {
+                lm.getLastKnownLocation(provider)
+            } catch (_: Exception) {
+                null
+            } ?: continue
+            if (bestLocation == null || loc.time > bestLocation.time) {
+                bestLocation = loc
+            }
+        }
+
+        val target = bestLocation?.let { Coordinate(it.latitude, it.longitude) }
+            ?: Coordinate(MapDefaults.MADISON_LATITUDE, MapDefaults.MADISON_LONGITUDE)
+        val sheetOpen = _uiState.value.activeSheet != null
+        _uiState.update {
+            it.copy(
+                cameraRequest = CameraRequest.FlyTo(
+                    id = cameraReqCounter.getAndIncrement(),
+                    coordinate = target,
+                    zoom = 15.2,
+                    bottomInsetDp = if (sheetOpen) 340.0 else 0.0,
+                ),
+            )
+        }
+        return true
+    }
+
+    fun buildMapPreferences(isDark: Boolean): MapPreferences {
+        val prefs = _uiState.value.preferences
+        return MapPreferences(
+            isDark = isDark,
+            palette = prefs.routePalette,
+            lineWidthScale = prefs.routeLineWidth,
+            stopVisibility = prefs.stopVisibility,
+            markerSize = prefs.markerSize,
+            focusStyle = prefs.focusStyle,
+            focusFade = prefs.focusFade,
+            hiddenRoutes = prefs.hiddenRoutes,
+            estimateBusPositions = prefs.estimateBusPositions,
+            smoothBusMovement = prefs.smoothBusMovement,
+        )
+    }
+
+    fun close() {
+        vehiclePollJob?.cancel()
+        slowPollJob?.cancel()
+        watchdogJob?.cancel()
+        networkMonitor.close()
+    }
+}
+
+/**
+ * Android [AndroidViewModel] wrapper preserving [AppModel] across configuration changes.
+ */
+class AppViewModel(application: Application) : AndroidViewModel(application) {
+    val model: AppModel = AppModel(application, viewModelScope)
+
+    override fun onCleared() {
+        model.close()
+        super.onCleared()
+    }
+}

@@ -6,7 +6,7 @@ Workspace rules live in `~/Developer/AGENTS.md`; this file adds project-specific
 
 ## Reference & Coordination
 
-- **Canonical iOS reference**: `../../iOS/Headway/` (label `K-0048`, renamed to `Routeline`; read-only — never edit files in the iOS repository).
+- **Canonical iOS reference**: `../../iOS/Routeline/` (label `K-0048`; read-only — never edit files in the iOS repository).
 - **Planning & Coordinator thread**: Antigravity conversation `e8f50de9-37d9-4831-8a0a-5358b1a32472`. Report milestone completion, blockers, or architectural changes back to the coordinator thread.
 - **Detailed port roadmap**: [`docs/android-port-spec.md`](docs/android-port-spec.md).
 

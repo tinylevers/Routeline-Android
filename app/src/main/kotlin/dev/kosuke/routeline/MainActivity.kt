@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,32 +13,45 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.kosuke.routeline.core.RoutelineCore
+import dev.kosuke.routeline.state.AppViewModel
+import dev.kosuke.routeline.support.AppearanceMode
+import dev.kosuke.routeline.ui.RootScreen
 import dev.kosuke.routeline.ui.theme.RoutelineTheme
 
 /**
- * Main launcher activity hosting Routeline's Compose UI.
+ * Main launcher activity hosting Routeline's offline MapLibre map and live transit sheets.
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            RoutelineTheme {
-                RoutelinePlaceholderScreen()
+            val appViewModel: AppViewModel = viewModel()
+            val uiState by appViewModel.model.uiState.collectAsState()
+            val systemDark = isSystemInDarkTheme()
+            val darkTheme = when (uiState.preferences.appearanceMode) {
+                AppearanceMode.DARK -> true
+                AppearanceMode.LIGHT -> false
+                AppearanceMode.SYSTEM -> systemDark
+            }
+            RoutelineTheme(darkTheme = darkTheme) {
+                RootScreen(model = appViewModel.model)
             }
         }
     }
 }
 
 /**
- * Initial edge-to-edge placeholder screen displayed for the R1-0 skeleton.
+ * Initial edge-to-edge placeholder screen retained for preview and compatibility.
  */
 @Composable
 fun RoutelinePlaceholderScreen(modifier: Modifier = Modifier) {
@@ -62,13 +76,5 @@ fun RoutelinePlaceholderScreen(modifier: Modifier = Modifier) {
                 textAlign = TextAlign.Center,
             )
         }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun RoutelinePlaceholderPreview() {
-    RoutelineTheme {
-        RoutelinePlaceholderScreen()
     }
 }

@@ -1,5 +1,77 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="app_name">Routeline</string>
-  <string name="app_tagline">マディソン市営バスのライブマップ＆乗換案内</string>
+  <string name="app_tagline">マディソン市バス リアルタイムマップ＆乗換案内</string>
+
+  <!-- Map & Top Controls -->
+  <string name="action_refresh">リアルタイム情報を更新</string>
+  <string name="action_data_settings">モバイルデータ・通信設定</string>
+  <string name="action_my_location">現在地</string>
+  <string name="action_clear_focus">路線フォーカスを解除</string>
+  <string name="action_minimize">ドックに最小化</string>
+  <string name="action_expand">シートを拡大</string>
+  <string name="action_collapse">シートを縮小</string>
+  <string name="action_close">閉じる</string>
+  <string name="action_retry">再試行</string>
+  <string name="action_back_to_stop">停留所に戻る</string>
+
+  <!-- Live Summary & Status -->
+  <string name="live_summary_title">運行状況サマリー</string>
+  <string name="live_summary_buses_on_road">運行中のバス</string>
+  <string name="live_summary_on_time">定刻</string>
+  <string name="live_summary_late">遅延 (&gt;5分)</string>
+  <string name="live_summary_early">早発 (&gt;2分)</string>
+  <string name="live_summary_dashed_ring_note">バスアイコン周囲の破線リングは、GPS更新間のルート上に沿った推定位置を示します。</string>
+  <string name="live_summary_offline_note">オフラインです。オフライン地図と時刻表の予定時刻を表示しています。</string>
+  <string name="live_summary_refresh_now">今すぐ更新</string>
+  <string name="focus_all_directions">すべての方向</string>
+  <string name="focus_detour_dashed_note">破線のルートは運行情報または迂回があることを示します。</string>
+  <string name="route_chooser_title">路線を選択</string>
+  <string name="feed_error_banner">リアルタイム配信サーバーに一時的に接続できません</string>
+
+  <!-- Stop Sheet & Timetable -->
+  <string name="stop_code_format">停留所 #%1$s</string>
+  <string name="stop_favorite_toggle">お気に入り登録・解除</string>
+  <string name="stop_full_timetable">時刻表を見る</string>
+  <string name="stop_earlier_departures">前の便を表示</string>
+  <string name="stop_later_departures">後の便を表示</string>
+  <string name="stop_back_to_now">現在時刻に戻る</string>
+  <string name="stop_now_divider">現在</string>
+  <string name="stop_no_departures">この時間帯の便はありません</string>
+  <string name="stop_show_hidden_routes">非表示の路線を表示</string>
+  <string name="stop_hide_hidden_routes">非表示の路線を隠す</string>
+  <string name="arrival_live">リアルタイム</string>
+  <string name="arrival_scheduled">時刻表</string>
+  <string name="arrival_cancelled">運休</string>
+  <string name="arrival_unconfirmed">バス位置未確認 \u00B7 予定から%1$d分経過</string>
+  <string name="timetable_back_to_live">発車標に戻る</string>
+  <string name="timetable_all_routes">すべて</string>
+  <string name="timetable_no_trips">この日の運行予定はありません</string>
+
+  <!-- Bus & Trip Sheet -->
+  <string name="bus_id_format">車両 #%1$s</string>
+  <string name="bus_idle_title">待機・回送バス</string>
+  <string name="bus_idle_notice">現在運行中の便には割り当てられていません。</string>
+  <string name="bus_off_route_notice">通常ルート外 \u00B7 迂回運行の可能性があります</string>
+  <string name="bus_next_trip_title">次の担当便</string>
+  <string name="bus_stops_heading">停車停留所</string>
+  <string name="trip_untracked_notice">時刻表のみ \u00B7 位置情報なし</string>
+
+  <!-- Data & Polling Settings -->
+  <string name="data_settings_title">モバイルデータ・更新設定</string>
+  <string name="data_positions_always_live">バス位置: 常にリアルタイム</string>
+  <string name="data_positions_always_live_desc">バスの位置情報はデータ節約設定に関わらず常にリアルタイムで更新されます。</string>
+  <string name="data_save_mobile_data">モバイルデータを節約</string>
+  <string name="data_save_mobile_data_desc">モバイル通信時に到着予測の更新間隔を自動で抑えます</string>
+  <string name="data_predictions_wifi">Wi-Fi時の到着予測更新</string>
+  <string name="data_predictions_mobile">モバイル通信時の到着予測更新</string>
+  <string name="data_timetable_wifi_only">時刻表データの更新をWi-Fiのみに制限</string>
+  <string name="data_meter_title">データ通信量メーター</string>
+  <string name="data_meter_wifi">Wi-Fi</string>
+  <string name="data_meter_mobile">モバイル</string>
+  <string name="data_meter_reset">リセット</string>
+  <string name="data_kind_positions">バス位置情報</string>
+  <string name="data_kind_predictions">到着予測</string>
+  <string name="data_kind_alerts">運行情報</string>
+  <string name="data_kind_timetable">時刻表データ</string>
 </resources>

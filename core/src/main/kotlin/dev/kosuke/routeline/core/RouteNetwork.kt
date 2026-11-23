@@ -59,7 +59,7 @@ data class RoutePattern(
 data class RouteNetwork(
     val routesByStop: Map<String, List<String>>,
     val variants: List<RouteVariant>,
-    val stopsByDirection: Map<String, Set<String>>,
+    val stopsByDirection: Map<String, List<String>>,
     val patterns: List<RoutePattern> = emptyList(),
 ) {
     fun variantsOf(route: String): List<RouteVariant> =
@@ -70,7 +70,7 @@ data class RouteNetwork(
 
     fun stops(route: String, direction: Int?): Set<String> {
         if (direction != null) {
-            return stopsByDirection[key(route, direction)].orEmpty()
+            return stopsByDirection[key(route, direction)].orEmpty().toSet()
         }
         val prefix = "$route|"
         val union = LinkedHashSet<String>()
@@ -161,10 +161,10 @@ data class RouteNetwork(
                 )
             }
 
-            val stopsByDirection = LinkedHashMap<String, Set<String>>(variantAcc.size)
+            val stopsByDirection = LinkedHashMap<String, List<String>>(variantAcc.size)
             val variants = variantAcc.entries
                 .map { (vKey, acc) ->
-                    stopsByDirection[key(vKey.route, vKey.direction)] = acc.stops.sorted().toCollection(LinkedHashSet())
+                    stopsByDirection[key(vKey.route, vKey.direction)] = acc.stops.sorted()
                     RouteVariant(
                         route = vKey.route,
                         direction = vKey.direction,

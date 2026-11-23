@@ -39,6 +39,34 @@ class Schedule(
     val calendarExceptions: Map<String, Map<ServiceDate, Int>>,
     val visitsByStop: Map<String, List<StopVisit>>,
 ) {
+    constructor(
+        feedVersion: String,
+        feedStart: ServiceDate?,
+        feedEnd: ServiceDate?,
+        timeZone: ZoneId,
+        routes: Map<String, Route>,
+        stops: Map<String, Stop>,
+        trips: Map<String, Trip>,
+        shapes: Map<String, List<Coordinate>>,
+        stopTimesByStop: Map<String, List<StopVisit>>,
+        stopTimesByTrip: Map<String, List<StopTime>>,
+        services: Map<String, ServiceCalendar>,
+        exceptions: Map<String, Map<ServiceDate, Int>>,
+    ) : this(
+        timeZone = timeZone,
+        feedVersion = feedVersion,
+        feedStart = feedStart,
+        feedEnd = feedEnd,
+        routes = routes,
+        stops = stops,
+        trips = trips,
+        stopTimes = stopTimesByTrip,
+        shapes = shapes,
+        calendars = services,
+        calendarExceptions = exceptions,
+        visitsByStop = stopTimesByStop,
+    )
+
     private val lookbackDays: Int
 
     init {

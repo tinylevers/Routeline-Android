@@ -143,6 +143,9 @@ class DataUsage(
     fun bytes(kind: DataKind): Long =
         safeAddLong(wifiBytes[kind.wireName] ?: 0L, mobileBytes[kind.wireName] ?: 0L)
 
+    fun totalBytes(): Long =
+        safeAddLong(bytes(metered = false), bytes(metered = true))
+
     private fun safeAddLong(a: Long, b: Long): Long =
         if (a > 0L && Long.MAX_VALUE - a < b) Long.MAX_VALUE else a + b
 

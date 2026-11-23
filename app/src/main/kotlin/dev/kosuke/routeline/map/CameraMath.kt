@@ -1,0 +1,70 @@
+package dev.kosuke.routeline.map
+
+import dev.kosuke.routeline.core.Coordinate
+import kotlin.math.cos
+
+/** Edge insets in density-independent pixels (points) for fitting map bounds around overlays. */
+data class EdgePadding(
+    val top: Double,
+    val left: Double,
+    val bottom: Double,
+    val right: Double,
+)
+
+/**
+ * Pure camera offset and bounds padding math accounting for bottom detail sheets and wide side panels.
+ */
+object CameraMath {
+    private const val METERS_PER_DEGREE = 111_320.0
+    private const val BASE_PADDING = 40.0
+    private const val TOP_PADDING = 80.0
+    private const val MIN_PHONE_BOTTOM_PADDING = 350.0
+
+    /**
+     * Shifts the target camera center so that `(latitude, longitude)` appears centered inside the
+     * unobscured map viewport above [bottomInset] and to the right of [leadingInset].
+     */
+    fun flyCenter(
+        latitude: Double,
+        longitude: Double,
+        metersPerPoint: Double,
+        bottomInset: Double,
+        leadingInset: Double = 0.0,
+    ): Coordinate {
+        val safeMpp = if (metersPerPoint.isFinite() && metersPerPoint > 0.0) metersPerPoint else 1.0
+        val latShiftMeters = (bottomInset.coerceAtLeast(0.0) * 0.5) * safeMpp
+        val lonShiftMeters = (leadingInset.coerceAtLeast(0.0) * 0.5) * safeMpp
+
+        val dLat = latShiftMeters / METERS_PER_DEGREE
+        val cosLat = cos(Math.toRadians(latitude)).coerceAtLeast(1e-4)
+        val dLon = lonShiftMeters / (METERS_PER_DEGREE * cosLat)
+
+        return Coordinate(
+            latitude = latitude - dLat,
+            longitude = longitude - dLon,
+        )
+    }
+
+    /**
+     * Computes camera bounds padding in dp for phone bottom sheets (`!wide`) and tablet side panels (`wide`).
+     */
+    fun fitPadding(
+        bottomInset: Double,
+        leadingInset: Double = 0.0,
+        wide: Boolean = false,
+    ): EdgePadding = if (wide) {
+        EdgePadding(
+            top = TOP_PADDING,
+            left = leadingInset.coerceAtLeast(0.0) + BASE_PADDING,
+            bottom = maxOf(60.0, bottomInset.coerceAtLeast(0.0)),
+            right = BASE_PADDING,
+        )
+    } else {
+        EdgePadding(
+            top = TOP_PADDING,
+            left = BASE_PADDING,
+            bottom = maxOf(MIN_PHONE_BOTTOM_PADDING, bottomInset.coerceAtLeast(0.0) + BASE_PADDING),
+            right = BASE_PADDING,
+        )
+    }
+}

@@ -2,4 +2,76 @@
 <resources>
   <string name="app_name">Routeline</string>
   <string name="app_tagline">Live Madison bus map &amp; trip planner</string>
+
+  <!-- Map & Top Controls -->
+  <string name="action_refresh">Refresh live feeds</string>
+  <string name="action_data_settings">Mobile data &amp; polling settings</string>
+  <string name="action_my_location">My location</string>
+  <string name="action_clear_focus">Clear route focus</string>
+  <string name="action_minimize">Minimize to dock</string>
+  <string name="action_expand">Expand sheet</string>
+  <string name="action_collapse">Collapse sheet</string>
+  <string name="action_close">Close</string>
+  <string name="action_retry">Retry</string>
+  <string name="action_back_to_stop">Back to stop</string>
+
+  <!-- Live Summary & Status -->
+  <string name="live_summary_title">Live Fleet Summary</string>
+  <string name="live_summary_buses_on_road">Buses on road</string>
+  <string name="live_summary_on_time">On time</string>
+  <string name="live_summary_late">Late (&gt;5m)</string>
+  <string name="live_summary_early">Early (&gt;2m)</string>
+  <string name="live_summary_dashed_ring_note">Dashed ring around a bus marker indicates its position is estimated along the route between GPS reports.</string>
+  <string name="live_summary_offline_note">Device is offline. Showing offline map and scheduled timetable departures.</string>
+  <string name="live_summary_refresh_now">Refresh now</string>
+  <string name="focus_all_directions">All directions</string>
+  <string name="focus_detour_dashed_note">Dashed route line indicates an active service alert or detour.</string>
+  <string name="route_chooser_title">Choose a route</string>
+  <string name="feed_error_banner">City transit feed temporarily unavailable</string>
+
+  <!-- Stop Sheet & Timetable -->
+  <string name="stop_code_format">Stop #%1$s</string>
+  <string name="stop_favorite_toggle">Toggle favorite stop</string>
+  <string name="stop_full_timetable">Full timetable</string>
+  <string name="stop_earlier_departures">Earlier departures</string>
+  <string name="stop_later_departures">Later departures</string>
+  <string name="stop_back_to_now">Back to now</string>
+  <string name="stop_now_divider">Now</string>
+  <string name="stop_no_departures">No departures in this time window</string>
+  <string name="stop_show_hidden_routes">Show hidden routes</string>
+  <string name="stop_hide_hidden_routes">Hide hidden routes</string>
+  <string name="arrival_live">Live</string>
+  <string name="arrival_scheduled">Scheduled</string>
+  <string name="arrival_cancelled">Cancelled</string>
+  <string name="arrival_unconfirmed">No bus seen yet \u00B7 due %1$d min ago</string>
+  <string name="timetable_back_to_live">Live board</string>
+  <string name="timetable_all_routes">All</string>
+  <string name="timetable_no_trips">No scheduled trips for this day</string>
+
+  <!-- Bus & Trip Sheet -->
+  <string name="bus_id_format">Bus #%1$s</string>
+  <string name="bus_idle_title">Idle / Layover Bus</string>
+  <string name="bus_idle_notice">Not currently assigned to an active trip.</string>
+  <string name="bus_off_route_notice">Off regular route \u00B7 possible detour</string>
+  <string name="bus_next_trip_title">Next trip</string>
+  <string name="bus_stops_heading">Trip stops</string>
+  <string name="trip_untracked_notice">Timetable only \u00B7 no position yet</string>
+
+  <!-- Data & Polling Settings -->
+  <string name="data_settings_title">Mobile Data &amp; Live Polling</string>
+  <string name="data_positions_always_live">Bus positions: Always live</string>
+  <string name="data_positions_always_live_desc">Vehicle positions follow the city feed in real time and are never slowed down by mobile data saving.</string>
+  <string name="data_save_mobile_data">Save mobile data</string>
+  <string name="data_save_mobile_data_desc">Slows background trip-prediction refreshes on cellular networks</string>
+  <string name="data_predictions_wifi">Predictions on Wi-Fi</string>
+  <string name="data_predictions_mobile">Predictions on Mobile</string>
+  <string name="data_timetable_wifi_only">Timetable updates only on Wi-Fi</string>
+  <string name="data_meter_title">Data usage meter</string>
+  <string name="data_meter_wifi">Wi-Fi</string>
+  <string name="data_meter_mobile">Mobile</string>
+  <string name="data_meter_reset">Reset meter</string>
+  <string name="data_kind_positions">Bus positions</string>
+  <string name="data_kind_predictions">Trip predictions</string>
+  <string name="data_kind_alerts">Service alerts</string>
+  <string name="data_kind_timetable">Timetable archive</string>
 </resources>

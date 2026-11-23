@@ -38,7 +38,27 @@ data class Trip(
     val shapeId: String,
     val blockId: String,
     val wheelchairAccessible: Int = 0,
-)
+) {
+    constructor(
+        id: String,
+        routeId: String,
+        serviceId: String,
+        headsign: String,
+        directionId: Int,
+        directionName: String,
+        shapeId: String,
+    ) : this(
+        id,
+        routeId,
+        serviceId,
+        headsign,
+        directionName,
+        directionId,
+        shapeId,
+        "",
+        0,
+    )
+}
 
 /** Scheduled arrival and departure (seconds from service-date time origin) for a stop on a trip. */
 data class StopTime(
