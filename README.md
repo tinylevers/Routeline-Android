@@ -2,7 +2,9 @@
 
 A fast, live bus map for Madison, WI (Metro Transit) on Android (Kotlin + Jetpack Compose + MapLibre Native): see where the buses are on an offline map, check live arrivals alongside timetables, and plan trips with live delays.
 
-> **Status: In development.** Porting the engine and UI from the iOS app (`kosuke-apps/Routeline`) to native Android.
+> **Status: Feature-complete initial port (R1-0..R1-5).** Ported from the canonical iOS app (`kosuke-apps/Routeline`).
+>
+> **iOS Baseline:** `v0.7.5` + pre-submission/GPL/stopped-bus commits through `0566604` (2026-11-22; includes `66d8e3e` weekday/weekend punctuality, `7a2fcec` stopped-bus dead-reckoning, and `a7f74a5` GPL-3.0). Unmerged iOS branch `feature/commute-notifications` (`c1b3a02`, `0.7.6` `CommuteWatch` / `MyBusesView`) is not yet included.
 
 ## Privacy
 

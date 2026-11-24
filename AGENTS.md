@@ -7,6 +7,7 @@ Workspace rules live in `~/Developer/AGENTS.md`; this file adds project-specific
 ## Reference & Coordination
 
 - **Canonical iOS reference**: `../../iOS/Routeline/` (label `K-0048`; read-only — never edit files in the iOS repository).
+- **iOS Baseline**: `v0.7.5` + commits through `0566604` (2026-11-22; includes `66d8e3e` weekday/weekend punctuality, `7a2fcec` `StoppedBus`, `a7f74a5` GPL-3.0). Does not yet include `feature/commute-notifications` (`c1b3a02`, `0.7.6` `CommuteWatch` / `MyBusesView`). Record any later iOS sync commit here and in `README.md`.
 - **Planning & Coordinator thread**: Antigravity conversation `e8f50de9-37d9-4831-8a0a-5358b1a32472`. Report milestone completion, blockers, or architectural changes back to the coordinator thread.
 - **Detailed port roadmap**: [`docs/android-port-spec.md`](docs/android-port-spec.md).
 
