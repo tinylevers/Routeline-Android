@@ -56,7 +56,7 @@ object CameraMath {
         EdgePadding(
             top = TOP_PADDING,
             left = leadingInset.coerceAtLeast(0.0) + BASE_PADDING,
-            bottom = maxOf(60.0, bottomInset.coerceAtLeast(0.0)),
+            bottom = bottomInset.coerceAtLeast(0.0) + BASE_PADDING,
             right = BASE_PADDING,
         )
     } else {

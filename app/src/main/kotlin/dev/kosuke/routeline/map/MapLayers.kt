@@ -84,10 +84,12 @@ class MapLayers(
         val prefs: MapPreferences,
         val alertRoutes: Set<String>,
         val journeyLines: List<JourneyLine>,
+        val journeyPins: List<JourneyPin>,
     )
 
     private data class StopsKey(
         val visibility: StopVisibility,
+        val showStopNames: Boolean,
         val isDark: Boolean,
         val selectedStopId: String?,
         val highlightedStopIds: Set<String>,
@@ -233,6 +235,48 @@ class MapLayers(
                     PropertyFactory.lineColor(Expression.get("color")),
                     PropertyFactory.lineWidth(5.0f),
                 ),
+        )
+        addLayerBelowLabels(
+            SymbolLayer(LAYER_JOURNEY_ARROWS, SRC_JOURNEY)
+                .withFilter(Expression.eq(Expression.get("walk"), Expression.literal(false)))
+                .withProperties(
+                    PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE),
+                    PropertyFactory.iconImage("route-arrow"),
+                    PropertyFactory.iconSize(0.85f),
+                    PropertyFactory.symbolSpacing(90f),
+                    PropertyFactory.iconAllowOverlap(false),
+                ),
+        )
+        style.addSource(GeoJsonSource(SRC_JOURNEY_PINS, FeatureCollection.fromFeatures(emptyArray())))
+        style.addLayer(
+            CircleLayer(LAYER_JOURNEY_PINS, SRC_JOURNEY_PINS).withProperties(
+                PropertyFactory.circleColor(
+                    Expression.match(
+                        Expression.get("kind"),
+                        Expression.literal("#0E4A7B"),
+                        Expression.stop("start", "#16A34A"),
+                        Expression.stop("transfer", "#0E4A7B"),
+                        Expression.stop("via", "#0F766E"),
+                        Expression.stop("end", "#DC2626"),
+                    ),
+                ),
+                PropertyFactory.circleStrokeColor("#FFFFFF"),
+                PropertyFactory.circleStrokeWidth(2.4f),
+                PropertyFactory.circleRadius(7.2f),
+            ),
+        )
+        style.addLayer(
+            SymbolLayer(LAYER_JOURNEY_PIN_LABELS, SRC_JOURNEY_PINS).withProperties(
+                PropertyFactory.textField(Expression.get("label")),
+                PropertyFactory.textFont(arrayOf("Noto Sans Medium")),
+                PropertyFactory.textSize(11.5f),
+                PropertyFactory.textOffset(arrayOf(0f, 1.3f)),
+                PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
+                PropertyFactory.textColor("#0F172A"),
+                PropertyFactory.textHaloColor("#FFFFFF"),
+                PropertyFactory.textHaloWidth(1.4f),
+                PropertyFactory.textOptional(true),
+            ),
         )
 
         // 2. Stop sources & layers
@@ -648,6 +692,7 @@ class MapLayers(
             prefs = state.prefs,
             alertRoutes = state.alertRoutes,
             journeyLines = state.journeyLines,
+            journeyPins = state.journeyPins,
         )
         if (key == lastFocusKey) return
         lastFocusKey = key
@@ -801,10 +846,20 @@ class MapLayers(
             style.getLayerAs<CircleLayer>("bus-ring-${route.id}")?.setProperties(
                 PropertyFactory.circleRadius(radius + 2.0f),
             )
+            val busLabelVis = if (state.prefs.showRouteNameOnBuses) Property.VISIBLE else Property.NONE
             style.getLayerAs<SymbolLayer>("bus-label-${route.id}")?.setProperties(
                 PropertyFactory.textColor(textHex),
+                PropertyFactory.visibility(busLabelVis),
             )
         }
+
+        val busLabelVis = if (state.prefs.showRouteNameOnBuses) Property.VISIBLE else Property.NONE
+        style.getLayerAs<SymbolLayer>("bus-idle-label")?.setProperties(
+            PropertyFactory.visibility(busLabelVis),
+        )
+        style.getLayerAs<SymbolLayer>(LAYER_SELECTED_BUS_LABEL)?.setProperties(
+            PropertyFactory.visibility(busLabelVis),
+        )
 
         style.getLayerAs<SymbolLayer>(LAYER_SELECTED_BUS_ESTIMATE)?.setProperties(
             PropertyFactory.iconSize(selectedRingScale),
@@ -844,7 +899,10 @@ class MapLayers(
         style.getSourceAs<GeoJsonSource>(SRC_ROUTE_ARROWS)
             ?.setGeoJson(FeatureCollection.fromFeatures(arrowFeatures))
 
-        // Journey lines
+        // Journey lines & pins
+        style.getLayerAs<LineLayer>(LAYER_JOURNEY_RIDE_CASING)?.setProperties(
+            PropertyFactory.lineColor(casingHex),
+        )
         val journeyFeatures = state.journeyLines.mapNotNull { j ->
             val pts = j.coordinates.mapNotNull { safePoint(it.longitude, it.latitude) }
             if (pts.size < 2) return@mapNotNull null
@@ -855,11 +913,26 @@ class MapLayers(
         }
         style.getSourceAs<GeoJsonSource>(SRC_JOURNEY)
             ?.setGeoJson(FeatureCollection.fromFeatures(journeyFeatures))
+
+        val pinFeatures = state.journeyPins.mapNotNull { pin ->
+            val pt = safePoint(pin.coordinate.longitude, pin.coordinate.latitude) ?: return@mapNotNull null
+            Feature.fromGeometry(pt).apply {
+                addStringProperty("kind", pin.kind.wireName)
+                addStringProperty("label", pin.label)
+            }
+        }
+        style.getSourceAs<GeoJsonSource>(SRC_JOURNEY_PINS)
+            ?.setGeoJson(FeatureCollection.fromFeatures(pinFeatures))
+        style.getLayerAs<SymbolLayer>(LAYER_JOURNEY_PIN_LABELS)?.setProperties(
+            PropertyFactory.textColor(RouteColors.toCssHex(theme.labelText)),
+            PropertyFactory.textHaloColor(RouteColors.toCssHex(theme.labelHalo)),
+        )
     }
 
     fun updateStops(state: MapState) {
         val key = StopsKey(
             visibility = state.prefs.stopVisibility,
+            showStopNames = state.prefs.showStopNames,
             isDark = state.prefs.isDark,
             selectedStopId = state.selectedStopId,
             highlightedStopIds = state.highlightedStopIds,
@@ -874,6 +947,11 @@ class MapLayers(
         val stopArrowsLayer = style.getLayerAs<SymbolLayer>(LAYER_STOP_ARROWS)
 
         val vis = if (state.prefs.stopVisibility == StopVisibility.HIDDEN) Property.NONE else Property.VISIBLE
+        val namesVis = if (state.prefs.stopVisibility == StopVisibility.HIDDEN || !state.prefs.showStopNames) {
+            Property.NONE
+        } else {
+            Property.VISIBLE
+        }
         val minZ = if (state.prefs.stopVisibility == StopVisibility.ALWAYS) 11.0f else 13.5f
 
         stopsLayer?.apply {
@@ -886,7 +964,7 @@ class MapLayers(
         }
         stopArrowsLayer?.setProperties(PropertyFactory.visibility(vis))
         stopNamesLayer?.setProperties(
-            PropertyFactory.visibility(vis),
+            PropertyFactory.visibility(namesVis),
             PropertyFactory.textColor(RouteColors.toCssHex(theme.labelText)),
             PropertyFactory.textHaloColor(RouteColors.toCssHex(theme.labelHalo)),
         )
@@ -1226,9 +1304,13 @@ class MapLayers(
         const val LAYER_ROUTE_ARROWS = "route-arrows"
 
         const val SRC_JOURNEY = "journey-src"
+        const val SRC_JOURNEY_PINS = "journey-pins-src"
         const val LAYER_JOURNEY_WALK = "journey-walk"
         const val LAYER_JOURNEY_RIDE_CASING = "journey-ride-casing"
         const val LAYER_JOURNEY_RIDE = "journey-ride"
+        const val LAYER_JOURNEY_ARROWS = "journey-arrows"
+        const val LAYER_JOURNEY_PINS = "journey-pins"
+        const val LAYER_JOURNEY_PIN_LABELS = "journey-pin-labels"
 
         const val SRC_STOPS = "stops-src"
         const val SRC_SELECTED_STOP = "selected-stop-src"

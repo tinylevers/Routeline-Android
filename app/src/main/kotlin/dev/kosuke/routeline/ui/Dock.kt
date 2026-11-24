@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.AltRoute
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Place
@@ -23,12 +24,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.kosuke.routeline.R
 import dev.kosuke.routeline.map.MapOverlay
 import dev.kosuke.routeline.map.MapOverlayData
+import dev.kosuke.routeline.state.DockedJourney
 import dev.kosuke.routeline.support.RouteColors
 import dev.kosuke.routeline.support.RoutePalette
 import dev.kosuke.routeline.support.prettyHeadsign
@@ -94,14 +98,27 @@ fun Dock(
     onReopenBus: () -> Unit,
     onCloseBus: () -> Unit,
     modifier: Modifier = Modifier,
+    dockedJourney: DockedJourney? = null,
+    onReopenJourney: (() -> Unit)? = null,
+    onCloseJourney: (() -> Unit)? = null,
 ) {
-    if (dockedStop == null && dockedVehicleId == null) return
+    if (dockedStop == null && dockedVehicleId == null && dockedJourney == null) return
 
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.End,
         modifier = modifier,
     ) {
+        if (dockedJourney != null && onReopenJourney != null && onCloseJourney != null) {
+            JourneyChip(
+                docked = dockedJourney,
+                overlay = overlay,
+                palette = palette,
+                isDark = isDark,
+                onClick = onReopenJourney,
+                onClose = onCloseJourney,
+            )
+        }
         if (dockedVehicleId != null) {
             BusChip(
                 vehicleId = dockedVehicleId,
@@ -175,7 +192,7 @@ fun BusChip(
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = "Close docked bus",
+                    contentDescription = stringResource(R.string.dock_close_bus),
                     modifier = Modifier.size(16.dp),
                 )
             }
@@ -221,7 +238,67 @@ fun StopChip(
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = "Close docked stop",
+                    contentDescription = stringResource(R.string.dock_close_stop),
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun JourneyChip(
+    docked: DockedJourney,
+    overlay: MapOverlay?,
+    palette: RoutePalette,
+    isDark: Boolean,
+    onClick: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val firstRouteId = docked.journey.rides.firstOrNull()?.routeId
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        tonalElevation = 6.dp,
+        shadowElevation = 4.dp,
+        modifier = modifier
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        ) {
+            if (firstRouteId != null) {
+                RouteBadge(
+                    routeId = firstRouteId,
+                    overlay = overlay,
+                    palette = palette,
+                    isDark = isDark,
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.AltRoute,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Text(
+                text = "${docked.fromLabel} \u2192 ${docked.toLabel}",
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier.size(28.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = stringResource(R.string.dock_close_journey),
                     modifier = Modifier.size(16.dp),
                 )
             }

@@ -1,7 +1,10 @@
 package dev.kosuke.routeline.ui
 
 import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.text.format.DateFormat
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,58 +39,75 @@ import androidx.compose.material.icons.filled.DataSaverOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.kosuke.routeline.R
+import dev.kosuke.routeline.applyAppLanguage
 import dev.kosuke.routeline.core.Arrival
+import dev.kosuke.routeline.core.Coordinate
 import dev.kosuke.routeline.core.FleetCounts
+import dev.kosuke.routeline.core.PlanPoint
+import dev.kosuke.routeline.map.BusHighlight
 import dev.kosuke.routeline.map.MapContainer
 import dev.kosuke.routeline.map.MapDefaults
 import dev.kosuke.routeline.map.MapFocus
 import dev.kosuke.routeline.map.MapOverlay
 import dev.kosuke.routeline.map.MapState
+import dev.kosuke.routeline.plan.PlaceChoice
 import dev.kosuke.routeline.state.ActiveSheet
 import dev.kosuke.routeline.state.AppModel
+import dev.kosuke.routeline.state.AppUiState
+import dev.kosuke.routeline.support.AppLanguage
 import dev.kosuke.routeline.support.AppearanceMode
 import dev.kosuke.routeline.support.RoutePalette
 import dev.kosuke.routeline.support.TimeText
 import dev.kosuke.routeline.support.prettyHeadsign
+import kotlinx.coroutines.launch
 import java.time.ZoneId
+import java.util.Locale
 
 /**
- * Root map screen keeping [MapContainer] permanently mounted in a single full-screen [Box]
- * while overlaying status pills, route focus controls, dock chips, and the non-blocking
- * draggable bottom detail sheet.
+ * Root map screen keeping ONE single [MapContainer] permanently mounted across all mode changes,
+ * sheet openings/closings, and phone-to-wide layout transitions (`< 700dp` <-> `>= 700dp`).
  */
 @Composable
 fun RootScreen(
@@ -94,12 +116,20 @@ fun RootScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     val uiState by model.uiState.collectAsState()
     val systemDark = isSystemInDarkTheme()
     val isDark = when (uiState.preferences.appearanceMode) {
         AppearanceMode.DARK -> true
         AppearanceMode.LIGHT -> false
         AppearanceMode.SYSTEM -> systemDark
+    }
+
+    fun performHaptic() {
+        if (uiState.preferences.hapticFeedback) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
     }
 
     DisposableEffect(lifecycleOwner, model) {
@@ -133,12 +163,80 @@ fun RootScreen(
         val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (granted) {
-            model.locateMe(context)
+            model.refreshNearbyStops()
+            val latest = model.uiState.value
+            val usesMyLocation = latest.planFrom is PlaceChoice.MyLocation ||
+                latest.planTo is PlaceChoice.MyLocation ||
+                latest.planVias.any { it.place is PlaceChoice.MyLocation }
+            if (latest.appMode == AppMode.PLAN) {
+                if (usesMyLocation && latest.planTo != null) {
+                    model.runPlanSearch()
+                }
+            } else {
+                model.locateMe(context)
+            }
+        }
+    }
+
+    var pendingNotifAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            pendingNotifAction?.invoke()
+        }
+        pendingNotifAction = null
+    }
+
+    fun ensureNotificationPermission(onReady: () -> Unit) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            onReady()
+            return
+        }
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            onReady()
+        } else {
+            pendingNotifAction = onReady
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    fun requestLocationPermissionIfMissing() {
+        val hasFine = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        val hasCoarse = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!hasFine && !hasCoarse) {
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
+            )
         }
     }
 
     val selectedStopId = (uiState.activeSheet as? ActiveSheet.Stop)?.stopId ?: uiState.dockedStopId
     val selectedVehicleId = (uiState.activeSheet as? ActiveSheet.Bus)?.vehicleId ?: uiState.dockedVehicleId
+
+    val (journeyLines, journeyPins) = remember(
+        uiState.shownJourney,
+        uiState.activeSheet,
+        uiState.schedule,
+        uiState.overlay,
+        uiState.preferences.routePalette,
+        isDark,
+    ) {
+        model.buildJourneyOverlay(isDark)
+    }
 
     val mapState = remember(
         uiState.overlay,
@@ -151,6 +249,8 @@ fun RootScreen(
         uiState.offRouteVehicleIds,
         uiState.drawnBuses,
         uiState.idleBuses,
+        journeyLines,
+        journeyPins,
     ) {
         MapState(
             overlay = uiState.overlay,
@@ -162,6 +262,8 @@ fun RootScreen(
             offRouteVehicleIds = uiState.offRouteVehicleIds,
             buses = uiState.drawnBuses,
             idleBuses = uiState.idleBuses,
+            journeyLines = journeyLines,
+            journeyPins = journeyPins,
         )
     }
 
@@ -173,371 +275,678 @@ fun RootScreen(
         is ActiveSheet.Stop -> "stop:${sheet.stopId}"
         is ActiveSheet.Bus -> "bus:${sheet.vehicleId}"
         is ActiveSheet.Trip -> "trip:${sheet.tripId}:${sheet.serviceDate.value}"
+        is ActiveSheet.Journey -> "journey:${sheet.journey.id}"
+        is ActiveSheet.Punctuality -> "punct:${sheet.routeId}:${sheet.stopId}"
         null -> null
     }
     var isSheetExpanded by remember(sheetIdentity) { mutableStateOf(false) }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val maxHeight = this.maxHeight
-        val restingSheetHeight = 340.dp
-        val expandedSheetHeight = (maxHeight * 0.84f).coerceAtLeast(restingSheetHeight)
-        val sheetHeight by animateDpAsState(
-            targetValue = if (isSheetExpanded) expandedSheetHeight else restingSheetHeight,
-            label = "detailSheetHeight",
-        )
+    val activeAlertsCount = remember(uiState.alerts, uiState.now) {
+        uiState.alerts.count { it.isActive(uiState.now) }
+    }
 
-        // 1. Always-mounted full-screen MapContainer
-        MapContainer(
-            mapState = mapState,
-            schedule = uiState.schedule,
-            vehicleDelays = uiState.vehicleDelays,
-            busAnimator = model.busAnimator,
-            initialLatitude = initialLat,
-            initialLongitude = initialLon,
-            initialZoom = initialZoom,
-            cameraRequest = uiState.cameraRequest,
-            onMapTap = model::handleMapTap,
-            onCameraMoved = model::saveCameraPosition,
-            modifier = Modifier.fillMaxSize(),
-        )
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
 
-        // 2. Top-left StatusPill, FocusChip, RouteChooser & FailureBanner
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .statusBarsPadding()
-                .padding(start = 12.dp, top = 12.dp, end = 72.dp),
-        ) {
-            StatusPill(
-                text = uiState.statusPillText,
-                isOnline = uiState.isOnline,
-                isFailing = uiState.isFeedFailing,
-                isLate = (uiState.feedAgeSeconds ?: 0.0) > 75.0,
-                hasFeed = uiState.feedTimestamp != null,
-                onClick = { model.setShowLiveSummary(true) },
-            )
-
-            if (uiState.focus.isActive && uiState.focus.routes.isNotEmpty()) {
-                val focusedRouteId = uiState.focus.routes.first()
-                FocusChip(
-                    routeId = focusedRouteId,
-                    focus = uiState.focus,
-                    overlay = uiState.overlay,
-                    isAlerted = focusedRouteId in uiState.alertRoutes,
-                    palette = uiState.preferences.routePalette,
-                    isDark = isDark,
-                    onSelectDirectionAndHeadsign = { dir, headsign ->
-                        model.focusRoute(
-                            routeId = focusedRouteId,
-                            directionId = dir,
-                            headsign = headsign,
-                            fit = true,
-                        )
-                    },
-                    onClear = model::clearFocus,
-                )
+    BackHandler(
+        enabled = drawerState.isOpen ||
+            uiState.showLicenses ||
+            uiState.showSettings ||
+            uiState.showDataSettings ||
+            uiState.showRoutesSheet ||
+            uiState.showSearchSheet ||
+            uiState.activeSheet != null ||
+            uiState.appMode != AppMode.MAP,
+    ) {
+        when {
+            drawerState.isOpen -> scope.launch { drawerState.close() }
+            uiState.showDataSettings -> model.setShowDataSettings(false)
+            uiState.showLicenses -> model.setShowLicenses(false)
+            uiState.showSettings -> model.setShowSettings(false)
+            uiState.showRoutesSheet -> model.setShowRoutesSheet(false)
+            uiState.showSearchSheet -> model.setShowSearchSheet(false)
+            uiState.activeSheet is ActiveSheet.Punctuality -> {
+                val p = uiState.activeSheet as ActiveSheet.Punctuality
+                if (p.returnToStopId != null) {
+                    model.selectStop(p.returnToStopId, fly = false)
+                } else {
+                    model.closeSheet()
+                }
             }
-
-            if (uiState.routeChooserCandidates.size > 1) {
-                RouteChooser(
-                    routeIds = uiState.routeChooserCandidates,
-                    overlay = uiState.overlay,
-                    palette = uiState.preferences.routePalette,
-                    isDark = isDark,
-                    onChooseRoute = { rId -> model.focusRoute(rId, fit = false) },
-                    onDismiss = model::dismissRouteChooser,
-                )
-            }
-
-            if (uiState.isFeedFailing && uiState.isOnline) {
-                FailureBanner(onRetry = model::refreshNow)
-            }
+            uiState.activeSheet != null -> model.closeSheet()
+            uiState.appMode != AppMode.MAP -> model.setAppMode(AppMode.MAP)
         }
+    }
 
-        // 3. Top-right floating action buttons (Refresh, Data/Settings, My Location)
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.End,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .statusBarsPadding()
-                .padding(top = 12.dp, end = 12.dp),
-        ) {
-            SmallFloatingActionButton(
-                onClick = model::refreshNow,
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Refresh,
-                    contentDescription = stringResource(R.string.action_refresh),
-                )
-            }
-
-            SmallFloatingActionButton(
-                onClick = { model.setShowDataSettings(true) },
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.DataSaverOn,
-                    contentDescription = stringResource(R.string.action_data_settings),
-                )
-            }
-
-            SmallFloatingActionButton(
-                onClick = {
-                    if (!model.locateMe(context)) {
-                        locationPermissionLauncher.launch(
-                            arrayOf(
-                                Manifest.permission.ACCESS_FINE_LOCATION,
-                                Manifest.permission.ACCESS_COARSE_LOCATION,
-                            ),
-                        )
-                    }
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = drawerState.isOpen,
+        drawerContent = {
+            RoutelineDrawerContent(
+                mode = uiState.appMode,
+                alertCount = activeAlertsCount,
+                onSelectMode = { mode ->
+                    scope.launch { drawerState.close() }
+                    model.setAppMode(mode)
                 },
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.primary,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.MyLocation,
-                    contentDescription = stringResource(R.string.action_my_location),
-                )
-            }
-        }
-
-        // 4. Bottom-right Dock chips (only rendered when no detail sheet is open)
-        if (uiState.activeSheet == null) {
-            val dockedStop = uiState.dockedStopId?.let { uiState.overlay?.stops?.get(it) }
-            val dockedVehicle = uiState.dockedVehicleId?.let { vId ->
-                uiState.vehicles.firstOrNull { it.id == vId }
-            }
-            val dockedTrip = dockedVehicle?.tripId?.let { uiState.schedule?.trips?.get(it) }
-            Dock(
-                dockedStop = dockedStop,
-                dockedVehicleId = uiState.dockedVehicleId,
-                dockedVehicleRouteId = dockedTrip?.routeId ?: dockedVehicle?.routeId,
-                dockedVehicleHeadsign = dockedTrip?.headsign,
-                overlay = uiState.overlay,
-                palette = uiState.preferences.routePalette,
-                isDark = isDark,
-                onReopenStop = model::reopenDockedStop,
-                onCloseStop = model::closeDockedStop,
-                onReopenBus = model::reopenDockedBus,
-                onCloseBus = model::closeDockedBus,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(end = 12.dp, bottom = 16.dp),
+                onOpenRoutes = {
+                    scope.launch { drawerState.close() }
+                    model.setShowRoutesSheet(true)
+                },
+                onOpenSearch = {
+                    scope.launch { drawerState.close() }
+                    model.setShowSearchSheet(true)
+                },
+                onOpenSettings = {
+                    scope.launch { drawerState.close() }
+                    model.setShowSettings(true)
+                },
             )
-        }
+        },
+        modifier = modifier.fillMaxSize(),
+    ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val widthDp = maxWidth.value.toDouble()
+            val isCompact = maxHeight < 480.dp
+            val isWide = WideLayout.isWide(widthDp, isCompact = isCompact)
+            val showsWidePanel = isWide && WideLayout.showsPanel(uiState.appMode, uiState.activeSheet != null)
+            val leadingInsetDp = when {
+                showsWidePanel -> WideLayout.leadingInsetDp(widthDp)
+                isWide -> WideLayout.panelOriginDp
+                else -> 0.0
+            }
 
-        // 5. Non-blocking bottom detail sheet overlay (keeps map above interactive!)
-        val activeSheet = uiState.activeSheet
-        if (activeSheet != null) {
-            Surface(
-                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-                tonalElevation = 8.dp,
-                shadowElevation = 12.dp,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(sheetHeight),
-            ) {
-                Column(
+            val restingSheetHeight = 340.dp
+            val expandedSheetHeight = (maxHeight * 0.84f).coerceAtLeast(restingSheetHeight)
+            val sheetHeight by animateDpAsState(
+                targetValue = if (isSheetExpanded) expandedSheetHeight else restingSheetHeight,
+                label = "detailSheetHeight",
+            )
+
+            // 1. Always-mounted full-screen MapContainer (never recreated across layout/mode changes)
+            MapContainer(
+                mapState = mapState,
+                schedule = uiState.schedule,
+                vehicleDelays = uiState.vehicleDelays,
+                busAnimator = model.busAnimator,
+                initialLatitude = initialLat,
+                initialLongitude = initialLon,
+                initialZoom = initialZoom,
+                cameraRequest = uiState.cameraRequest,
+                onMapTap = model::handleMapTap,
+                onCameraMoved = model::saveCameraPosition,
+                leadingInsetDp = leadingInsetDp,
+                isWide = isWide,
+                onMapLongPress = { lat, lon ->
+                    performHaptic()
+                    model.setDroppedPin(Coordinate(lat, lon))
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            // 2. Wide Rail + Panel OR Phone top bar + full-screen mode overlay
+            if (isWide) {
+                WideRail(
+                    mode = uiState.appMode,
+                    alertCount = activeAlertsCount,
+                    onSelectMode = model::setAppMode,
+                    onOpenRoutes = { model.setShowRoutesSheet(true) },
+                    onOpenSearch = { model.setShowSearchSheet(true) },
+                    onOpenSettings = { model.setShowSettings(true) },
                     modifier = Modifier
-                        .fillMaxSize()
-                        .navigationBarsPadding(),
-                ) {
-                    // Drag handle bar (drag up to expand, drag down to collapse or minimize, tap to toggle)
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { isSheetExpanded = !isSheetExpanded }
-                            .pointerInput(isSheetExpanded) {
-                                var dragTotal = 0f
-                                detectVerticalDragGestures(
-                                    onDragStart = { dragTotal = 0f },
-                                    onVerticalDrag = { _, dragAmount ->
-                                        dragTotal += dragAmount
-                                    },
-                                    onDragEnd = {
-                                        if (dragTotal < -48f) {
-                                            isSheetExpanded = true
-                                        } else if (dragTotal > 48f) {
-                                            if (isSheetExpanded) {
-                                                isSheetExpanded = false
-                                            } else {
-                                                model.minimizeSheet()
-                                            }
-                                        }
-                                    },
-                                )
-                            }
-                            .padding(vertical = 8.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(36.dp)
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(MaterialTheme.colorScheme.outlineVariant),
-                        )
-                    }
+                        .align(Alignment.TopStart)
+                        .statusBarsPadding()
+                        .padding(start = WideLayout.RAIL_MARGIN_DP.dp, top = 12.dp),
+                )
 
-                    when (activeSheet) {
-                        is ActiveSheet.Stop -> {
-                            val stop = uiState.overlay?.stops?.get(activeSheet.stopId)
-                            if (stop != null) {
-                                val routesAtStop = uiState.overlay?.network?.routesByStop?.get(stop.id).orEmpty()
-                                val arrivals = remember(
-                                    stop.id,
-                                    activeSheet.showHiddenRoutes,
-                                    uiState.schedule,
-                                    uiState.predictions,
-                                    uiState.vehicles,
-                                    uiState.now,
-                                    uiState.stopBoardEarlierSeconds,
-                                    uiState.stopBoardWindowSeconds,
-                                    uiState.preferences.hiddenRoutes,
-                                    uiState.focus.routes,
-                                ) {
-                                    model.upcomingArrivals(stop.id, activeSheet.showHiddenRoutes)
-                                }
-                                val alerts = remember(stop.id, routesAtStop, uiState.alerts, uiState.now) {
-                                    model.alertsForStop(stop.id, routesAtStop)
-                                }
-                                StopSheet(
-                                    stop = stop,
-                                    showFullTimetable = activeSheet.showFullTimetable,
-                                    showHiddenRoutes = activeSheet.showHiddenRoutes,
-                                    arrivals = arrivals,
-                                    alerts = alerts,
-                                    schedule = uiState.schedule,
-                                    overlay = uiState.overlay,
-                                    punctuality = uiState.punctuality,
-                                    predictions = uiState.predictions,
-                                    vehicles = uiState.vehicles,
-                                    preferences = uiState.preferences,
-                                    isFavorite = stop.id in uiState.preferences.favoriteStops,
-                                    hasEarlierWindow = uiState.stopBoardEarlierSeconds > 0L,
-                                    now = uiState.now,
-                                    timeText = timeText,
-                                    isDark = isDark,
-                                    onToggleFavorite = { model.preferencesStore.toggleFavorite(stop.id) },
-                                    onToggleFullTimetable = model::toggleFullTimetable,
-                                    onToggleShowHiddenRoutes = model::toggleShowHiddenRoutesInStopSheet,
-                                    onShowEarlier = model::showEarlierDepartures,
-                                    onShowLater = model::showLaterDepartures,
-                                    onResetBoard = model::resetBoard,
-                                    onFocusRoute = { rId -> model.focusRoute(rId, fit = true) },
-                                    onSelectArrival = { arr -> model.selectTrip(arr, returnToStopId = stop.id) },
-                                    onSelectTimetableEntry = { dep, liveArr ->
-                                        val target = liveArr ?: Arrival(
-                                            tripId = dep.tripId,
-                                            routeId = dep.routeId,
-                                            headsign = dep.headsign,
-                                            serviceDate = dep.serviceDate,
-                                            sequence = dep.sequence,
-                                            scheduled = dep.time,
+                if (showsWidePanel) {
+                    val panelW = WideLayout.panelWidthDp(widthDp).dp
+                    WidePanel(
+                        hasDetailSheet = uiState.activeSheet != null,
+                        onPutAwayDetail = {
+                            performHaptic()
+                            model.minimizeSheet()
+                        },
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
+                            .padding(
+                                start = WideLayout.panelOriginDp.dp,
+                                top = 12.dp,
+                                bottom = 16.dp,
+                            )
+                            .width(panelW)
+                            .fillMaxHeight(),
+                    ) {
+                        val activeSheet = uiState.activeSheet
+                        when {
+                            activeSheet != null -> ActiveSheetContent(
+                                activeSheet = activeSheet,
+                                uiState = uiState,
+                                model = model,
+                                timeText = timeText,
+                                isDark = isDark,
+                                isWide = true,
+                                onHaptic = ::performHaptic,
+                                onEnsureNotificationPermission = ::ensureNotificationPermission,
+                                onRequestLocationPermission = ::requestLocationPermissionIfMissing,
+                            )
+                            uiState.appMode == AppMode.INFO -> InfoScreen(
+                                statusPillText = uiState.statusPillText,
+                                serviceStatus = uiState.serviceStatus,
+                                alerts = uiState.alerts,
+                                schedule = uiState.schedule,
+                                overlay = uiState.overlay,
+                                punctuality = uiState.punctuality,
+                                predictions = uiState.predictions,
+                                vehicles = uiState.vehicles,
+                                preferences = uiState.preferences,
+                                now = uiState.now,
+                                timeText = timeText,
+                                isDark = isDark,
+                                showCloseButton = false,
+                                onRefreshNow = model::refreshNow,
+                                onFocusLateBuses = { model.focusLateBuses(closeModeToMap = false) },
+                                onFocusEarlyBuses = { model.focusEarlyBuses(closeModeToMap = false) },
+                                onFocusRouteDelays = { rId ->
+                                    model.focusLateBuses(routeId = rId, closeModeToMap = false)
+                                },
+                                onShowAlertOnMap = { alert ->
+                                    model.focusAlertOnMap(alert, closeModeToMap = false)
+                                },
+                                onSelectStop = { sId -> model.selectStop(sId, fly = true) },
+                                onSelectSilentTrip = { st ->
+                                    model.selectTrip(
+                                        Arrival(
+                                            tripId = st.tripId,
+                                            routeId = st.routeId,
+                                            headsign = st.headsign,
+                                            serviceDate = st.serviceDate,
+                                            sequence = 1,
+                                            scheduled = st.scheduledStart,
                                             predicted = null,
                                             status = Arrival.Status.SCHEDULED,
                                             vehicle = null,
                                             cancelled = false,
-                                        )
-                                        model.selectTrip(target, returnToStopId = stop.id)
-                                    },
-                                    onMinimize = model::minimizeSheet,
-                                    onClose = model::closeSheet,
-                                )
-                            } else {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                                ) {
-                                    Text(
-                                        text = activeSheet.stopId,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
+                                        ),
                                     )
-                                    IconButton(onClick = model::closeSheet) {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = stringResource(R.string.action_close),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        is ActiveSheet.Bus -> {
-                            val vehicle = uiState.vehicles.firstOrNull { it.id == activeSheet.vehicleId }
-                            val tripId = vehicle?.tripId.orEmpty()
-                            val routeId = (uiState.schedule?.trips?.get(tripId)?.routeId ?: vehicle?.routeId).orEmpty()
-                            val stops = remember(tripId, vehicle?.currentStopSequence, uiState.schedule, uiState.predictions, uiState.now) {
-                                if (tripId.isNotEmpty()) {
-                                    model.tripStops(
-                                        tripId = tripId,
-                                        currentSequence = vehicle?.currentStopSequence,
-                                    )
-                                } else {
-                                    emptyList()
-                                }
-                            }
-                            val alerts = remember(routeId, uiState.alerts, uiState.now) {
-                                if (routeId.isNotEmpty()) model.alertsForRoute(routeId) else emptyList()
-                            }
-                            BusSheet(
-                                vehicleId = activeSheet.vehicleId,
-                                vehicle = vehicle,
-                                schedule = uiState.schedule,
-                                overlay = uiState.overlay,
-                                delaySeconds = uiState.vehicleDelays[activeSheet.vehicleId],
-                                nextTrip = uiState.nextTripsByVehicle[activeSheet.vehicleId],
-                                isOffRoute = activeSheet.vehicleId in uiState.offRouteVehicleIds,
-                                alerts = alerts,
-                                tripStops = stops,
-                                returnToStopId = activeSheet.returnToStopId,
-                                now = uiState.now,
-                                timeText = timeText,
-                                palette = uiState.preferences.routePalette,
-                                isDark = isDark,
-                                onBackToStop = { stopId -> model.selectStop(stopId, fly = true) },
-                                onSelectStop = { stopId -> model.selectStop(stopId, fly = true) },
-                                onMinimize = model::minimizeSheet,
-                                onClose = model::closeSheet,
+                                },
+                                onClose = { model.setAppMode(AppMode.MAP) },
                             )
-                        }
-
-                        is ActiveSheet.Trip -> {
-                            val stops = remember(activeSheet.tripId, activeSheet.serviceDate, uiState.schedule, uiState.predictions, uiState.now) {
-                                model.tripStops(
-                                    tripId = activeSheet.tripId,
-                                    serviceDate = activeSheet.serviceDate,
-                                )
-                            }
-                            TripSheet(
-                                tripId = activeSheet.tripId,
-                                schedule = uiState.schedule,
-                                overlay = uiState.overlay,
-                                tripStops = stops,
-                                returnToStopId = activeSheet.returnToStopId,
-                                now = uiState.now,
+                            uiState.appMode == AppMode.PLAN -> PlanScreenHost(
+                                uiState = uiState,
+                                model = model,
                                 timeText = timeText,
-                                palette = uiState.preferences.routePalette,
                                 isDark = isDark,
-                                onBackToStop = { stopId -> model.selectStop(stopId, fly = true) },
-                                onSelectStop = { stopId -> model.selectStop(stopId, fly = true) },
-                                onClose = model::closeSheet,
+                                showCloseButton = false,
+                                onRequestLocationPermission = ::requestLocationPermissionIfMissing,
                             )
                         }
                     }
                 }
+            }
+
+            // 3. Top-left MenuButton (phone) + StatusPill, FocusChip, RouteChooser & FailureBanner
+            val topStartInset = if (isWide) leadingInsetDp.dp else 12.dp
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(start = topStartInset, top = 12.dp, end = 72.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (!isWide) {
+                        MenuButton(
+                            onClick = { scope.launch { drawerState.open() } },
+                            alertCount = activeAlertsCount,
+                        )
+                    }
+                    StatusPill(
+                        text = uiState.statusPillText,
+                        isOnline = uiState.isOnline,
+                        isFailing = uiState.isFeedFailing,
+                        isLate = (uiState.feedAgeSeconds ?: 0.0) > 75.0,
+                        hasFeed = uiState.feedTimestamp != null,
+                        onClick = { model.setShowLiveSummary(true) },
+                    )
+                }
+
+                if (uiState.focus.isActive) {
+                    if (uiState.focus.highlightedBuses.isNotEmpty() && uiState.focus.routes.size != 1) {
+                        val hasLate = uiState.focus.highlightedBuses.values.any { it == BusHighlight.LATE }
+                        val count = uiState.focus.highlightedBuses.size
+                        HighlightFocusChip(
+                            text = if (hasLate) {
+                                stringResource(R.string.focus_late_buses_count, count)
+                            } else {
+                                stringResource(R.string.focus_early_buses_count, count)
+                            },
+                            isLate = hasLate,
+                            onClear = model::clearFocus,
+                        )
+                    } else if (uiState.focus.routes.size > 1) {
+                        MultiRouteFocusChip(
+                            routeIds = uiState.focus.routes.toList(),
+                            overlay = uiState.overlay,
+                            palette = uiState.preferences.routePalette,
+                            isDark = isDark,
+                            onClear = model::clearFocus,
+                        )
+                    } else if (uiState.focus.routes.isNotEmpty()) {
+                        val focusedRouteId = uiState.focus.routes.first()
+                        FocusChip(
+                            routeId = focusedRouteId,
+                            focus = uiState.focus,
+                            overlay = uiState.overlay,
+                            isAlerted = focusedRouteId in uiState.alertRoutes,
+                            palette = uiState.preferences.routePalette,
+                            isDark = isDark,
+                            onSelectDirectionAndHeadsign = { dir, headsign ->
+                                model.focusRoute(
+                                    routeId = focusedRouteId,
+                                    directionId = dir,
+                                    headsign = headsign,
+                                    fit = true,
+                                )
+                            },
+                            onClear = model::clearFocus,
+                        )
+                    }
+                }
+
+                if (uiState.routeChooserCandidates.size > 1) {
+                    RouteChooser(
+                        routeIds = uiState.routeChooserCandidates,
+                        overlay = uiState.overlay,
+                        palette = uiState.preferences.routePalette,
+                        isDark = isDark,
+                        onChooseRoute = { rId -> model.focusRoute(rId, fit = false) },
+                        onDismiss = model::dismissRouteChooser,
+                    )
+                }
+
+                if (uiState.isFeedFailing && uiState.isOnline) {
+                    FailureBanner(onRetry = model::refreshNow)
+                }
+            }
+
+            // 4. Top-right floating action buttons (Refresh, Data/Settings, My Location)
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.End,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 12.dp, end = 12.dp),
+            ) {
+                SmallFloatingActionButton(
+                    onClick = model::refreshNow,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = stringResource(R.string.action_refresh),
+                    )
+                }
+
+                SmallFloatingActionButton(
+                    onClick = { model.setShowDataSettings(true) },
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.DataSaverOn,
+                        contentDescription = stringResource(R.string.action_data_settings),
+                    )
+                }
+
+                SmallFloatingActionButton(
+                    onClick = {
+                        if (!model.locateMe(context)) {
+                            locationPermissionLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                                ),
+                            )
+                        }
+                    },
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.primary,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MyLocation,
+                        contentDescription = stringResource(R.string.action_my_location),
+                    )
+                }
+            }
+
+            // 5. Bottom-right Dock chips (only rendered when no detail sheet is open)
+            if (uiState.activeSheet == null) {
+                val dockedStop = uiState.dockedStopId?.let { uiState.overlay?.stops?.get(it) }
+                val dockedVehicle = uiState.dockedVehicleId?.let { vId ->
+                    uiState.vehicles.firstOrNull { it.id == vId }
+                }
+                val dockedTrip = dockedVehicle?.tripId?.let { uiState.schedule?.trips?.get(it) }
+                Dock(
+                    dockedStop = dockedStop,
+                    dockedVehicleId = uiState.dockedVehicleId,
+                    dockedVehicleRouteId = dockedTrip?.routeId ?: dockedVehicle?.routeId,
+                    dockedVehicleHeadsign = dockedTrip?.headsign,
+                    overlay = uiState.overlay,
+                    palette = uiState.preferences.routePalette,
+                    isDark = isDark,
+                    onReopenStop = model::reopenDockedStop,
+                    onCloseStop = model::closeDockedStop,
+                    onReopenBus = model::reopenDockedBus,
+                    onCloseBus = model::closeDockedBus,
+                    dockedJourney = uiState.dockedJourney,
+                    onReopenJourney = model::reopenDockedJourney,
+                    onCloseJourney = model::closeDockedJourney,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(end = 12.dp, bottom = 16.dp),
+                )
+            }
+
+            // 6. Phone full-screen mode overlays (Info / Plan) when no detail sheet is open
+            if (!isWide && uiState.appMode != AppMode.MAP && uiState.activeSheet == null) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .statusBarsPadding()
+                            .navigationBarsPadding(),
+                    ) {
+                        when (uiState.appMode) {
+                            AppMode.INFO -> InfoScreen(
+                                statusPillText = uiState.statusPillText,
+                                serviceStatus = uiState.serviceStatus,
+                                alerts = uiState.alerts,
+                                schedule = uiState.schedule,
+                                overlay = uiState.overlay,
+                                punctuality = uiState.punctuality,
+                                predictions = uiState.predictions,
+                                vehicles = uiState.vehicles,
+                                preferences = uiState.preferences,
+                                now = uiState.now,
+                                timeText = timeText,
+                                isDark = isDark,
+                                showCloseButton = true,
+                                onRefreshNow = model::refreshNow,
+                                onFocusLateBuses = { model.focusLateBuses(closeModeToMap = true) },
+                                onFocusEarlyBuses = { model.focusEarlyBuses(closeModeToMap = true) },
+                                onFocusRouteDelays = { rId ->
+                                    model.focusLateBuses(routeId = rId, closeModeToMap = true)
+                                },
+                                onShowAlertOnMap = { alert ->
+                                    model.focusAlertOnMap(alert, closeModeToMap = true)
+                                },
+                                onSelectStop = { sId -> model.selectStop(sId, fly = true) },
+                                onSelectSilentTrip = { st ->
+                                    model.selectTrip(
+                                        Arrival(
+                                            tripId = st.tripId,
+                                            routeId = st.routeId,
+                                            headsign = st.headsign,
+                                            serviceDate = st.serviceDate,
+                                            sequence = 1,
+                                            scheduled = st.scheduledStart,
+                                            predicted = null,
+                                            status = Arrival.Status.SCHEDULED,
+                                            vehicle = null,
+                                            cancelled = false,
+                                        ),
+                                    )
+                                },
+                                onClose = { model.setAppMode(AppMode.MAP) },
+                            )
+                            AppMode.PLAN -> PlanScreenHost(
+                                uiState = uiState,
+                                model = model,
+                                timeText = timeText,
+                                isDark = isDark,
+                                showCloseButton = true,
+                                onRequestLocationPermission = ::requestLocationPermissionIfMissing,
+                            )
+                            AppMode.MAP -> Unit
+                        }
+                    }
+                }
+            }
+
+            // 7. Phone non-blocking bottom detail sheet overlay (keeps map above interactive!)
+            val activeSheet = uiState.activeSheet
+            if (!isWide && activeSheet != null) {
+                Surface(
+                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                    tonalElevation = 8.dp,
+                    shadowElevation = 12.dp,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(sheetHeight),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .navigationBarsPadding(),
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(
+                                    onClickLabel = stringResource(
+                                        if (isSheetExpanded) R.string.action_collapse else R.string.action_expand,
+                                    ),
+                                ) { isSheetExpanded = !isSheetExpanded }
+                                .pointerInput(isSheetExpanded) {
+                                    var dragTotal = 0f
+                                    detectVerticalDragGestures(
+                                        onDragStart = { dragTotal = 0f },
+                                        onVerticalDrag = { _, dragAmount -> dragTotal += dragAmount },
+                                        onDragEnd = {
+                                            if (dragTotal < -48f) {
+                                                isSheetExpanded = true
+                                            } else if (dragTotal > 48f) {
+                                                if (isSheetExpanded) {
+                                                    isSheetExpanded = false
+                                                } else {
+                                                    performHaptic()
+                                                    model.minimizeSheet()
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
+                                .padding(vertical = 8.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(36.dp)
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(MaterialTheme.colorScheme.outlineVariant),
+                            )
+                        }
+
+                        ActiveSheetContent(
+                            activeSheet = activeSheet,
+                            uiState = uiState,
+                            model = model,
+                            timeText = timeText,
+                            isDark = isDark,
+                            isWide = false,
+                            onHaptic = ::performHaptic,
+                            onEnsureNotificationPermission = ::ensureNotificationPermission,
+                            onRequestLocationPermission = ::requestLocationPermissionIfMissing,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // Dropped Pin Dialog (from Map Long-Press)
+    val pinCoord = uiState.droppedPin
+    if (pinCoord != null) {
+        val pinLabel = stringResource(R.string.dropped_pin_title)
+        AlertDialog(
+            onDismissRequest = { model.setDroppedPin(null) },
+            title = { Text(pinLabel) },
+            text = {
+                Text(stringResource(R.string.dropped_pin_coords, pinCoord.latitude, pinCoord.longitude))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        model.startDirectionsTo(
+                            PlanPoint(
+                                name = "$pinLabel (${String.format(Locale.US, "%.4f, %.4f", pinCoord.latitude, pinCoord.longitude)})",
+                                coordinate = pinCoord,
+                            ),
+                        )
+                    },
+                ) {
+                    Text(stringResource(R.string.dropped_pin_to_here))
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(
+                        onClick = {
+                            model.startDirectionsFrom(
+                                PlanPoint(
+                                    name = "$pinLabel (${String.format(Locale.US, "%.4f, %.4f", pinCoord.latitude, pinCoord.longitude)})",
+                                    coordinate = pinCoord,
+                                ),
+                            )
+                        },
+                    ) {
+                        Text(stringResource(R.string.dropped_pin_from_here))
+                    }
+                    TextButton(onClick = { model.setDroppedPin(null) }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                }
+            },
+        )
+    }
+
+    // Modal Sheets: Routes, Search, Settings, Licenses
+    if (uiState.showRoutesSheet) {
+        ResponsiveModalDialog(onDismiss = { model.setShowRoutesSheet(false) }) {
+            RoutesSheet(
+                overlay = uiState.overlay,
+                schedule = uiState.schedule,
+                punctuality = uiState.punctuality,
+                vehicles = uiState.vehicles,
+                vehicleDelays = uiState.vehicleDelays,
+                alertRoutes = uiState.alertRoutes,
+                preferences = uiState.preferences,
+                now = uiState.now,
+                timeText = timeText,
+                isDark = isDark,
+                onFocusRouteDirection = { routeId, dir ->
+                    model.focusRoute(routeId, directionId = dir, fit = true)
+                    model.setShowRoutesSheet(false)
+                },
+                onToggleFavoriteRoute = model.preferencesStore::toggleFavoriteRoute,
+                onToggleWatchRoute = { routeId ->
+                    val alreadyWatched = routeId in uiState.preferences.watchedRoutes
+                    if (!alreadyWatched && !uiState.preferences.watchEnabled) {
+                        ensureNotificationPermission {
+                            model.preferencesStore.update { cur ->
+                                cur.copy(
+                                    watchEnabled = true,
+                                    watchedRoutes = cur.watchedRoutes + routeId,
+                                )
+                            }
+                        }
+                    } else {
+                        model.preferencesStore.update { cur ->
+                            val next = if (routeId in cur.watchedRoutes) {
+                                cur.watchedRoutes - routeId
+                            } else {
+                                cur.watchedRoutes + routeId
+                            }
+                            cur.copy(watchedRoutes = next)
+                        }
+                    }
+                },
+                onToggleHiddenRoute = model.preferencesStore::toggleHiddenRoute,
+                onShowAllRoutes = {
+                    model.preferencesStore.update { it.copy(hiddenRoutes = emptySet()) }
+                },
+                onHideAllRoutes = {
+                    val allIds = uiState.overlay?.orderedRoutes?.map { it.id }?.toSet().orEmpty()
+                    model.preferencesStore.update { it.copy(hiddenRoutes = allIds) }
+                },
+                onClose = { model.setShowRoutesSheet(false) },
+            )
+        }
+    }
+
+    if (uiState.showSearchSheet) {
+        ResponsiveModalDialog(onDismiss = { model.setShowSearchSheet(false) }) {
+            SearchSheet(
+                overlay = uiState.overlay,
+                preferences = uiState.preferences,
+                nearbyStopIds = uiState.nearbyStopIds,
+                isDark = isDark,
+                onSelectStop = { stopId ->
+                    model.setShowSearchSheet(false)
+                    model.selectStop(stopId, fly = true)
+                },
+                onSelectRoute = { routeId ->
+                    model.setShowSearchSheet(false)
+                    model.focusRoute(routeId, fit = true)
+                },
+                onClose = { model.setShowSearchSheet(false) },
+            )
+        }
+    }
+
+    if (uiState.showSettings) {
+        ResponsiveModalDialog(onDismiss = { model.setShowSettings(false) }) {
+            if (uiState.showLicenses) {
+                LicensesScreen(
+                    onBack = { model.setShowLicenses(false) },
+                    onClose = { model.setShowSettings(false) },
+                )
+            } else {
+                SettingsSheet(
+                    preferences = uiState.preferences,
+                    schedule = uiState.schedule,
+                    overlay = uiState.overlay,
+                    isRefreshingTimetable = uiState.isRefreshingTimetable,
+                    isDark = isDark,
+                    onUpdatePreferences = model.preferencesStore::update,
+                    onChangeLanguage = { lang ->
+                        model.preferencesStore.update { it.copy(language = lang) }
+                        applyAppLanguage(lang)
+                    },
+                    onEnsureNotificationPermission = ::ensureNotificationPermission,
+                    onOpenDataSettings = { model.setShowDataSettings(true) },
+                    onRefreshTimetable = model::refreshTimetableNow,
+                    onRemoveSavedPlace = model.preferencesStore::removePlace,
+                    onOpenLicenses = { model.setShowLicenses(true) },
+                    onResetSettings = {
+                        model.preferencesStore.resetKeepingSavedData()
+                        applyAppLanguage(AppLanguage.SYSTEM)
+                    },
+                    onClose = { model.setShowSettings(false) },
+                )
             }
         }
     }
@@ -564,6 +973,408 @@ fun RootScreen(
             onResetMeter = model.dataMeter::reset,
             onDismiss = { model.setShowDataSettings(false) },
         )
+    }
+}
+
+@Composable
+private fun PlanScreenHost(
+    uiState: AppUiState,
+    model: AppModel,
+    timeText: TimeText,
+    isDark: Boolean,
+    showCloseButton: Boolean,
+    onRequestLocationPermission: () -> Unit,
+) {
+    val isSaved = remember(
+        uiState.planFrom,
+        uiState.planTo,
+        uiState.planVias,
+        uiState.preferences.savedTrips,
+    ) {
+        val to = uiState.planTo ?: return@remember false
+        model.preferencesStore.isSavedTrip(uiState.planFrom, to, uiState.planVias)
+    }
+
+    PlanScreen(
+        from = uiState.planFrom,
+        to = uiState.planTo,
+        vias = uiState.planVias,
+        timeMode = uiState.planTimeMode,
+        targetInstant = uiState.planTargetInstant,
+        journeys = uiState.planJourneys,
+        hasSearched = uiState.planHasSearched,
+        isPlanning = uiState.isPlanning,
+        isSavedTrip = isSaved,
+        overlay = uiState.overlay,
+        preferences = uiState.preferences,
+        nearbyStopIds = uiState.nearbyStopIds,
+        timeText = timeText,
+        isDark = isDark,
+        showCloseButton = showCloseButton,
+        onSetFrom = model::setPlanFrom,
+        onSetTo = model::setPlanTo,
+        onSwap = model::swapPlanEnds,
+        onAddVia = model::addPlanVia,
+        onUpdateViaPlace = model::updatePlanViaPlace,
+        onUpdateViaDwell = model::updatePlanViaDwell,
+        onRemoveVia = model::removePlanVia,
+        onSetTimeMode = model::setPlanTimeMode,
+        onSetTargetInstant = model::setPlanTargetInstant,
+        onToggleSaveTrip = {
+            val to = uiState.planTo ?: return@PlanScreen
+            model.preferencesStore.toggleSavedTrip(uiState.planFrom, to, uiState.planVias)
+        },
+        onOpenSavedTrip = model::openSavedTrip,
+        onSearch = model::runPlanSearch,
+        onLoadEarlier = model::loadEarlierJourneys,
+        onLoadLater = model::loadLaterJourneys,
+        onOpenJourney = model::openJourneyDetail,
+        onSavePlace = model.preferencesStore::savePlace,
+        onRemovePlace = model.preferencesStore::removePlace,
+        onUpdatePreferences = model.preferencesStore::update,
+        onRequestLocationPermission = onRequestLocationPermission,
+        onClose = { model.setAppMode(AppMode.MAP) },
+    )
+}
+
+@Composable
+private fun ActiveSheetContent(
+    activeSheet: ActiveSheet,
+    uiState: AppUiState,
+    model: AppModel,
+    timeText: TimeText,
+    isDark: Boolean,
+    isWide: Boolean,
+    onHaptic: () -> Unit,
+    onEnsureNotificationPermission: (onGranted: () -> Unit) -> Unit,
+    onRequestLocationPermission: () -> Unit,
+) {
+    when (activeSheet) {
+        is ActiveSheet.Stop -> {
+            val stop = uiState.overlay?.stops?.get(activeSheet.stopId)
+            if (stop != null) {
+                val routesAtStop = uiState.overlay.network.routesByStop[stop.id].orEmpty()
+                val arrivals = remember(
+                    stop.id,
+                    activeSheet.showHiddenRoutes,
+                    uiState.schedule,
+                    uiState.predictions,
+                    uiState.vehicles,
+                    uiState.now,
+                    uiState.stopBoardEarlierSeconds,
+                    uiState.stopBoardWindowSeconds,
+                    uiState.preferences.hiddenRoutes,
+                    uiState.focus.routes,
+                ) {
+                    model.upcomingArrivals(stop.id, activeSheet.showHiddenRoutes)
+                }
+                val alerts = remember(stop.id, routesAtStop, uiState.alerts, uiState.now) {
+                    model.alertsForStop(stop.id, routesAtStop)
+                }
+                StopSheet(
+                    stop = stop,
+                    showFullTimetable = activeSheet.showFullTimetable,
+                    showHiddenRoutes = activeSheet.showHiddenRoutes,
+                    arrivals = arrivals,
+                    alerts = alerts,
+                    schedule = uiState.schedule,
+                    overlay = uiState.overlay,
+                    punctuality = uiState.punctuality,
+                    predictions = uiState.predictions,
+                    vehicles = uiState.vehicles,
+                    preferences = uiState.preferences,
+                    isFavorite = stop.id in uiState.preferences.favoriteStops,
+                    hasEarlierWindow = uiState.stopBoardEarlierSeconds > 0L,
+                    now = uiState.now,
+                    timeText = timeText,
+                    isDark = isDark,
+                    onToggleFavorite = {
+                        onHaptic()
+                        model.preferencesStore.toggleFavorite(stop.id)
+                    },
+                    onToggleFullTimetable = model::toggleFullTimetable,
+                    onToggleShowHiddenRoutes = model::toggleShowHiddenRoutesInStopSheet,
+                    onShowEarlier = model::showEarlierDepartures,
+                    onShowLater = model::showLaterDepartures,
+                    onResetBoard = model::resetBoard,
+                    onFocusRoute = { rId -> model.focusRoute(rId, fit = true) },
+                    onSelectArrival = { arr -> model.selectTrip(arr, returnToStopId = stop.id) },
+                    onSelectTimetableEntry = { dep, liveArr ->
+                        val target = liveArr ?: Arrival(
+                            tripId = dep.tripId,
+                            routeId = dep.routeId,
+                            headsign = dep.headsign,
+                            serviceDate = dep.serviceDate,
+                            sequence = dep.sequence,
+                            scheduled = dep.time,
+                            predicted = null,
+                            status = Arrival.Status.SCHEDULED,
+                            vehicle = null,
+                            cancelled = false,
+                        )
+                        model.selectTrip(target, returnToStopId = stop.id)
+                    },
+                    onMinimize = {
+                        onHaptic()
+                        model.minimizeSheet()
+                    },
+                    onClose = model::closeSheet,
+                    onDirectionsToStop = {
+                        onRequestLocationPermission()
+                        model.startDirectionsTo(
+                            PlanPoint(
+                                name = stop.name,
+                                coordinate = Coordinate(stop.latitude, stop.longitude),
+                                stopId = stop.id,
+                            ),
+                        )
+                    },
+                    onOpenPunctuality = { rId, sId ->
+                        model.openPunctualityDetail(routeId = rId, stopId = sId, returnToStopId = stop.id)
+                    },
+                )
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    Text(
+                        text = activeSheet.stopId,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    IconButton(onClick = model::closeSheet) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.action_close),
+                        )
+                    }
+                }
+            }
+        }
+
+        is ActiveSheet.Bus -> {
+            val vehicle = uiState.vehicles.firstOrNull { it.id == activeSheet.vehicleId }
+            val tripId = vehicle?.tripId.orEmpty()
+            val routeId = (uiState.schedule?.trips?.get(tripId)?.routeId ?: vehicle?.routeId).orEmpty()
+            val stops = remember(tripId, vehicle?.currentStopSequence, uiState.schedule, uiState.predictions, uiState.now) {
+                if (tripId.isNotEmpty()) {
+                    model.tripStops(
+                        tripId = tripId,
+                        currentSequence = vehicle?.currentStopSequence,
+                    )
+                } else {
+                    emptyList()
+                }
+            }
+            val alerts = remember(routeId, uiState.alerts, uiState.now) {
+                if (routeId.isNotEmpty()) model.alertsForRoute(routeId) else emptyList()
+            }
+            BusSheet(
+                vehicleId = activeSheet.vehicleId,
+                vehicle = vehicle,
+                schedule = uiState.schedule,
+                overlay = uiState.overlay,
+                delaySeconds = uiState.vehicleDelays[activeSheet.vehicleId],
+                nextTrip = uiState.nextTripsByVehicle[activeSheet.vehicleId],
+                isOffRoute = activeSheet.vehicleId in uiState.offRouteVehicleIds,
+                alerts = alerts,
+                tripStops = stops,
+                returnToStopId = activeSheet.returnToStopId,
+                now = uiState.now,
+                timeText = timeText,
+                palette = uiState.preferences.routePalette,
+                isDark = isDark,
+                onBackToStop = { stopId -> model.selectStop(stopId, fly = true) },
+                onSelectStop = { stopId -> model.selectStop(stopId, fly = true) },
+                onMinimize = {
+                    onHaptic()
+                    model.minimizeSheet()
+                },
+                onClose = model::closeSheet,
+            )
+        }
+
+        is ActiveSheet.Trip -> {
+            val stops = remember(activeSheet.tripId, activeSheet.serviceDate, uiState.schedule, uiState.predictions, uiState.now) {
+                model.tripStops(
+                    tripId = activeSheet.tripId,
+                    serviceDate = activeSheet.serviceDate,
+                )
+            }
+            TripSheet(
+                tripId = activeSheet.tripId,
+                schedule = uiState.schedule,
+                overlay = uiState.overlay,
+                tripStops = stops,
+                returnToStopId = activeSheet.returnToStopId,
+                now = uiState.now,
+                timeText = timeText,
+                palette = uiState.preferences.routePalette,
+                isDark = isDark,
+                onBackToStop = { stopId -> model.selectStop(stopId, fly = true) },
+                onSelectStop = { stopId -> model.selectStop(stopId, fly = true) },
+                onClose = model::closeSheet,
+            )
+        }
+
+        is ActiveSheet.Journey -> {
+            JourneySheet(
+                journey = activeSheet.journey,
+                fromLabel = activeSheet.fromLabel,
+                toLabel = activeSheet.toLabel,
+                overlay = uiState.overlay,
+                timeText = timeText,
+                palette = uiState.preferences.routePalette,
+                isDark = isDark,
+                isReminderSet = activeSheet.journey.id in uiState.scheduledReminderIds,
+                onShowOnMap = {
+                    model.showJourneyOnMap(
+                        journey = activeSheet.journey,
+                        fromLabel = activeSheet.fromLabel,
+                        toLabel = activeSheet.toLabel,
+                        isWide = isWide,
+                    )
+                },
+                onToggleReminder = { model.toggleDepartureReminder(activeSheet.journey, timeText) },
+                onEnsureNotificationPermission = onEnsureNotificationPermission,
+                onSelectStop = { stopId -> model.selectStop(stopId, fly = true) },
+                onMinimize = {
+                    onHaptic()
+                    model.minimizeSheet()
+                },
+                onClose = model::closeSheet,
+            )
+        }
+
+        is ActiveSheet.Punctuality -> {
+            PunctualityDetailSheet(
+                routeId = activeSheet.routeId,
+                stopId = activeSheet.stopId,
+                overlay = uiState.overlay,
+                punctuality = uiState.punctuality,
+                now = uiState.now,
+                zoneId = timeText.zoneId,
+                palette = uiState.preferences.routePalette,
+                isDark = isDark,
+                hasBackTarget = activeSheet.returnToStopId != null,
+                onBack = {
+                    val backId = activeSheet.returnToStopId
+                    if (backId != null) {
+                        model.selectStop(backId, fly = false)
+                    } else {
+                        model.closeSheet()
+                    }
+                },
+                onClose = model::closeSheet,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ResponsiveModalDialog(
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            tonalElevation = 8.dp,
+            modifier = Modifier
+                .padding(16.dp)
+                .widthIn(max = 600.dp)
+                .fillMaxWidth()
+                .fillMaxHeight(0.92f),
+        ) {
+            content()
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MultiRouteFocusChip(
+    routeIds: List<String>,
+    overlay: MapOverlay?,
+    palette: RoutePalette,
+    isDark: Boolean,
+    onClear: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        tonalElevation = 6.dp,
+        shadowElevation = 4.dp,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        ) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                for (rId in routeIds.take(6)) {
+                    RouteBadge(
+                        routeId = rId,
+                        overlay = overlay,
+                        palette = palette,
+                        isDark = isDark,
+                    )
+                }
+            }
+            IconButton(onClick = onClear) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = stringResource(R.string.action_clear_focus),
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HighlightFocusChip(
+    text: String,
+    isLate: Boolean,
+    onClear: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        tonalElevation = 6.dp,
+        shadowElevation = 4.dp,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(9.dp)
+                    .clip(CircleShape)
+                    .background(if (isLate) Color(0xFFDC2626) else Color(0xFF2563EB)),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            IconButton(onClick = onClear) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = stringResource(R.string.action_clear_focus),
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
     }
 }
 

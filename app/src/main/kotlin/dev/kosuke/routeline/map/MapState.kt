@@ -19,6 +19,8 @@ data class MapPreferences(
     val hiddenRoutes: Set<String> = emptySet(),
     val estimateBusPositions: Boolean = true,
     val smoothBusMovement: Boolean = true,
+    val showRouteNameOnBuses: Boolean = true,
+    val showStopNames: Boolean = true,
 )
 
 /** Unassigned or layover vehicle waiting for its next scheduled trip. */
@@ -37,6 +39,21 @@ data class JourneyLine(
     val isWalking: Boolean = false,
 )
 
+/** Role of a highlighted point marker on a plotted trip-planner journey. */
+enum class JourneyPinKind(val wireName: String) {
+    START("start"),
+    TRANSFER("transfer"),
+    VIA("via"),
+    END("end"),
+}
+
+/** Point marker plotted at the start, transfer, stopover, or end of a planned journey. */
+data class JourneyPin(
+    val kind: JourneyPinKind,
+    val label: String,
+    val coordinate: Coordinate,
+)
+
 /** Complete immutable state snapshot consumed by the MapLibre layer controller. */
 data class MapState(
     val overlay: MapOverlay? = null,
@@ -50,6 +67,7 @@ data class MapState(
     val buses: List<DrawnBus> = emptyList(),
     val idleBuses: List<IdleMark> = emptyList(),
     val journeyLines: List<JourneyLine> = emptyList(),
+    val journeyPins: List<JourneyPin> = emptyList(),
     val nowSeconds: Double = 0.0,
 )
 

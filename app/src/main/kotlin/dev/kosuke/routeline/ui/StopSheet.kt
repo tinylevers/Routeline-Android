@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
@@ -40,11 +41,14 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import dev.kosuke.routeline.R
 import dev.kosuke.routeline.core.Arrival
 import dev.kosuke.routeline.core.PunctualityTable
@@ -100,6 +104,8 @@ fun StopSheet(
     onMinimize: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onDirectionsToStop: (() -> Unit)? = null,
+    onOpenPunctuality: ((routeId: String, stopId: String) -> Unit)? = null,
 ) {
     val routesAtStop = overlay?.network?.routesByStop?.get(stop.id).orEmpty()
     val hasHiddenRoutesAtStop = routesAtStop.any { it in preferences.hiddenRoutes }
@@ -160,6 +166,15 @@ fun StopSheet(
                 }
             }
 
+            if (onDirectionsToStop != null) {
+                IconButton(onClick = onDirectionsToStop) {
+                    Icon(
+                        imageVector = Icons.Default.Directions,
+                        contentDescription = stringResource(R.string.stop_directions_to_here),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
             IconButton(onClick = onToggleFavorite) {
                 Icon(
                     imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
@@ -294,6 +309,7 @@ fun StopSheet(
                         timeText = timeText,
                         isDark = isDark,
                         isGone = true,
+                        onOpenPunctuality = onOpenPunctuality,
                         onClick = { onSelectArrival(arrival) },
                     )
                     HorizontalDivider(
@@ -356,6 +372,7 @@ fun StopSheet(
                         timeText = timeText,
                         isDark = isDark,
                         isGone = false,
+                        onOpenPunctuality = onOpenPunctuality,
                         onClick = { onSelectArrival(arrival) },
                     )
                     HorizontalDivider(
@@ -406,12 +423,24 @@ private fun ArrivalRow(
     timeText: TimeText,
     isDark: Boolean,
     isGone: Boolean,
+    onOpenPunctuality: ((routeId: String, stopId: String) -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val isLive = arrival.status == Arrival.Status.LIVE && !arrival.cancelled
     val isUnconfirmed = arrival.isUnconfirmed(now)
     val patternNum = BusMetadata.pattern(arrival.headsign)
     val displayHeadsign = arrival.headsign.formatDestinationHeadsign(patternNum != null)
+
+    val punctMatch = if (preferences.showDelayDetails && !isGone && !arrival.cancelled) {
+        punctuality.match(
+            route = arrival.routeId,
+            stop = stopId,
+            at = arrival.scheduled,
+            zoneId = timeText.zoneId,
+        )
+    } else {
+        null
+    }
 
     // 90% punctuality window for live or scheduled arrival
     val windowLabel: String? = if (preferences.showDelayDetails && !isGone && !arrival.cancelled) {
@@ -425,20 +454,12 @@ private fun ArrivalRow(
             val earliest = arrival.expected.plusSeconds(predWin.earliest.toLong())
             val latest = arrival.expected.plusSeconds(predWin.latest.toLong())
             "90%: ${TimeText.minuteRange(earliest, latest, now)}"
+        } else if (punctMatch != null) {
+            val earliest = arrival.scheduled.plusSeconds(punctMatch.cell.p10.toLong())
+            val latest = arrival.scheduled.plusSeconds(punctMatch.cell.p90.toLong())
+            "Usual: ${timeText.clockRange(earliest, latest)}"
         } else {
-            val match = punctuality.match(
-                route = arrival.routeId,
-                stop = stopId,
-                at = arrival.scheduled,
-                zoneId = timeText.zoneId,
-            )
-            if (match != null) {
-                val earliest = arrival.scheduled.plusSeconds(match.cell.p10.toLong())
-                val latest = arrival.scheduled.plusSeconds(match.cell.p90.toLong())
-                "Usual: ${timeText.clockRange(earliest, latest)}"
-            } else {
-                null
-            }
+            null
         }
     } else {
         null
@@ -450,7 +471,8 @@ private fun ArrivalRow(
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .alpha(if (isGone) 0.55f else 1.0f)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .semantics(mergeDescendants = true) {},
     ) {
         RouteBadge(
             routeId = arrival.routeId,
@@ -533,10 +555,16 @@ private fun ArrivalRow(
             }
 
             if (windowLabel != null) {
-                Text(
-                    text = windowLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                ReliabilityRow(
+                    label = windowLabel,
+                    earlyShare = punctMatch?.cell?.earlyShare?.toFloat(),
+                    onTimeShare = punctMatch?.cell?.onTimeShare?.toFloat(),
+                    lateShare = punctMatch?.cell?.lateShare?.toFloat(),
+                    onClick = if (onOpenPunctuality != null && punctMatch != null) {
+                        { onOpenPunctuality(arrival.routeId, stopId) }
+                    } else {
+                        null
+                    },
                 )
             }
         }
@@ -563,5 +591,64 @@ private fun ArrivalRow(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ReliabilityRow(
+    label: String,
+    earlyShare: Float?,
+    onTimeShare: Float?,
+    lateShare: Float?,
+    onClick: (() -> Unit)?,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .padding(top = 3.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 2.dp, horizontal = 2.dp),
+    ) {
+        if (earlyShare != null && onTimeShare != null && lateShare != null) {
+            val total = (earlyShare + onTimeShare + lateShare).coerceAtLeast(0.01f)
+            Row(
+                modifier = Modifier
+                    .width(42.dp)
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp)),
+            ) {
+                if (earlyShare > 0.01f) {
+                    Box(
+                        modifier = Modifier
+                            .weight(earlyShare / total)
+                            .fillMaxHeight()
+                            .background(Color(0xFF2563EB)),
+                    )
+                }
+                if (onTimeShare > 0.01f) {
+                    Box(
+                        modifier = Modifier
+                            .weight(onTimeShare / total)
+                            .fillMaxHeight()
+                            .background(Color(0xFF16A34A)),
+                    )
+                }
+                if (lateShare > 0.01f) {
+                    Box(
+                        modifier = Modifier
+                            .weight(lateShare / total)
+                            .fillMaxHeight()
+                            .background(Color(0xFFEA580C)),
+                    )
+                }
+            }
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (onClick != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

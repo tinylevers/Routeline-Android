@@ -3,6 +3,18 @@
   <string name="app_name">Routeline</string>
   <string name="app_tagline">Live Madison bus map &amp; trip planner</string>
 
+  <!-- Navigation & Adaptive Layout -->
+  <string name="nav_menu">Open navigation menu</string>
+  <string name="nav_map">Map</string>
+  <string name="nav_service_info">Service info</string>
+  <string name="nav_plan_trip">Plan a trip</string>
+  <string name="nav_routes">Routes</string>
+  <string name="nav_find_stop">Find a stop</string>
+  <string name="nav_settings">Settings</string>
+  <string name="nav_footer_credit">City of Madison Metro Transit &amp; OpenStreetMap contributors</string>
+  <string name="wide_put_away">Put away</string>
+  <string name="a11y_selected">Selected</string>
+
   <!-- Map & Top Controls -->
   <string name="action_refresh">Refresh live feeds</string>
   <string name="action_data_settings">Mobile data &amp; polling settings</string>
@@ -13,7 +25,19 @@
   <string name="action_collapse">Collapse sheet</string>
   <string name="action_close">Close</string>
   <string name="action_retry">Retry</string>
+  <string name="action_back">Back</string>
   <string name="action_back_to_stop">Back to stop</string>
+  <string name="action_cancel">Cancel</string>
+  <string name="action_remove">Remove</string>
+  <string name="action_done">Done</string>
+  <string name="action_more_options">More options</string>
+  <string name="duration_minutes_short">%1$d min</string>
+
+  <!-- Dropped Pin Dialog -->
+  <string name="dropped_pin_title">Dropped pin</string>
+  <string name="dropped_pin_coords">%1$.4f, %2$.4f</string>
+  <string name="dropped_pin_to_here">Directions to here</string>
+  <string name="dropped_pin_from_here">Directions from here</string>
 
   <!-- Live Summary & Status -->
   <string name="live_summary_title">Live Fleet Summary</string>
@@ -26,6 +50,8 @@
   <string name="live_summary_refresh_now">Refresh now</string>
   <string name="focus_all_directions">All directions</string>
   <string name="focus_detour_dashed_note">Dashed route line indicates an active service alert or detour.</string>
+  <string name="focus_late_buses_count">Late buses (%1$d)</string>
+  <string name="focus_early_buses_count">Early buses (%1$d)</string>
   <string name="route_chooser_title">Choose a route</string>
   <string name="feed_error_banner">City transit feed temporarily unavailable</string>
 
@@ -33,6 +59,7 @@
   <string name="stop_code_format">Stop #%1$s</string>
   <string name="stop_favorite_toggle">Toggle favorite stop</string>
   <string name="stop_full_timetable">Full timetable</string>
+  <string name="stop_directions_to_here">Directions</string>
   <string name="stop_earlier_departures">Earlier departures</string>
   <string name="stop_later_departures">Later departures</string>
   <string name="stop_back_to_now">Back to now</string>
@@ -56,6 +83,241 @@
   <string name="bus_next_trip_title">Next trip</string>
   <string name="bus_stops_heading">Trip stops</string>
   <string name="trip_untracked_notice">Timetable only \u00B7 no position yet</string>
+
+  <!-- Dock -->
+  <string name="dock_close_stop">Close docked stop</string>
+  <string name="dock_close_bus">Close docked bus</string>
+  <string name="dock_close_journey">Close docked trip</string>
+
+  <!-- Service Info Board -->
+  <string name="info_title">Service info</string>
+  <string name="info_buses_on_road">%1$d buses on road</string>
+  <string name="info_tile_alerts">Alerts</string>
+  <string name="info_tile_routes_late">Routes late</string>
+  <string name="info_tile_buses_early">Buses early</string>
+  <string name="info_my_stops">My stops</string>
+  <string name="info_my_stops_empty">Star a stop to see its next departures here.</string>
+  <string name="info_detours_alerts">Detours &amp; alerts</string>
+  <string name="info_upcoming_alerts">Upcoming alerts</string>
+  <string name="info_no_alerts">No active detours or alerts.</string>
+  <string name="info_show_on_map">Show on map</string>
+  <string name="info_open_link">More info</string>
+  <string name="info_delays_now">Delays right now</string>
+  <string name="info_no_delays">All measured buses are running near schedule.</string>
+  <string name="info_usual_p50">Usual %1$s</string>
+  <string name="info_cancellations">Cancellations &amp; skipped stops</string>
+  <string name="info_cancelled_count">%1$d cancelled trips</string>
+  <string name="info_skipped_count">%1$d skipped stops</string>
+  <string name="info_silent_trips">Not reporting a position</string>
+  <string name="info_no_silent_trips">All scheduled trips in progress are reporting positions.</string>
+
+  <!-- Routes Sheet & Search Sheet -->
+  <string name="routes_title">Routes</string>
+  <string name="routes_favorites">Favorites</string>
+  <string name="routes_all">All routes</string>
+  <string name="routes_show_all">Show all on map</string>
+  <string name="routes_hide_all">Hide all on map</string>
+  <string name="routes_not_running_today">No service today</string>
+  <string name="routes_next_trip_at">Next trip %1$s</string>
+  <string name="routes_service_ended">Service ended today</string>
+  <string name="routes_usual_ontime">%1$d%% on time</string>
+  <string name="routes_watch_toggle">Toggle route watch</string>
+  <string name="routes_favorite_toggle">Toggle favorite route</string>
+  <string name="routes_visible_toggle">Toggle route map visibility</string>
+  <string name="routes_buses_count">%1$d buses</string>
+  <string name="routes_late_count">%1$d late</string>
+  <string name="routes_ok_count">%1$d ok</string>
+  <string name="routes_early_count">%1$d early</string>
+  <string name="routes_scheduled_active">Scheduled</string>
+  <string name="search_title">Find a stop or route</string>
+  <string name="search_hint">Stop name, code, or route</string>
+  <string name="search_favorites">Favorites</string>
+  <string name="search_recent_stops">Recent stops</string>
+  <string name="search_nearby_stops">Nearby stops</string>
+  <string name="search_matching_routes">Routes</string>
+  <string name="search_matching_stops">Stops</string>
+  <string name="search_no_results">No matching stops or routes</string>
+
+  <!-- Trip Planner & Journey Sheet -->
+  <string name="plan_title">Plan a trip</string>
+  <string name="plan_from">From</string>
+  <string name="plan_to">To</string>
+  <string name="plan_choose_destination">Choose destination</string>
+  <string name="plan_my_location">My Location</string>
+  <string name="plan_swap">Swap origin and destination</string>
+  <string name="plan_add_via">Add stopover</string>
+  <string name="plan_via_placeholder">Choose stopover</string>
+  <string name="plan_dwell_minutes">%1$d min</string>
+  <string name="plan_leave_now">Leave now</string>
+  <string name="plan_depart_at">Depart at</string>
+  <string name="plan_arrive_by">Arrive by</string>
+  <string name="plan_pick_time">Choose time</string>
+  <string name="plan_options">Planner options</string>
+  <string name="plan_save_trip">Save trip</string>
+  <string name="plan_unsave_trip">Remove saved trip</string>
+  <string name="plan_saved_trips">Saved trips</string>
+  <string name="plan_recent_trips">Recent trips</string>
+  <string name="plan_search_button">Search routes</string>
+  <string name="plan_earlier">Earlier</string>
+  <string name="plan_later">Later</string>
+  <string name="plan_no_results">No transit journeys found. Try increasing max walk distance or changing time.</string>
+  <string name="plan_transfers_none">Direct</string>
+  <string name="plan_transfers_count">%1$d transfer(s)</string>
+  <string name="plan_walk_summary">%1$s walk</string>
+  <string name="plan_sort_arrival">Arrival</string>
+  <string name="plan_sort_departure">Departure</string>
+  <string name="plan_sort_transfers">Fewest transfers</string>
+  <string name="plan_sort_walk">Least walking</string>
+  <string name="plan_hl_fastest">Fastest</string>
+  <string name="plan_hl_transfers">Fewest transfers</string>
+  <string name="plan_hl_walk">Least walking</string>
+  <string name="plan_picker_title">Choose place</string>
+  <string name="plan_picker_search_hint">Search stop or Madison place</string>
+  <string name="plan_picker_saved_places">Saved places</string>
+  <string name="plan_picker_save_home">Save as Home</string>
+  <string name="plan_picker_save_work">Save as Work</string>
+  <string name="plan_picker_save_place">Save place</string>
+  <string name="plan_picker_home">Home</string>
+  <string name="plan_picker_work">Work</string>
+  <string name="place_kind_other">Saved place</string>
+  <string name="plan_picker_geocoder_places">Madison places</string>
+  <string name="plan_picker_stops">Bus stops</string>
+
+  <string name="journey_show_on_map">Show on map</string>
+  <string name="journey_share">Share</string>
+  <string name="journey_remind_me">Remind me</string>
+  <string name="journey_reminder_set">Reminder set</string>
+  <string name="journey_reminder_too_late">Too close to departure to schedule reminder</string>
+  <string name="journey_walk_leg">Walk %1$s (%2$s)</string>
+  <string name="journey_ride_stops">%1$d stop(s)</string>
+  <string name="journey_stopover_stay">Stay %1$s</string>
+
+  <!-- Punctuality Detail -->
+  <string name="punctuality_title">Reliability</string>
+  <string name="punctuality_weekdays">Weekdays</string>
+  <string name="punctuality_weekends">Weekends</string>
+  <string name="punctuality_this_stop">This stop</string>
+  <string name="punctuality_whole_route">Whole route</string>
+  <string name="punctuality_early">Early</string>
+  <string name="punctuality_on_time">On time</string>
+  <string name="punctuality_late">Late</string>
+  <string name="punctuality_arrivals_count">%1$d arrivals</string>
+  <string name="punctuality_hourly_chart">Hourly on-time breakdown</string>
+  <string name="punctuality_spread_chart">Typical arrival spread (10th–90th percentile)</string>
+  <string name="punctuality_inspect_hour">%1$02d:00 \u00B7 p10 %2$s / p50 %3$s / p90 %4$s (%5$d)</string>
+  <string name="punctuality_tap_hour_hint">Tap a bar to inspect percentiles</string>
+  <string name="punctuality_footer_thresholds">Early &lt; \u22121 min \u00B7 On time \u22121 to +5 min \u00B7 Late &gt; +5 min</string>
+  <string name="punctuality_footer_days">Recorded %1$s \u2013 %2$s (%3$d days)</string>
+  <string name="punctuality_rough_estimate">Rough estimate \u00B7 fewer than 7 recorded days</string>
+  <string name="punctuality_no_data">No historical punctuality data for this selection.</string>
+
+  <!-- Watch & Reminders Notifications -->
+  <string name="notif_channel_watch_name">Route Watch</string>
+  <string name="notif_channel_watch_desc">Delays, early departures, and service alerts for watched routes</string>
+  <string name="notif_channel_reminders_name">Departure Reminders</string>
+  <string name="notif_channel_reminders_desc">Local reminders before a planned trip departure</string>
+  <string name="reminder_notif_title">Bus departs in %1$d min</string>
+
+  <!-- Settings & Licenses -->
+  <string name="settings_title">Settings</string>
+  <string name="settings_sec_appearance">Appearance</string>
+  <string name="settings_theme">Theme</string>
+  <string name="settings_theme_system">System</string>
+  <string name="settings_theme_light">Light</string>
+  <string name="settings_theme_dark">Dark</string>
+  <string name="settings_palette">Route palette</string>
+  <string name="settings_palette_agency">Agency</string>
+  <string name="settings_palette_distinct">Distinct</string>
+  <string name="settings_palette_quiet">Quiet</string>
+  <string name="settings_line_width">Route line thickness</string>
+  <string name="settings_marker_size">Bus marker size</string>
+  <string name="settings_size_small">Small</string>
+  <string name="settings_size_medium">Medium</string>
+  <string name="settings_size_large">Large</string>
+  <string name="settings_show_route_on_bus">Show route name on buses</string>
+
+  <string name="settings_sec_map">Map</string>
+  <string name="settings_focus_style">Focused route style</string>
+  <string name="settings_focus_hide">Hide others</string>
+  <string name="settings_focus_dim">Dim others</string>
+  <string name="settings_focus_fade">Dimmed opacity</string>
+  <string name="settings_bus_stops">Bus stops</string>
+  <string name="settings_stops_zoomed">When zoomed</string>
+  <string name="settings_stops_always">Always</string>
+  <string name="settings_stops_hidden">Hidden</string>
+  <string name="settings_show_stop_names">Show stop names</string>
+  <string name="settings_remember_map_pos">Remember map position</string>
+
+  <string name="settings_sec_live">Live buses</string>
+  <string name="settings_refresh_rate">Position refresh</string>
+  <string name="settings_refresh_auto">Auto</string>
+  <string name="settings_estimate_positions">Estimate bus positions</string>
+  <string name="settings_smooth_movement">Smooth bus movement</string>
+  <string name="settings_pause_background">Pause live updates in background</string>
+
+  <string name="settings_sec_times">Times</string>
+  <string name="settings_clock">Clock format</string>
+  <string name="settings_clock_system">System</string>
+  <string name="settings_clock_12">12h</string>
+  <string name="settings_clock_24">24h</string>
+  <string name="settings_arrivals">Arrival display</string>
+  <string name="settings_arrivals_minutes">Minutes</string>
+  <string name="settings_arrivals_clock">Clock</string>
+  <string name="settings_delay_detail">Delay &amp; reliability detail</string>
+  <string name="settings_delay_off">Off</string>
+  <string name="settings_delay_minutes">Minutes</string>
+  <string name="settings_delay_timetable">With timetable</string>
+
+  <string name="settings_sec_behavior">Behavior</string>
+  <string name="settings_haptics">Haptic feedback</string>
+  <string name="settings_language">Language</string>
+  <string name="settings_lang_system">System</string>
+  <string name="settings_lang_en">English</string>
+  <string name="settings_lang_ja">日本語</string>
+
+  <string name="settings_sec_notifications">Notifications</string>
+  <string name="settings_watch_enabled">Route Watch</string>
+  <string name="settings_watch_desc">Background alerts when watched routes run late, early, or have detours</string>
+  <string name="settings_watched_routes">Watched routes (%1$d)</string>
+  <string name="settings_watch_late">Alert when late</string>
+  <string name="settings_watch_early">Alert when early</string>
+  <string name="settings_watch_alerts">Service detours &amp; alerts</string>
+  <string name="settings_watch_late_min">Late threshold</string>
+  <string name="settings_watch_early_min">Early threshold</string>
+
+  <string name="settings_sec_planner">Trip planner</string>
+  <string name="settings_walk_speed">Walking speed</string>
+  <string name="settings_walk_slow">Slow</string>
+  <string name="settings_walk_normal">Normal</string>
+  <string name="settings_walk_fast">Fast</string>
+  <string name="settings_max_walk">Max walking distance</string>
+  <string name="settings_max_transfers">Max transfers</string>
+  <string name="settings_transfer_buffer">Minimum transfer time</string>
+  <string name="settings_accessible_only">Wheelchair accessible trips only</string>
+  <string name="settings_reminder_lead">Departure reminder lead</string>
+  <string name="settings_saved_places">Saved places</string>
+
+  <string name="settings_sec_timetable">Timetable</string>
+  <string name="settings_timetable_info">Feed %1$s \u00B7 %2$s to %3$s</string>
+  <string name="settings_timetable_refresh">Refresh timetable now</string>
+  <string name="settings_timetable_refreshing">Refreshing timetable\u2026</string>
+
+  <string name="settings_sec_about">About</string>
+  <string name="settings_licenses">Credits &amp; Licences</string>
+  <string name="settings_version">Version</string>
+  <string name="settings_reset">Reset settings</string>
+  <string name="settings_reset_confirm_title">Reset settings?</string>
+  <string name="settings_reset_confirm_body">Resets display, map, polling, and planner options to defaults while keeping your favorite stops, favorite routes, saved places, saved trips, and watched routes.</string>
+
+  <!-- Credits & Licences -->
+  <string name="licenses_title">Credits &amp; Licences</string>
+  <string name="licenses_data_credits">Data &amp; Map Credits</string>
+  <string name="licenses_osm_title">OpenStreetMap &amp; Protomaps</string>
+  <string name="licenses_osm_body">Offline map data © OpenStreetMap contributors (ODbL 1.0), packaged with Protomaps PMTiles &amp; basemap styles.</string>
+  <string name="licenses_mmt_title">City of Madison Metro Transit</string>
+  <string name="licenses_mmt_body">Timetable and GTFS-Realtime live vehicle, prediction, and alert feeds provided by City of Madison Metro Transit.</string>
+  <string name="licenses_software">Open-Source Software &amp; Fonts</string>
+  <string name="licenses_gpl_warranty">Routeline is free software distributed under the GNU General Public License v3.0 WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.</string>
 
   <!-- Data & Polling Settings -->
   <string name="data_settings_title">Mobile Data &amp; Live Polling</string>

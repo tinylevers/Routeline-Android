@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
  * conditional static GTFS timetable downloading (`ETag` / `If-Modified-Since`).
  */
 class OkHttpTransport(
-    private val client: OkHttpClient = defaultClient(),
+    private val client: OkHttpClient = sharedClient,
 ) : HttpTransport {
     override suspend fun get(url: String): HttpResponse = withContext(Dispatchers.IO) {
         val request = Request.Builder()
@@ -116,6 +116,8 @@ class OkHttpTransport(
         private const val USER_AGENT = "Routeline-Android/0.1"
         private const val ETAG_KEY = "gtfs_etag_v1"
         private const val LAST_MODIFIED_KEY = "gtfs_last_modified_v1"
+
+        private val sharedClient: OkHttpClient by lazy { defaultClient() }
 
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)

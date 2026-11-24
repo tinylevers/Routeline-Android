@@ -3,6 +3,18 @@
   <string name="app_name">Routeline</string>
   <string name="app_tagline">マディソン市バス リアルタイムマップ＆乗換案内</string>
 
+  <!-- Navigation & Adaptive Layout -->
+  <string name="nav_menu">ナビゲーションメニューを開く</string>
+  <string name="nav_map">地図</string>
+  <string name="nav_service_info">運行状況</string>
+  <string name="nav_plan_trip">乗換案内</string>
+  <string name="nav_routes">路線一覧</string>
+  <string name="nav_find_stop">停留所・路線を探す</string>
+  <string name="nav_settings">設定</string>
+  <string name="nav_footer_credit">マディソン市 Metro Transit &amp; OpenStreetMap contributors</string>
+  <string name="wide_put_away">閉じる</string>
+  <string name="a11y_selected">選択中</string>
+
   <!-- Map & Top Controls -->
   <string name="action_refresh">リアルタイム情報を更新</string>
   <string name="action_data_settings">モバイルデータ・通信設定</string>
@@ -13,7 +25,19 @@
   <string name="action_collapse">シートを縮小</string>
   <string name="action_close">閉じる</string>
   <string name="action_retry">再試行</string>
+  <string name="action_back">戻る</string>
   <string name="action_back_to_stop">停留所に戻る</string>
+  <string name="action_cancel">キャンセル</string>
+  <string name="action_remove">削除</string>
+  <string name="action_done">完了</string>
+  <string name="action_more_options">その他のオプション</string>
+  <string name="duration_minutes_short">%1$d分</string>
+
+  <!-- Dropped Pin Dialog -->
+  <string name="dropped_pin_title">ドロップされたピン</string>
+  <string name="dropped_pin_coords">%1$.4f, %2$.4f</string>
+  <string name="dropped_pin_to_here">ここへの経路</string>
+  <string name="dropped_pin_from_here">ここからの経路</string>
 
   <!-- Live Summary & Status -->
   <string name="live_summary_title">運行状況サマリー</string>
@@ -26,6 +50,8 @@
   <string name="live_summary_refresh_now">今すぐ更新</string>
   <string name="focus_all_directions">すべての方向</string>
   <string name="focus_detour_dashed_note">破線のルートは運行情報または迂回があることを示します。</string>
+  <string name="focus_late_buses_count">遅延バス (%1$d)</string>
+  <string name="focus_early_buses_count">早発バス (%1$d)</string>
   <string name="route_chooser_title">路線を選択</string>
   <string name="feed_error_banner">リアルタイム配信サーバーに一時的に接続できません</string>
 
@@ -33,6 +59,7 @@
   <string name="stop_code_format">停留所 #%1$s</string>
   <string name="stop_favorite_toggle">お気に入り登録・解除</string>
   <string name="stop_full_timetable">時刻表を見る</string>
+  <string name="stop_directions_to_here">ここへ行く</string>
   <string name="stop_earlier_departures">前の便を表示</string>
   <string name="stop_later_departures">後の便を表示</string>
   <string name="stop_back_to_now">現在時刻に戻る</string>
@@ -56,6 +83,241 @@
   <string name="bus_next_trip_title">次の担当便</string>
   <string name="bus_stops_heading">停車停留所</string>
   <string name="trip_untracked_notice">時刻表のみ \u00B7 位置情報なし</string>
+
+  <!-- Dock -->
+  <string name="dock_close_stop">最小化した停留所を閉じる</string>
+  <string name="dock_close_bus">最小化した車両を閉じる</string>
+  <string name="dock_close_journey">最小化した経路を閉じる</string>
+
+  <!-- Service Info Board -->
+  <string name="info_title">運行状況</string>
+  <string name="info_buses_on_road">運行中のバス %1$d台</string>
+  <string name="info_tile_alerts">運行情報</string>
+  <string name="info_tile_routes_late">遅延路線</string>
+  <string name="info_tile_buses_early">早発バス</string>
+  <string name="info_my_stops">お気に入り停留所</string>
+  <string name="info_my_stops_empty">停留所に星を付けると次の発車時刻がここに表示されます。</string>
+  <string name="info_detours_alerts">迂回・運行情報</string>
+  <string name="info_upcoming_alerts">今後の運行情報</string>
+  <string name="info_no_alerts">現在、迂回や運行情報はありません。</string>
+  <string name="info_show_on_map">地図で表示</string>
+  <string name="info_open_link">詳細を見る</string>
+  <string name="info_delays_now">現在の遅延</string>
+  <string name="info_no_delays">計測されたすべてのバスはほぼ定刻通りに運行中です。</string>
+  <string name="info_usual_p50">普段 %1$s</string>
+  <string name="info_cancellations">運休・通過停留所</string>
+  <string name="info_cancelled_count">運休便 %1$d件</string>
+  <string name="info_skipped_count">通過停留所 %1$d件</string>
+  <string name="info_silent_trips">位置情報未送信の便</string>
+  <string name="info_no_silent_trips">運行時間帯のすべての便が位置情報を送信しています。</string>
+
+  <!-- Routes Sheet & Search Sheet -->
+  <string name="routes_title">路線一覧</string>
+  <string name="routes_favorites">お気に入り</string>
+  <string name="routes_all">すべての路線</string>
+  <string name="routes_show_all">すべて地図に表示</string>
+  <string name="routes_hide_all">すべて地図から隠す</string>
+  <string name="routes_not_running_today">本日の運行なし</string>
+  <string name="routes_next_trip_at">次の便 %1$s</string>
+  <string name="routes_service_ended">本日の運行は終了しました</string>
+  <string name="routes_usual_ontime">定時率 %1$d%%</string>
+  <string name="routes_watch_toggle">運行通知の切替</string>
+  <string name="routes_favorite_toggle">お気に入り路線の切替</string>
+  <string name="routes_visible_toggle">地図表示の切替</string>
+  <string name="routes_buses_count">%1$d台</string>
+  <string name="routes_late_count">遅延 %1$d</string>
+  <string name="routes_ok_count">定刻 %1$d</string>
+  <string name="routes_early_count">早発 %1$d</string>
+  <string name="routes_scheduled_active">運行予定</string>
+  <string name="search_title">停留所・路線を探す</string>
+  <string name="search_hint">停留所名、番号、または路線名</string>
+  <string name="search_favorites">お気に入り</string>
+  <string name="search_recent_stops">最近の停留所</string>
+  <string name="search_nearby_stops">近くの停留所</string>
+  <string name="search_matching_routes">路線</string>
+  <string name="search_matching_stops">停留所</string>
+  <string name="search_no_results">一致する停留所・路線はありません</string>
+
+  <!-- Trip Planner & Journey Sheet -->
+  <string name="plan_title">乗換案内</string>
+  <string name="plan_from">出発</string>
+  <string name="plan_to">到着</string>
+  <string name="plan_choose_destination">目的地を選択</string>
+  <string name="plan_my_location">現在地</string>
+  <string name="plan_swap">出発地と目的地を入れ替え</string>
+  <string name="plan_add_via">経由地を追加</string>
+  <string name="plan_via_placeholder">経由地を選択</string>
+  <string name="plan_dwell_minutes">%1$d分</string>
+  <string name="plan_leave_now">今すぐ出発</string>
+  <string name="plan_depart_at">出発時刻</string>
+  <string name="plan_arrive_by">到着時刻</string>
+  <string name="plan_pick_time">時刻を選択</string>
+  <string name="plan_options">検索条件</string>
+  <string name="plan_save_trip">経路を保存</string>
+  <string name="plan_unsave_trip">保存した経路を削除</string>
+  <string name="plan_saved_trips">保存した経路</string>
+  <string name="plan_recent_trips">最近の経路</string>
+  <string name="plan_search_button">経路を検索</string>
+  <string name="plan_earlier">前の便</string>
+  <string name="plan_later">後の便</string>
+  <string name="plan_no_results">該当する経路が見つかりません。最大徒歩距離や時刻を変更してください。</string>
+  <string name="plan_transfers_none">直通</string>
+  <string name="plan_transfers_count">乗換 %1$d回</string>
+  <string name="plan_walk_summary">徒歩 %1$s</string>
+  <string name="plan_sort_arrival">到着順</string>
+  <string name="plan_sort_departure">出発順</string>
+  <string name="plan_sort_transfers">乗換回数順</string>
+  <string name="plan_sort_walk">徒歩少ない順</string>
+  <string name="plan_hl_fastest">最速</string>
+  <string name="plan_hl_transfers">乗換最少</string>
+  <string name="plan_hl_walk">徒歩最少</string>
+  <string name="plan_picker_title">場所を選択</string>
+  <string name="plan_picker_search_hint">停留所またはマディソン周辺を検索</string>
+  <string name="plan_picker_saved_places">保存した場所</string>
+  <string name="plan_picker_save_home">自宅として保存</string>
+  <string name="plan_picker_save_work">職場として保存</string>
+  <string name="plan_picker_save_place">場所を保存</string>
+  <string name="plan_picker_home">自宅</string>
+  <string name="plan_picker_work">職場</string>
+  <string name="place_kind_other">保存した場所</string>
+  <string name="plan_picker_geocoder_places">マディソン周辺の場所</string>
+  <string name="plan_picker_stops">バス停</string>
+
+  <string name="journey_show_on_map">地図で表示</string>
+  <string name="journey_share">共有</string>
+  <string name="journey_remind_me">出発リマインダー</string>
+  <string name="journey_reminder_set">リマインダー設定済</string>
+  <string name="journey_reminder_too_late">出発時刻が近すぎるため通知を設定できません</string>
+  <string name="journey_walk_leg">徒歩 %1$s (%2$s)</string>
+  <string name="journey_ride_stops">%1$d区間</string>
+  <string name="journey_stopover_stay">滞在 %1$s</string>
+
+  <!-- Punctuality Detail -->
+  <string name="punctuality_title">定時性データ</string>
+  <string name="punctuality_weekdays">平日</string>
+  <string name="punctuality_weekends">土日</string>
+  <string name="punctuality_this_stop">この停留所</string>
+  <string name="punctuality_whole_route">路線全体</string>
+  <string name="punctuality_early">早発</string>
+  <string name="punctuality_on_time">定刻</string>
+  <string name="punctuality_late">遅延</string>
+  <string name="punctuality_arrivals_count">%1$d回計測</string>
+  <string name="punctuality_hourly_chart">時間帯別の定時率</string>
+  <string name="punctuality_spread_chart" formatted="false">到着時間のばらつき (10%〜90%点)</string>
+  <string name="punctuality_inspect_hour">%1$02d時台 \u00B7 p10 %2$s / p50 %3$s / p90 %4$s (%5$d件)</string>
+  <string name="punctuality_tap_hour_hint">バーをタップして詳細を表示</string>
+  <string name="punctuality_footer_thresholds">早発 &lt; \u22121分 \u00B7 定刻 \u22121〜+5分 \u00B7 遅延 &gt; +5分</string>
+  <string name="punctuality_footer_days">集計期間 %1$s 〜 %2$s (%3$d日間)</string>
+  <string name="punctuality_rough_estimate">概算値 \u00B7 集計日数が7日未満です</string>
+  <string name="punctuality_no_data">この条件の定時性データはありません。</string>
+
+  <!-- Watch & Reminders Notifications -->
+  <string name="notif_channel_watch_name">路線ウォッチ通知</string>
+  <string name="notif_channel_watch_desc">登録路線の遅延・早発・迂回情報をお知らせします</string>
+  <string name="notif_channel_reminders_name">出発リマインダー</string>
+  <string name="notif_channel_reminders_desc">検索した経路の出発前通知</string>
+  <string name="reminder_notif_title">あと%1$d分でバスが出発します</string>
+
+  <!-- Settings & Licenses -->
+  <string name="settings_title">設定</string>
+  <string name="settings_sec_appearance">表示</string>
+  <string name="settings_theme">テーマ</string>
+  <string name="settings_theme_system">システム</string>
+  <string name="settings_theme_light">ライト</string>
+  <string name="settings_theme_dark">ダーク</string>
+  <string name="settings_palette">路線カラー</string>
+  <string name="settings_palette_agency">公式色</string>
+  <string name="settings_palette_distinct">識別色</string>
+  <string name="settings_palette_quiet">控えめ</string>
+  <string name="settings_line_width">路線ラインの太さ</string>
+  <string name="settings_marker_size">バスマーカーの大きさ</string>
+  <string name="settings_size_small">小</string>
+  <string name="settings_size_medium">中</string>
+  <string name="settings_size_large">大</string>
+  <string name="settings_show_route_on_bus">バスに路線名を表示</string>
+
+  <string name="settings_sec_map">地図</string>
+  <string name="settings_focus_style">フォーカス時の他の路線</string>
+  <string name="settings_focus_hide">隠す</string>
+  <string name="settings_focus_dim">薄く表示</string>
+  <string name="settings_focus_fade">薄くする不透明度</string>
+  <string name="settings_bus_stops">バス停の表示</string>
+  <string name="settings_stops_zoomed">拡大時のみ</string>
+  <string name="settings_stops_always">常に表示</string>
+  <string name="settings_stops_hidden">非表示</string>
+  <string name="settings_show_stop_names">停留所名を表示</string>
+  <string name="settings_remember_map_pos">前回の地図位置を記憶</string>
+
+  <string name="settings_sec_live">リアルタイム更新</string>
+  <string name="settings_refresh_rate">バス位置の更新間隔</string>
+  <string name="settings_refresh_auto">自動</string>
+  <string name="settings_estimate_positions">バス位置を推定補間</string>
+  <string name="settings_smooth_movement">バスの移動を滑らかに表示</string>
+  <string name="settings_pause_background">バックグラウンドで更新を一時停止</string>
+
+  <string name="settings_sec_times">時刻表示</string>
+  <string name="settings_clock">時刻表記</string>
+  <string name="settings_clock_system">システム</string>
+  <string name="settings_clock_12">12時間</string>
+  <string name="settings_clock_24">24時間</string>
+  <string name="settings_arrivals">到着時刻の表示</string>
+  <string name="settings_arrivals_minutes">あと何分</string>
+  <string name="settings_arrivals_clock">時刻</string>
+  <string name="settings_delay_detail">遅延・定時性の詳細</string>
+  <string name="settings_delay_off">オフ</string>
+  <string name="settings_delay_minutes">分数</string>
+  <string name="settings_delay_timetable">定刻併記</string>
+
+  <string name="settings_sec_behavior">操作・言語</string>
+  <string name="settings_haptics">触覚フィードバック</string>
+  <string name="settings_language">言語 / Language</string>
+  <string name="settings_lang_system">システム</string>
+  <string name="settings_lang_en">English</string>
+  <string name="settings_lang_ja">日本語</string>
+
+  <string name="settings_sec_notifications">通知</string>
+  <string name="settings_watch_enabled">路線ウォッチ通知</string>
+  <string name="settings_watch_desc">登録した路線の遅延・早発・迂回をバックグラウンドで確認します</string>
+  <string name="settings_watched_routes">登録路線 (%1$d)</string>
+  <string name="settings_watch_late">遅延を通知</string>
+  <string name="settings_watch_early">早発を通知</string>
+  <string name="settings_watch_alerts">迂回・運行情報を通知</string>
+  <string name="settings_watch_late_min">遅延のしきい値</string>
+  <string name="settings_watch_early_min">早発のしきい値</string>
+
+  <string name="settings_sec_planner">乗換案内</string>
+  <string name="settings_walk_speed">歩行速度</string>
+  <string name="settings_walk_slow">ゆっくり</string>
+  <string name="settings_walk_normal">普通</string>
+  <string name="settings_walk_fast">速め</string>
+  <string name="settings_max_walk">最大徒歩距離</string>
+  <string name="settings_max_transfers">最大乗換回数</string>
+  <string name="settings_transfer_buffer">乗換の余裕時間</string>
+  <string name="settings_accessible_only">車いす対応便のみ</string>
+  <string name="settings_reminder_lead">出発リマインダー時刻</string>
+  <string name="settings_saved_places">保存した場所</string>
+
+  <string name="settings_sec_timetable">時刻表データ</string>
+  <string name="settings_timetable_info">バージョン %1$s \u00B7 %2$s 〜 %3$s</string>
+  <string name="settings_timetable_refresh">時刻表を今すぐ更新</string>
+  <string name="settings_timetable_refreshing">時刻表を更新中…</string>
+
+  <string name="settings_sec_about">このアプリについて</string>
+  <string name="settings_licenses">クレジット＆ライセンス</string>
+  <string name="settings_version">バージョン</string>
+  <string name="settings_reset">設定をリセット</string>
+  <string name="settings_reset_confirm_title">設定をリセットしますか？</string>
+  <string name="settings_reset_confirm_body">お気に入りの停留所・路線、保存した場所・経路、登録路線は保持したまま、表示・地図・通信・乗換案内設定を初期値に戻します。</string>
+
+  <!-- Credits & Licences -->
+  <string name="licenses_title">クレジット＆ライセンス</string>
+  <string name="licenses_data_credits">データ＆地図クレジット</string>
+  <string name="licenses_osm_title">OpenStreetMap &amp; Protomaps</string>
+  <string name="licenses_osm_body">オフライン地図データ © OpenStreetMap contributors (ODbL 1.0)。Protomaps PMTilesおよびスタイルを利用しています。</string>
+  <string name="licenses_mmt_title">マディソン市 Metro Transit</string>
+  <string name="licenses_mmt_body">時刻表および GTFS-Realtime リアルタイムバス位置・予測・運行情報データはマディソン市 Metro Transit により提供されています。</string>
+  <string name="licenses_software">オープンソースソフトウェア＆フォント</string>
+  <string name="licenses_gpl_warranty">Routeline は GNU General Public License v3.0 に基づき無保証で配布されるフリーソフトウェアです。</string>
 
   <!-- Data & Polling Settings -->
   <string name="data_settings_title">モバイルデータ・更新設定</string>

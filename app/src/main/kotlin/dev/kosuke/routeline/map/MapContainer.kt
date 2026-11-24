@@ -112,6 +112,9 @@ fun MapContainer(
     onMapTap: (MapTap) -> Unit,
     onCameraMoved: (latitude: Double, longitude: Double, zoom: Double) -> Unit,
     modifier: Modifier = Modifier,
+    leadingInsetDp: Double = 0.0,
+    isWide: Boolean = false,
+    onMapLongPress: ((latitude: Double, longitude: Double) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current.density
@@ -120,6 +123,9 @@ fun MapContainer(
 
     val currentOnMapTap by rememberUpdatedState(onMapTap)
     val currentOnCameraMoved by rememberUpdatedState(onCameraMoved)
+    val currentOnMapLongPress by rememberUpdatedState(onMapLongPress)
+    val currentLeadingInsetDp by rememberUpdatedState(leadingInsetDp)
+    val currentIsWide by rememberUpdatedState(isWide)
     val currentState by rememberUpdatedState(mapState)
     val currentSchedule by rememberUpdatedState(schedule)
     val currentDelays by rememberUpdatedState(vehicleDelays)
@@ -195,6 +201,12 @@ fun MapContainer(
                 val screenPt: PointF = map.projection.toScreenLocation(latLng)
                 val tap = activeLayers.queryTap(map, screenPt)
                 currentOnMapTap(tap)
+                true
+            }
+
+            map.addOnMapLongClickListener { latLng ->
+                val cb = currentOnMapLongPress ?: return@addOnMapLongClickListener false
+                cb(latLng.latitude, latLng.longitude)
                 true
             }
 
@@ -303,36 +315,77 @@ fun MapContainer(
         if (req.id == holder.lastCameraRequestId) return@LaunchedEffect
         holder.lastCameraRequestId = req.id
 
+        fun animateFlyTo(
+            coord: Coordinate,
+            zoom: Double,
+            bottomInsetDp: Double,
+            leadingInsetDp: Double,
+        ) {
+            if (!coord.latitude.isFinite() || !coord.longitude.isFinite()) return
+            if (coord.latitude < -90.0 || coord.latitude > 90.0 || coord.longitude < -180.0 || coord.longitude > 180.0) return
+            val cosLat = cos(Math.toRadians(coord.latitude)).coerceAtLeast(1e-4)
+            val mppAtTargetZoom = (METERS_PER_POINT_AT_ZOOM_ZERO * cosLat) / 2.0.pow(zoom)
+            val center = CameraMath.flyCenter(
+                latitude = coord.latitude,
+                longitude = coord.longitude,
+                metersPerPoint = mppAtTargetZoom,
+                bottomInset = bottomInsetDp,
+                leadingInset = leadingInsetDp,
+            )
+            if (!center.latitude.isFinite() || !center.longitude.isFinite()) return
+            val pos = CameraPosition.Builder()
+                .target(LatLng(center.latitude.coerceIn(-90.0, 90.0), center.longitude))
+                .zoom(zoom)
+                .build()
+            map.animateCamera(CameraUpdateFactory.newCameraPosition(pos), 450)
+        }
+
         when (req) {
             is CameraRequest.FlyTo -> {
                 val targetZoom = req.zoom ?: maxOf(map.cameraPosition.zoom, 15.0)
-                val cosLat = cos(Math.toRadians(req.coordinate.latitude)).coerceAtLeast(1e-4)
-                val mppAtTargetZoom = (METERS_PER_POINT_AT_ZOOM_ZERO * cosLat) / 2.0.pow(targetZoom)
-                val center = CameraMath.flyCenter(
-                    latitude = req.coordinate.latitude,
-                    longitude = req.coordinate.longitude,
-                    metersPerPoint = mppAtTargetZoom,
-                    bottomInset = req.bottomInsetDp,
-                    leadingInset = req.leadingInsetDp,
+                val effectiveLeading = if (req.leadingInsetDp > 0.0) req.leadingInsetDp else currentLeadingInsetDp
+                val effectiveBottom = if (currentIsWide) 0.0 else req.bottomInsetDp
+                animateFlyTo(
+                    coord = req.coordinate,
+                    zoom = targetZoom,
+                    bottomInsetDp = effectiveBottom,
+                    leadingInsetDp = effectiveLeading,
                 )
-                val pos = CameraPosition.Builder()
-                    .target(LatLng(center.latitude, center.longitude))
-                    .zoom(targetZoom)
-                    .build()
-                map.animateCamera(CameraUpdateFactory.newCameraPosition(pos), 450)
             }
             is CameraRequest.FitBounds -> {
-                if (req.coordinates.size >= 2) {
+                val finite = req.coordinates.filter {
+                    it.latitude.isFinite() && it.longitude.isFinite() &&
+                        it.latitude in -90.0..90.0 && it.longitude in -180.0..180.0
+                }
+                if (finite.isEmpty()) return@LaunchedEffect
+
+                val effectiveLeading = if (req.leadingInsetDp > 0.0) req.leadingInsetDp else currentLeadingInsetDp
+                val effectiveWide = req.wide || currentIsWide
+                val effectiveBottom = if (effectiveWide) 0.0 else req.bottomInsetDp
+
+                val minLat = finite.minOf { it.latitude }
+                val maxLat = finite.maxOf { it.latitude }
+                val minLon = finite.minOf { it.longitude }
+                val maxLon = finite.maxOf { it.longitude }
+                val isSingleOrDegenerate = finite.size == 1 ||
+                    (maxLat - minLat < 1e-6 && maxLon - minLon < 1e-6)
+
+                if (isSingleOrDegenerate) {
+                    animateFlyTo(
+                        coord = finite.first(),
+                        zoom = 15.0,
+                        bottomInsetDp = effectiveBottom,
+                        leadingInsetDp = effectiveLeading,
+                    )
+                } else {
                     val builder = LatLngBounds.Builder()
-                    for (c in req.coordinates) {
-                        if (c.latitude.isFinite() && c.longitude.isFinite()) {
-                            builder.include(LatLng(c.latitude, c.longitude))
-                        }
+                    for (c in finite) {
+                        builder.include(LatLng(c.latitude, c.longitude))
                     }
                     val pad = CameraMath.fitPadding(
-                        bottomInset = req.bottomInsetDp,
-                        leadingInset = req.leadingInsetDp,
-                        wide = req.wide,
+                        bottomInset = effectiveBottom,
+                        leadingInset = effectiveLeading,
+                        wide = effectiveWide,
                     )
                     try {
                         val update = CameraUpdateFactory.newLatLngBounds(
@@ -344,14 +397,11 @@ fun MapContainer(
                         )
                         map.animateCamera(update, 500)
                     } catch (_: Exception) {
-                        // Degenerate bounds fallback
-                    }
-                } else if (req.coordinates.size == 1) {
-                    val c = req.coordinates.first()
-                    if (c.latitude.isFinite() && c.longitude.isFinite()) {
-                        map.animateCamera(
-                            CameraUpdateFactory.newLatLngZoom(LatLng(c.latitude, c.longitude), 15.0),
-                            450,
+                        animateFlyTo(
+                            coord = finite.first(),
+                            zoom = 15.0,
+                            bottomInsetDp = effectiveBottom,
+                            leadingInsetDp = effectiveLeading,
                         )
                     }
                 }
