@@ -52,7 +52,6 @@ import dev.kosuke.routeline.map.MapOverlay
 import dev.kosuke.routeline.support.RoutePalette
 import dev.kosuke.routeline.support.TimeText
 import java.time.Instant
-import java.time.ZoneId
 import kotlin.math.roundToInt
 
 private val COLOR_EARLY = Color(0xFF2563EB)
@@ -71,21 +70,28 @@ fun PunctualityDetailSheet(
     overlay: MapOverlay?,
     punctuality: PunctualityTable,
     now: Instant,
-    zoneId: ZoneId,
+    timeText: TimeText,
     palette: RoutePalette,
     isDark: Boolean,
     hasBackTarget: Boolean,
     onBack: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    initialDayType: DayType? = null,
+    initialWholeRoute: Boolean? = null,
 ) {
-    val initialDayType = remember(now, zoneId) {
-        DayType.from(ServiceDate.from(now, zoneId), zoneId)
+    val zoneId = timeText.zoneId
+    val resolvedDayType = remember(now, zoneId, initialDayType) {
+        initialDayType ?: DayType.from(ServiceDate.from(now, zoneId), zoneId)
     }
-    var selectedDayType by remember(routeId, stopId) { mutableStateOf(initialDayType) }
-    var stopOnly by remember(routeId, stopId) {
+    var selectedDayType by remember(routeId, stopId, initialDayType) { mutableStateOf(resolvedDayType) }
+    var stopOnly by remember(routeId, stopId, initialWholeRoute) {
         mutableStateOf(
-            stopId != null && punctuality.totals(route = routeId, stop = stopId, dayType = initialDayType) != null,
+            when {
+                stopId == null -> false
+                initialWholeRoute != null -> !initialWholeRoute
+                else -> punctuality.totals(route = routeId, stop = stopId, dayType = resolvedDayType) != null
+            },
         )
     }
     var inspectedHour by remember(routeId, stopId, selectedDayType, stopOnly) {
@@ -340,11 +346,11 @@ fun PunctualityDetailSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("12a", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("6a", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("12p", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("6p", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("11p", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(formatHourLabel(0, timeText), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(formatHourLabel(6, timeText), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(formatHourLabel(12, timeText), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(formatHourLabel(18, timeText), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(formatHourLabel(23, timeText), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
                 Text(
@@ -365,6 +371,14 @@ fun PunctualityDetailSheet(
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Medium,
                 )
+
+                if (effectiveStopId != null) {
+                    Text(
+                        text = stringResource(R.string.punctuality_two_hour_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
 
                 // Chart 2: Spread range chart (p10..p90 + median dot relative to 0-min line)
                 Text(
@@ -430,9 +444,21 @@ fun PunctualityDetailSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("12a (\u22125m..+15m)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("12p (0m)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("11p", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "${formatHourLabel(0, timeText)} (\u22125m..+15m)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        "${formatHourLabel(12, timeText)} (0m)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        formatHourLabel(23, timeText),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 

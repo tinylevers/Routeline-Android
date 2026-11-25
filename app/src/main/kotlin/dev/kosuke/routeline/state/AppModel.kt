@@ -7,15 +7,18 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
+import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.kosuke.routeline.R
 import dev.kosuke.routeline.core.Arrival
 import dev.kosuke.routeline.core.Arrivals
 import dev.kosuke.routeline.core.BusNextTrip
 import dev.kosuke.routeline.core.Coordinate
 import dev.kosuke.routeline.core.DataKind
 import dev.kosuke.routeline.core.DataUsage
+import dev.kosuke.routeline.core.DayType
 import dev.kosuke.routeline.core.FleetCounts
 import dev.kosuke.routeline.core.Geometry
 import dev.kosuke.routeline.core.Journey
@@ -128,6 +131,8 @@ sealed class ActiveSheet {
         val routeId: String,
         val stopId: String?,
         val returnToStopId: String? = null,
+        val initialDayType: DayType? = null,
+        val initialWholeRoute: Boolean? = null,
     ) : ActiveSheet()
 }
 
@@ -391,7 +396,8 @@ class AppModel(
         appContext.assets.open("punctuality/punctuality.json")
             .bufferedReader(Charsets.UTF_8)
             .use { PunctualityTable.decodeJson(it.readText()) }
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        Log.w("Routeline", "Failed to load punctuality.json from assets", e)
         PunctualityTable.EMPTY
     }
 
@@ -1112,13 +1118,21 @@ class AppModel(
         }
     }
 
-    fun openPunctualityDetail(routeId: String, stopId: String?, returnToStopId: String? = stopId) {
+    fun openPunctualityDetail(
+        routeId: String,
+        stopId: String?,
+        returnToStopId: String? = stopId,
+        initialDayType: DayType? = null,
+        initialWholeRoute: Boolean? = null,
+    ) {
         _uiState.update { cur ->
             cur.copy(
                 activeSheet = ActiveSheet.Punctuality(
                     routeId = routeId,
                     stopId = stopId,
                     returnToStopId = returnToStopId,
+                    initialDayType = initialDayType,
+                    initialWholeRoute = initialWholeRoute,
                 ),
                 dockedJourney = cur.preservingJourneyOnReplace(),
             ).withSyncedShownJourney()
@@ -1182,6 +1196,7 @@ class AppModel(
                 showRoutesSheet = false,
                 showSearchSheet = false,
                 showSettings = false,
+                showDataSettings = false,
                 showLicenses = false,
             )
         }
@@ -1198,7 +1213,13 @@ class AppModel(
     }
 
     fun setShowSettings(show: Boolean) {
-        _uiState.update { it.copy(showSettings = show, showLicenses = if (!show) false else it.showLicenses) }
+        _uiState.update {
+            it.copy(
+                showSettings = show,
+                showLicenses = if (!show) false else it.showLicenses,
+                showDataSettings = if (!show) false else it.showDataSettings,
+            )
+        }
     }
 
     fun setShowLicenses(show: Boolean) {
@@ -1444,7 +1465,11 @@ class AppModel(
                     MapDefaults.MADISON_LATITUDE,
                     MapDefaults.MADISON_LONGITUDE,
                 )
-                PlanPoint(name = "My Location", coordinate = coord, stopId = null)
+                PlanPoint(
+                    name = appContext.getString(R.string.plan_my_location),
+                    coordinate = coord,
+                    stopId = null,
+                )
             }
         }
     }

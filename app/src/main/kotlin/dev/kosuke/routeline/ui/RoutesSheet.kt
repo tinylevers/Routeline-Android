@@ -387,9 +387,10 @@ private fun RouteCard(
                         }
                     } else {
                         for (v in variants) {
-                            val label = v.directionName.ifBlank {
-                                v.headsigns.firstOrNull()?.prettyHeadsign() ?: "Dir ${v.direction}"
-                            }
+                            val label = v.directionName.takeIf { it.isNotBlank() }
+                                ?.let { localizedDirectionName(it) }
+                                ?: v.headsigns.firstOrNull()?.prettyHeadsign()
+                                ?: stringResource(R.string.direction_fallback, v.direction)
                             OutlinedButton(
                                 onClick = { onFocusDirection(v.direction) },
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),

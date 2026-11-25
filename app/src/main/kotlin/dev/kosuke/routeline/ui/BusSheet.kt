@@ -92,7 +92,7 @@ fun BusSheet(
         safeSecondsBetween(ts, now).takeIf { it.isFinite() }?.coerceAtLeast(0.0)?.roundToInt()
     }
     val finiteDelay = delaySeconds?.takeIf { it.isFinite() }
-    val delayText = TimeText.delay(finiteDelay?.roundToInt())
+    val delayText = localizedDelay(finiteDelay?.roundToInt())
 
     val listState = rememberLazyListState()
     val prefixItems = (if (isOffRoute) 1 else 0) +
@@ -164,7 +164,7 @@ fun BusSheet(
                     )
                     if (ageSec != null) {
                         Text(
-                            text = "\u00B7 ${ageSec}s ago",
+                            text = "\u00B7 ${stringResource(R.string.bus_age_seconds_ago, ageSec)}",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -246,7 +246,7 @@ fun BusSheet(
                             .padding(10.dp),
                     ) {
                         Text(
-                            text = alert.header.ifBlank { "Service Alert" },
+                            text = alert.header.ifBlank { stringResource(R.string.service_alert_fallback) },
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onErrorContainer,

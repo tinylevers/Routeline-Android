@@ -297,7 +297,7 @@ fun InfoScreen(
                                             Spacer(modifier = Modifier.width(6.dp))
                                         }
                                         Text(
-                                            text = timeText.arrival(arr, now),
+                                            text = localizedArrival(arr, now, timeText),
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = if (arr.status == Arrival.Status.LIVE) FontWeight.Bold else FontWeight.Normal,
                                         )
@@ -548,7 +548,7 @@ private fun AlertCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = alert.header.ifBlank { alert.effect.ifBlank { "Service alert" } },
+                    text = alert.header.ifBlank { alert.effect.ifBlank { stringResource(R.string.service_alert_fallback) } },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
@@ -636,9 +636,9 @@ private fun DelayRouteRow(
     onClick: () -> Unit,
 ) {
     val avgSec = row.averageDelay?.roundToInt()
-    val delayText = TimeText.delay(avgSec) ?: stringResource(R.string.routes_buses_count, row.buses)
+    val delayText = localizedDelay(avgSec) ?: stringResource(R.string.routes_buses_count, row.buses)
     val usualMatch = punctuality.match(row.routeId, stop = null, at = now, zoneId = zoneId)
-    val usualText = usualMatch?.let { TimeText.delay(it.cell.p50) }
+    val usualText = usualMatch?.let { localizedDelay(it.cell.p50) }
 
     Surface(
         shape = RoundedCornerShape(12.dp),

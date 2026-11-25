@@ -692,7 +692,7 @@ private fun JourneyResultCard(
                     Spacer(modifier = Modifier.width(6.dp))
                 }
                 Text(
-                    text = TimeText.duration(journey.durationSeconds),
+                    text = localizedDuration(journey.durationSeconds),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,

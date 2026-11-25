@@ -117,7 +117,7 @@ fun JourneySheet(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "\u00B7 ${TimeText.duration(journey.durationSeconds)}",
+                        text = "\u00B7 ${localizedDuration(journey.durationSeconds)}",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -259,7 +259,7 @@ private fun WalkLegRow(
     onSelectStop: (String) -> Unit,
 ) {
     val walk = leg.leg
-    val dur = TimeText.duration((walk.end.epochSecond - walk.start.epochSecond).toDouble().coerceAtLeast(60.0))
+    val dur = localizedDuration((walk.end.epochSecond - walk.start.epochSecond).toDouble().coerceAtLeast(60.0))
     val dist = TimeText.distance(walk.meters)
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -380,7 +380,7 @@ private fun RideLegRow(
             }
 
             Text(
-                text = "${stringResource(R.string.journey_ride_stops, ride.stopCount)} \u00B7 ${TimeText.duration((ride.arrive.epochSecond - ride.depart.epochSecond).toDouble())}",
+                text = "${stringResource(R.string.journey_ride_stops, ride.stopCount)} \u00B7 ${localizedDuration((ride.arrive.epochSecond - ride.depart.epochSecond).toDouble())}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 74.dp),
@@ -437,7 +437,7 @@ private fun StopoverCard(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = stringResource(R.string.journey_stopover_stay, TimeText.duration(stay.durationSeconds)),
+                    text = stringResource(R.string.journey_stopover_stay, localizedDuration(stay.durationSeconds)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                 )

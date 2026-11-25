@@ -237,8 +237,8 @@ fun SettingsSheet(
                         title = stringResource(R.string.settings_refresh_rate),
                         options = listOf(
                             0 to stringResource(R.string.settings_refresh_auto),
-                            30 to "30s",
-                            60 to "60s",
+                            30 to stringResource(R.string.settings_refresh_30s),
+                            60 to stringResource(R.string.settings_refresh_60s),
                         ),
                         selected = preferences.updateInterval,
                         onSelect = { sec -> onUpdatePreferences { it.copy(updateInterval = sec) } },
@@ -497,6 +497,13 @@ fun SettingsSheet(
                         title = stringResource(R.string.settings_licenses),
                         onClick = onOpenLicenses,
                     )
+                    val appContext = androidx.compose.ui.platform.LocalContext.current
+                    val versionName = remember(appContext) {
+                        runCatching {
+                            @Suppress("DEPRECATION")
+                            appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName
+                        }.getOrNull().orEmpty().ifBlank { "0.1.0" }
+                    }
                     Row(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier
@@ -504,7 +511,7 @@ fun SettingsSheet(
                             .padding(vertical = 4.dp),
                     ) {
                         Text(stringResource(R.string.settings_version), style = MaterialTheme.typography.bodyMedium)
-                        Text("0.1.0", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(versionName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     OutlinedButton(
                         onClick = { showResetConfirm = true },

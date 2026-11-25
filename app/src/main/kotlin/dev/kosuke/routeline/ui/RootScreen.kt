@@ -35,9 +35,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DataSaverOn
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -56,8 +56,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -101,7 +103,11 @@ import dev.kosuke.routeline.support.AppearanceMode
 import dev.kosuke.routeline.support.RoutePalette
 import dev.kosuke.routeline.support.TimeText
 import dev.kosuke.routeline.support.prettyHeadsign
+import dev.kosuke.routeline.support.safeSecondsBetween
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 
@@ -279,11 +285,37 @@ fun RootScreen(
         is ActiveSheet.Punctuality -> "punct:${sheet.routeId}:${sheet.stopId}"
         null -> null
     }
-    var isSheetExpanded by remember(sheetIdentity) { mutableStateOf(false) }
+    var isSheetExpanded by remember(sheetIdentity) {
+        mutableStateOf(uiState.activeSheet is ActiveSheet.Punctuality)
+    }
 
     val activeAlertsCount = remember(uiState.alerts, uiState.now) {
         uiState.alerts.count { it.isActive(uiState.now) }
     }
+
+    var pillTick by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(uiState.feedTimestamp) {
+        if (uiState.feedTimestamp != null) {
+            while (isActive) {
+                delay(1_000L)
+                pillTick++
+            }
+        }
+    }
+    val liveAgeSeconds = remember(uiState.feedTimestamp, uiState.feedAgeSeconds, pillTick) {
+        uiState.feedTimestamp?.let { ts ->
+            safeSecondsBetween(ts, Instant.now()).takeIf { it.isFinite() }?.coerceAtLeast(0.0)
+        } ?: uiState.feedAgeSeconds
+    }
+    val busCount = uiState.serviceStatus?.busesOnRoad ?: uiState.vehicles.count { it.tripId.isNotBlank() }
+    val isFeedLate = (liveAgeSeconds ?: 0.0) > 75.0
+    val localizedStatusText = localizedStatusPillText(
+        ageSeconds = liveAgeSeconds,
+        buses = busCount,
+        offline = !uiState.isOnline,
+        failing = uiState.isFeedFailing,
+        late = isFeedLate,
+    )
 
     val drawerState = rememberDrawerState(DrawerValue.Closed)
 
@@ -432,7 +464,7 @@ fun RootScreen(
                                 onRequestLocationPermission = ::requestLocationPermissionIfMissing,
                             )
                             uiState.appMode == AppMode.INFO -> InfoScreen(
-                                statusPillText = uiState.statusPillText,
+                                statusPillText = localizedStatusText,
                                 serviceStatus = uiState.serviceStatus,
                                 alerts = uiState.alerts,
                                 schedule = uiState.schedule,
@@ -506,10 +538,10 @@ fun RootScreen(
                         )
                     }
                     StatusPill(
-                        text = uiState.statusPillText,
+                        text = localizedStatusText,
                         isOnline = uiState.isOnline,
                         isFailing = uiState.isFeedFailing,
-                        isLate = (uiState.feedAgeSeconds ?: 0.0) > 75.0,
+                        isLate = isFeedLate,
                         hasFeed = uiState.feedTimestamp != null,
                         onClick = { model.setShowLiveSummary(true) },
                     )
@@ -574,7 +606,7 @@ fun RootScreen(
                 }
             }
 
-            // 4. Top-right floating action buttons (Refresh, Data/Settings, My Location)
+            // 4. Top-right floating action buttons (Find a stop, Routes, My Location)
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.End,
@@ -584,24 +616,24 @@ fun RootScreen(
                     .padding(top = 12.dp, end = 12.dp),
             ) {
                 SmallFloatingActionButton(
-                    onClick = model::refreshNow,
+                    onClick = { model.setShowSearchSheet(true) },
                     containerColor = MaterialTheme.colorScheme.surface,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = stringResource(R.string.action_refresh),
+                        imageVector = Icons.Default.Search,
+                        contentDescription = stringResource(R.string.nav_find_stop),
                     )
                 }
 
                 SmallFloatingActionButton(
-                    onClick = { model.setShowDataSettings(true) },
+                    onClick = { model.setShowRoutesSheet(true) },
                     containerColor = MaterialTheme.colorScheme.surface,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ) {
                     Icon(
-                        imageVector = Icons.Default.DataSaverOn,
-                        contentDescription = stringResource(R.string.action_data_settings),
+                        imageVector = Icons.Default.FilterList,
+                        contentDescription = stringResource(R.string.nav_routes),
                     )
                 }
 
@@ -669,7 +701,7 @@ fun RootScreen(
                     ) {
                         when (uiState.appMode) {
                             AppMode.INFO -> InfoScreen(
-                                statusPillText = uiState.statusPillText,
+                                statusPillText = localizedStatusText,
                                 serviceStatus = uiState.serviceStatus,
                                 alerts = uiState.alerts,
                                 schedule = uiState.schedule,
@@ -919,34 +951,47 @@ fun RootScreen(
 
     if (uiState.showSettings) {
         ResponsiveModalDialog(onDismiss = { model.setShowSettings(false) }) {
-            if (uiState.showLicenses) {
-                LicensesScreen(
-                    onBack = { model.setShowLicenses(false) },
-                    onClose = { model.setShowSettings(false) },
-                )
-            } else {
-                SettingsSheet(
-                    preferences = uiState.preferences,
-                    schedule = uiState.schedule,
-                    overlay = uiState.overlay,
-                    isRefreshingTimetable = uiState.isRefreshingTimetable,
-                    isDark = isDark,
-                    onUpdatePreferences = model.preferencesStore::update,
-                    onChangeLanguage = { lang ->
-                        model.preferencesStore.update { it.copy(language = lang) }
-                        applyAppLanguage(lang)
-                    },
-                    onEnsureNotificationPermission = ::ensureNotificationPermission,
-                    onOpenDataSettings = { model.setShowDataSettings(true) },
-                    onRefreshTimetable = model::refreshTimetableNow,
-                    onRemoveSavedPlace = model.preferencesStore::removePlace,
-                    onOpenLicenses = { model.setShowLicenses(true) },
-                    onResetSettings = {
-                        model.preferencesStore.resetKeepingSavedData()
-                        applyAppLanguage(AppLanguage.SYSTEM)
-                    },
-                    onClose = { model.setShowSettings(false) },
-                )
+            when {
+                uiState.showLicenses -> {
+                    LicensesScreen(
+                        onBack = { model.setShowLicenses(false) },
+                        onClose = { model.setShowSettings(false) },
+                    )
+                }
+                uiState.showDataSettings -> {
+                    DataSettingsScreen(
+                        preferences = uiState.preferences,
+                        dataUsage = uiState.dataUsage,
+                        onUpdatePreferences = { transform -> model.preferencesStore.update(transform) },
+                        onResetMeter = model.dataMeter::reset,
+                        onBack = { model.setShowDataSettings(false) },
+                        onClose = { model.setShowSettings(false) },
+                    )
+                }
+                else -> {
+                    SettingsSheet(
+                        preferences = uiState.preferences,
+                        schedule = uiState.schedule,
+                        overlay = uiState.overlay,
+                        isRefreshingTimetable = uiState.isRefreshingTimetable,
+                        isDark = isDark,
+                        onUpdatePreferences = model.preferencesStore::update,
+                        onChangeLanguage = { lang ->
+                            model.preferencesStore.update { it.copy(language = lang) }
+                            applyAppLanguage(lang)
+                        },
+                        onEnsureNotificationPermission = ::ensureNotificationPermission,
+                        onOpenDataSettings = { model.setShowDataSettings(true) },
+                        onRefreshTimetable = model::refreshTimetableNow,
+                        onRemoveSavedPlace = model.preferencesStore::removePlace,
+                        onOpenLicenses = { model.setShowLicenses(true) },
+                        onResetSettings = {
+                            model.preferencesStore.resetKeepingSavedData()
+                            applyAppLanguage(AppLanguage.SYSTEM)
+                        },
+                        onClose = { model.setShowSettings(false) },
+                    )
+                }
             }
         }
     }
@@ -954,7 +999,7 @@ fun RootScreen(
     // Dialogs
     if (uiState.showLiveSummary) {
         LiveSummaryCard(
-            statusText = uiState.statusPillText,
+            statusText = localizedStatusText,
             fleetCounts = uiState.fleetCounts,
             isOnline = uiState.isOnline,
             onRefreshNow = {
@@ -965,7 +1010,7 @@ fun RootScreen(
         )
     }
 
-    if (uiState.showDataSettings) {
+    if (uiState.showDataSettings && !uiState.showSettings) {
         DataSettingsSheet(
             preferences = uiState.preferences,
             dataUsage = uiState.dataUsage,
@@ -1085,6 +1130,10 @@ private fun ActiveSheetContent(
                     preferences = uiState.preferences,
                     isFavorite = stop.id in uiState.preferences.favoriteStops,
                     hasEarlierWindow = uiState.stopBoardEarlierSeconds > 0L,
+                    boardIsExtended = uiState.stopBoardEarlierSeconds > 0L ||
+                        uiState.stopBoardWindowSeconds > 3L * 3_600L,
+                    canShowEarlier = uiState.stopBoardEarlierSeconds < 6L * 3_600L,
+                    canShowLater = uiState.stopBoardWindowSeconds < 24L * 3_600L,
                     now = uiState.now,
                     timeText = timeText,
                     isDark = isDark,
@@ -1129,8 +1178,14 @@ private fun ActiveSheetContent(
                             ),
                         )
                     },
-                    onOpenPunctuality = { rId, sId ->
-                        model.openPunctualityDetail(routeId = rId, stopId = sId, returnToStopId = stop.id)
+                    onOpenPunctuality = { rId, sId, dayType, wholeRoute ->
+                        model.openPunctualityDetail(
+                            routeId = rId,
+                            stopId = sId,
+                            returnToStopId = stop.id,
+                            initialDayType = dayType,
+                            initialWholeRoute = wholeRoute,
+                        )
                     },
                 )
             } else {
@@ -1257,10 +1312,12 @@ private fun ActiveSheetContent(
                 overlay = uiState.overlay,
                 punctuality = uiState.punctuality,
                 now = uiState.now,
-                zoneId = timeText.zoneId,
+                timeText = timeText,
                 palette = uiState.preferences.routePalette,
                 isDark = isDark,
                 hasBackTarget = activeSheet.returnToStopId != null,
+                initialDayType = activeSheet.initialDayType,
+                initialWholeRoute = activeSheet.initialWholeRoute,
                 onBack = {
                     val backId = activeSheet.returnToStopId
                     if (backId != null) {
@@ -1558,7 +1615,7 @@ private fun FocusChip(
     val currentDirectionLabel = when {
         focus.headsign != null -> focus.headsign.prettyHeadsign()
         focus.direction != null -> variants.firstOrNull { it.direction == focus.direction }?.directionName
-            ?.ifBlank { routeInfo?.longName.orEmpty() }
+            ?.takeIf { it.isNotBlank() }?.let { localizedDirectionName(it) }
             ?: routeInfo?.longName.orEmpty()
         else -> routeInfo?.longName?.ifBlank { stringResource(R.string.focus_all_directions) }
             ?: stringResource(R.string.focus_all_directions)
@@ -1616,9 +1673,10 @@ private fun FocusChip(
                         },
                     )
                     for (variant in variants) {
-                        val dirTitle = variant.directionName.ifBlank {
-                            variant.headsigns.firstOrNull()?.prettyHeadsign() ?: "Direction ${variant.direction}"
-                        }
+                        val dirTitle = variant.directionName.takeIf { it.isNotBlank() }
+                            ?.let { localizedDirectionName(it) }
+                            ?: variant.headsigns.firstOrNull()?.prettyHeadsign()
+                            ?: stringResource(R.string.direction_fallback, variant.direction)
                         DropdownMenuItem(
                             text = { Text(text = dirTitle, fontWeight = FontWeight.SemiBold) },
                             onClick = {
