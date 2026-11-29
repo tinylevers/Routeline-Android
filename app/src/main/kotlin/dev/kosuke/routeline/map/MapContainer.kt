@@ -19,6 +19,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import dev.kosuke.routeline.core.Coordinate
 import dev.kosuke.routeline.core.Schedule
 import kotlinx.coroutines.Dispatchers
@@ -112,6 +113,8 @@ fun MapContainer(
     onMapTap: (MapTap) -> Unit,
     onCameraMoved: (latitude: Double, longitude: Double, zoom: Double) -> Unit,
     modifier: Modifier = Modifier,
+    onCameraSnapshot: ((latitude: Double, longitude: Double, zoom: Double) -> Unit)? = null,
+    onCameraRequestHandled: ((Long) -> Unit)? = null,
     leadingInsetDp: Double = 0.0,
     isWide: Boolean = false,
     onMapLongPress: ((latitude: Double, longitude: Double) -> Unit)? = null,
@@ -123,6 +126,8 @@ fun MapContainer(
 
     val currentOnMapTap by rememberUpdatedState(onMapTap)
     val currentOnCameraMoved by rememberUpdatedState(onCameraMoved)
+    val currentOnCameraSnapshot by rememberUpdatedState(onCameraSnapshot)
+    val currentOnCameraRequestHandled by rememberUpdatedState(onCameraRequestHandled)
     val currentOnMapLongPress by rememberUpdatedState(onMapLongPress)
     val currentLeadingInsetDp by rememberUpdatedState(leadingInsetDp)
     val currentIsWide by rememberUpdatedState(isWide)
@@ -142,6 +147,14 @@ fun MapContainer(
     }
 
     DisposableEffect(lifecycleOwner, mapView) {
+        fun snapshotCamera() {
+            val pos = holder.map?.cameraPosition ?: return
+            val target = pos.target ?: return
+            if (target.latitude.isFinite() && target.longitude.isFinite() && pos.zoom.isFinite()) {
+                currentOnCameraSnapshot?.invoke(target.latitude, target.longitude, pos.zoom)
+            }
+        }
+
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> {
@@ -157,23 +170,29 @@ fun MapContainer(
                     }
                 }
                 Lifecycle.Event.ON_PAUSE -> {
+                    snapshotCamera()
                     if (!holder.isDestroyed && holder.isResumed) {
                         mapView.onPause()
                         holder.isResumed = false
                     }
                 }
                 Lifecycle.Event.ON_STOP -> {
+                    snapshotCamera()
                     if (!holder.isDestroyed && holder.isStarted) {
                         mapView.onStop()
                         holder.isStarted = false
                     }
                 }
-                Lifecycle.Event.ON_DESTROY -> holder.destroy(mapView)
+                Lifecycle.Event.ON_DESTROY -> {
+                    snapshotCamera()
+                    holder.destroy(mapView)
+                }
                 else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            snapshotCamera()
             lifecycleOwner.lifecycle.removeObserver(observer)
             holder.destroy(mapView)
         }
@@ -212,6 +231,11 @@ fun MapContainer(
 
             map.addOnCameraIdleListener {
                 if (holder.isDestroyed) return@addOnCameraIdleListener
+                val immediatePos = map.cameraPosition
+                val immediateTarget = immediatePos.target
+                if (immediateTarget != null && immediateTarget.latitude.isFinite() && immediateTarget.longitude.isFinite() && immediatePos.zoom.isFinite()) {
+                    currentOnCameraSnapshot?.invoke(immediateTarget.latitude, immediateTarget.longitude, immediatePos.zoom)
+                }
                 holder.cameraSaveJob?.cancel()
                 holder.cameraSaveJob = coroutineScope.launch {
                     delay(600L)
@@ -283,27 +307,30 @@ fun MapContainer(
         )
     }
 
-    // 20 FPS dead-reckoning & smooth-blend animation loop while buses are in motion
+    // 20 FPS dead-reckoning & smooth-blend animation loop while buses are in motion and UI is visible
     LaunchedEffect(
+        lifecycleOwner,
         mapState.buses,
         mapState.prefs.estimateBusPositions,
         mapState.prefs.smoothBusMovement,
         styleReadyVersion,
     ) {
         if (mapState.buses.isEmpty() || holder.isDestroyed) return@LaunchedEffect
-        while (isActive && !holder.isDestroyed) {
-            delay(50L)
-            if (holder.isDestroyed) break
-            val layers = holder.layers ?: break
-            val nowSec = SystemClock.elapsedRealtime() / 1_000.0
-            val frame = busAnimator.positions(nowSec)
-            layers.updateBuses(
-                state = currentState.copy(buses = frame.list, nowSeconds = nowSec),
-                schedule = currentSchedule,
-                vehicleDelays = currentDelays,
-                now = Instant.now(),
-            )
-            if (frame.finished) break
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (isActive && !holder.isDestroyed) {
+                delay(50L)
+                if (holder.isDestroyed) break
+                val layers = holder.layers ?: break
+                val nowSec = SystemClock.elapsedRealtime() / 1_000.0
+                val frame = busAnimator.positions(nowSec)
+                layers.updateBuses(
+                    state = currentState.copy(buses = frame.list, nowSeconds = nowSec),
+                    schedule = currentSchedule,
+                    vehicleDelays = currentDelays,
+                    now = Instant.now(),
+                )
+                if (frame.finished) break
+            }
         }
     }
 
@@ -314,6 +341,7 @@ fun MapContainer(
         val map = holder.map ?: return@LaunchedEffect
         if (req.id == holder.lastCameraRequestId) return@LaunchedEffect
         holder.lastCameraRequestId = req.id
+        currentOnCameraRequestHandled?.invoke(req.id)
 
         fun animateFlyTo(
             coord: Coordinate,

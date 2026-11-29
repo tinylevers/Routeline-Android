@@ -44,10 +44,10 @@ import dev.kosuke.routeline.support.prettyHeadsign
 fun RouteBadge(
     routeId: String,
     overlay: MapOverlay?,
+    modifier: Modifier = Modifier,
     palette: RoutePalette = RoutePalette.AGENCY,
     isDark: Boolean = false,
     patternSuffix: String? = null,
-    modifier: Modifier = Modifier,
 ) {
     val routeInfo: MapOverlayData.RouteInfo? = overlay?.routes?.get(routeId)
     val shortName = routeInfo?.shortName ?: routeId.ifEmpty { "!" }

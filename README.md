@@ -2,7 +2,7 @@
 
 A fast, live bus map for Madison, WI (Metro Transit) on Android (Kotlin + Jetpack Compose + MapLibre Native): see where the buses are on an offline map, check live arrivals alongside timetables, and plan trips with live delays.
 
-> **Status: Feature-complete initial port (R1-0..R1-5).** Ported from the canonical iOS app (`kosuke-apps/Routeline`).
+> **Status: Feature-complete pre-release Android port (R1-0..R1-5 + UI/UX polish).** Ported from the canonical iOS app (`kosuke-apps/Routeline`).
 >
 > **iOS Baseline:** `v0.7.5` + pre-submission/GPL/stopped-bus commits through `0566604` (2026-11-22; includes `66d8e3e` weekday/weekend punctuality, `7a2fcec` stopped-bus dead-reckoning, and `a7f74a5` GPL-3.0). Unmerged iOS branch `feature/commute-notifications` (`c1b3a02`, `0.7.6` `CommuteWatch` / `MyBusesView`) is not yet included.
 
@@ -17,8 +17,12 @@ Routeline is an independent project. It is not made, endorsed, or supported by t
 Requires JDK 21 and the Android SDK (`ANDROID_HOME`).
 
 ```bash
-./gradlew :core:test          # Pure Kotlin/JVM GTFS, planner, bundling & realtime tests
-./gradlew :app:assembleDebug  # Debug APK build
+./gradlew :core:test              # Pure Kotlin/JVM GTFS, planner, bundling & realtime tests
+./gradlew :app:testDebugUnitTest  # Android app unit tests
+./gradlew :app:assembleDebug      # Debug APK build
+./gradlew :app:assembleRelease    # Minified R8 release APK build
+./gradlew :app:lintDebug          # Android Lint verification
+swift tools/make_icons.swift      # Regenerate adaptive & legacy launcher icons (macOS)
 ```
 
 ## Licence

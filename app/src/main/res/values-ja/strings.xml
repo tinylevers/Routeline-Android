@@ -17,7 +17,6 @@
 
   <!-- Map & Top Controls -->
   <string name="action_refresh">リアルタイム情報を更新</string>
-  <string name="action_data_settings">モバイルデータ・通信設定</string>
   <string name="action_my_location">現在地</string>
   <string name="action_clear_focus">路線フォーカスを解除</string>
   <string name="action_minimize">ドックに最小化</string>
@@ -91,7 +90,6 @@
   <string name="stop_now_divider">現在</string>
   <string name="stop_no_departures">この時間帯の便はありません</string>
   <string name="stop_show_hidden_routes">非表示の路線を表示</string>
-  <string name="stop_hide_hidden_routes">非表示の路線を隠す</string>
   <string name="stop_usually_at_stop">この停留所の定時性</string>
   <string name="stop_reliability_early_pct">早発 %1$d%%</string>
   <string name="stop_reliability_ontime_pct">定刻 %1$d%%</string>

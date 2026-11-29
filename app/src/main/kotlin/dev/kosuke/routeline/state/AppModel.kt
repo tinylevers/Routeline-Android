@@ -143,6 +143,13 @@ data class DockedJourney(
     val toLabel: String,
 )
 
+/** In-memory camera viewport preserved across Activity configuration changes (e.g. rotation). */
+data class CameraSnapshot(
+    val latitude: Double,
+    val longitude: Double,
+    val zoom: Double,
+)
+
 /** Complete observable UI state emitted by [AppModel]. */
 data class AppUiState(
     val isLoadingSchedule: Boolean = true,
@@ -201,6 +208,7 @@ data class AppUiState(
     val nearbyStopIds: List<String> = emptyList(),
     val stopBoardEarlierSeconds: Long = 0L,
     val stopBoardWindowSeconds: Long = 3L * 3_600L,
+    val inSessionCamera: CameraSnapshot? = null,
     val cameraRequest: CameraRequest? = null,
     val now: Instant = Instant.now(),
 )
@@ -249,6 +257,7 @@ class AppModel(
     val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
 
     private val recomputeMutex = Mutex()
+    private val timetableMutex = Mutex()
     private var cachedPlanner: TripPlanner? = null
     private var vehiclePollJob: Job? = null
     private var slowPollJob: Job? = null
@@ -317,6 +326,7 @@ class AppModel(
                 }
                 if (becameOnline && !isPausedInBackground) {
                     restartVehicleLoop()
+                    restartSlowLoop()
                 }
             }
         }
@@ -346,7 +356,7 @@ class AppModel(
 
             // 3. Extract seed GTFS zip if missing and parse Schedule
             val gtfsZip = File(appContext.filesDir, "mmt_gtfs.zip")
-            ensureSeedGtfsExtracted(gtfsZip)
+            val extractedSeed = ensureSeedGtfsExtracted(gtfsZip)
 
             val schedule = try {
                 if (gtfsZip.isFile && gtfsZip.length() > 0L) {
@@ -359,6 +369,12 @@ class AppModel(
             }
 
             if (schedule != null) {
+                if (extractedSeed) {
+                    val today = ServiceDate.from(Instant.now(), schedule.timeZone)
+                    if (schedule.feedEnd == null || today <= schedule.feedEnd!!) {
+                        transport.markTimetableChecked(kvStore)
+                    }
+                }
                 cachedPlanner = TripPlanner(schedule)
                 val overlay = if (cachedOverlay != null &&
                     cachedOverlay.data.feedVersion == schedule.feedVersion &&
@@ -392,6 +408,7 @@ class AppModel(
         }
     }
 
+    @SuppressLint("LogNotTimber")
     private fun loadPunctualityFromAssets(): PunctualityTable = try {
         appContext.assets.open("punctuality/punctuality.json")
             .bufferedReader(Charsets.UTF_8)
@@ -401,9 +418,9 @@ class AppModel(
         PunctualityTable.EMPTY
     }
 
-    private fun ensureSeedGtfsExtracted(targetZip: File) {
-        if (targetZip.isFile && targetZip.length() > 0L) return
-        try {
+    private fun ensureSeedGtfsExtracted(targetZip: File): Boolean {
+        if (targetZip.isFile && targetZip.length() > 0L) return false
+        return try {
             targetZip.parentFile?.mkdirs()
             val tmp = File(targetZip.parentFile, "${targetZip.name}.seed.tmp")
             appContext.assets.open("seed/mmt_gtfs.zip").use { input ->
@@ -415,28 +432,49 @@ class AppModel(
                 tmp.copyTo(targetZip, overwrite = true)
                 tmp.delete()
             }
+            true
         } catch (_: Exception) {
             // Seed asset missing or unreadable.
+            false
         }
     }
 
     private suspend fun checkTimetableUpdate(gtfsZip: File, currentSchedule: Schedule?) {
-        val now = Instant.now()
-        val expired = currentSchedule?.feedEnd?.let { end ->
-            val today = ServiceDate.from(now, currentSchedule.timeZone)
-            today > end
-        } ?: (currentSchedule == null)
+        timetableMutex.withLock {
+            val now = Instant.now()
+            val expired = currentSchedule?.feedEnd?.let { end ->
+                val today = ServiceDate.from(now, currentSchedule.timeZone)
+                today > end
+            } ?: (currentSchedule == null)
+
+            val downloaded = try {
+                transport.downloadTimetableIfNeeded(
+                    targetZip = gtfsZip,
+                    store = kvStore,
+                    dataMeter = dataMeter,
+                    isMetered = networkMonitor.isMetered.value,
+                    timetableOnlyOnWiFi = preferencesStore.values.timetableOnlyOnWiFi,
+                    expired = expired,
+                    forced = false,
+                )
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                false
+            }
+            if (!downloaded) return
+
+            reloadScheduleFromZip(gtfsZip)
+        }
+    }
+
+    private suspend fun reloadScheduleFromZip(gtfsZip: File) {
+        // Release old planner & schedule references before loading the replacement archive so two
+        // full GTFS schedules are never resident in heap simultaneously.
+        cachedPlanner = null
+        _uiState.update { it.copy(schedule = null) }
 
         val updatedSchedule = try {
-            transport.updateTimetableIfNeeded(
-                targetZip = gtfsZip,
-                store = kvStore,
-                dataMeter = dataMeter,
-                isMetered = networkMonitor.isMetered.value,
-                timetableOnlyOnWiFi = preferencesStore.values.timetableOnlyOnWiFi,
-                expired = expired,
-                forced = false,
-            )
+            Schedule.loadZip(gtfsZip.toPath())
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             null
@@ -460,37 +498,31 @@ class AppModel(
     fun refreshTimetableNow() {
         if (_uiState.value.isRefreshingTimetable) return
         scope.launch(Dispatchers.Default) {
-            _uiState.update { it.copy(isRefreshingTimetable = true) }
-            try {
-                val gtfsZip = File(appContext.filesDir, "mmt_gtfs.zip")
-                val updated = try {
-                    transport.updateTimetableIfNeeded(
-                        targetZip = gtfsZip,
-                        store = kvStore,
-                        dataMeter = dataMeter,
-                        isMetered = networkMonitor.isMetered.value,
-                        timetableOnlyOnWiFi = false,
-                        expired = true,
-                        forced = true,
-                    )
-                } catch (e: Exception) {
-                    if (e is CancellationException) throw e
-                    null
-                }
-                if (updated != null) {
-                    cachedPlanner = TripPlanner(updated)
-                    val network = RouteNetwork.from(updated)
-                    val builtData = MapOverlayData.fromSchedule(updated, network)
-                    overlayStore.save(builtData)
-                    val newOverlay = MapOverlay(builtData)
-                    _uiState.update {
-                        it.copy(schedule = updated, overlay = newOverlay)
+            timetableMutex.withLock {
+                if (_uiState.value.isRefreshingTimetable) return@withLock
+                _uiState.update { it.copy(isRefreshingTimetable = true) }
+                try {
+                    val gtfsZip = File(appContext.filesDir, "mmt_gtfs.zip")
+                    val downloaded = try {
+                        transport.downloadTimetableIfNeeded(
+                            targetZip = gtfsZip,
+                            store = kvStore,
+                            dataMeter = dataMeter,
+                            isMetered = networkMonitor.isMetered.value,
+                            timetableOnlyOnWiFi = false,
+                            expired = true,
+                            forced = true,
+                        )
+                    } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        false
                     }
-                    refreshNearbyStops()
-                    recomputeDerivedRealtime()
+                    if (downloaded) {
+                        reloadScheduleFromZip(gtfsZip)
+                    }
+                } finally {
+                    _uiState.update { it.copy(isRefreshingTimetable = false) }
                 }
-            } finally {
-                _uiState.update { it.copy(isRefreshingTimetable = false) }
             }
         }
     }
@@ -1799,7 +1831,21 @@ class AppModel(
         _uiState.update { it.copy(nearbyStopIds = nearest) }
     }
 
+    fun noteInSessionCamera(latitude: Double, longitude: Double, zoom: Double) {
+        if (!latitude.isFinite() || !longitude.isFinite() || !zoom.isFinite()) return
+        _uiState.update {
+            it.copy(inSessionCamera = CameraSnapshot(latitude, longitude, zoom))
+        }
+    }
+
+    fun consumeCameraRequest(requestId: Long) {
+        _uiState.update { cur ->
+            if (cur.cameraRequest?.id == requestId) cur.copy(cameraRequest = null) else cur
+        }
+    }
+
     fun saveCameraPosition(latitude: Double, longitude: Double, zoom: Double) {
+        noteInSessionCamera(latitude, longitude, zoom)
         if (!preferencesStore.values.rememberMapPosition) return
         preferencesStore.update {
             it.copy(

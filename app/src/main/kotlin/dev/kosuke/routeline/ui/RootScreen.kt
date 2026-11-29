@@ -273,9 +273,12 @@ fun RootScreen(
         )
     }
 
-    val initialLat = uiState.preferences.lastLatitude ?: MapDefaults.MADISON_LATITUDE
-    val initialLon = uiState.preferences.lastLongitude ?: MapDefaults.MADISON_LONGITUDE
-    val initialZoom = uiState.preferences.lastZoom ?: MapDefaults.MADISON_ZOOM
+    val rememberedLat = if (uiState.preferences.rememberMapPosition) uiState.preferences.lastLatitude else null
+    val rememberedLon = if (uiState.preferences.rememberMapPosition) uiState.preferences.lastLongitude else null
+    val rememberedZoom = if (uiState.preferences.rememberMapPosition) uiState.preferences.lastZoom else null
+    val initialLat = uiState.inSessionCamera?.latitude ?: rememberedLat ?: MapDefaults.MADISON_LATITUDE
+    val initialLon = uiState.inSessionCamera?.longitude ?: rememberedLon ?: MapDefaults.MADISON_LONGITUDE
+    val initialZoom = uiState.inSessionCamera?.zoom ?: rememberedZoom ?: MapDefaults.MADISON_ZOOM
 
     val sheetIdentity = when (val sheet = uiState.activeSheet) {
         is ActiveSheet.Stop -> "stop:${sheet.stopId}"
@@ -406,6 +409,8 @@ fun RootScreen(
                 cameraRequest = uiState.cameraRequest,
                 onMapTap = model::handleMapTap,
                 onCameraMoved = model::saveCameraPosition,
+                onCameraSnapshot = model::noteInSessionCamera,
+                onCameraRequestHandled = model::consumeCameraRequest,
                 leadingInsetDp = leadingInsetDp,
                 isWide = isWide,
                 onMapLongPress = { lat, lon ->

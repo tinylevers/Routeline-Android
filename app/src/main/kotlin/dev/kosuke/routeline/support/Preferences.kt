@@ -1,6 +1,7 @@
 package dev.kosuke.routeline.support
 
 import android.content.Context
+import androidx.core.content.edit
 import dev.kosuke.routeline.core.Coordinate
 import dev.kosuke.routeline.core.Geometry
 import dev.kosuke.routeline.core.PlanPoint
@@ -305,9 +306,9 @@ class SharedPrefsKeyValueStore(
     override fun getString(key: String): String? = prefs.getString(key, null)
 
     override fun putString(key: String, value: String?) {
-        prefs.edit().apply {
+        prefs.edit {
             if (value == null) remove(key) else putString(key, value)
-        }.apply()
+        }
     }
 }
 

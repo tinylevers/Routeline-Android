@@ -42,14 +42,13 @@ class OkHttpTransport(
     }
 
     /**
-     * Checks for an updated static GTFS zip at [url] using `If-None-Match` and
-     * `If-Modified-Since`. Respects [timetableOnlyOnWiFi] when on a metered network
-     * unless [expired] or [forced] is true.
+     * Checks for an updated static GTFS zip at [url] at most once per day (unless [expired] or
+     * [forced]), using `If-None-Match` / `If-Modified-Since` and respecting [timetableOnlyOnWiFi].
      *
-     * Returns the newly loaded [Schedule] if a fresh archive was downloaded and validated,
-     * or `null` on `304 Not Modified` / policy skip.
+     * Validates the downloaded archive structurally without allocating a second full [Schedule]
+     * in memory, atomically replaces [targetZip], and returns `true` if [targetZip] was updated.
      */
-    suspend fun updateTimetableIfNeeded(
+    suspend fun downloadTimetableIfNeeded(
         targetZip: File,
         store: KeyValueStore,
         dataMeter: DataMeter,
@@ -58,9 +57,16 @@ class OkHttpTransport(
         expired: Boolean = false,
         forced: Boolean = false,
         url: String = MADISON_GTFS_ZIP_URL,
-    ): Schedule? = withContext(Dispatchers.IO) {
+        nowMillis: Long = System.currentTimeMillis(),
+    ): Boolean = withContext(Dispatchers.IO) {
         if (isMetered && timetableOnlyOnWiFi && !expired && !forced) {
-            return@withContext null
+            return@withContext false
+        }
+        if (!expired && !forced && targetZip.isFile && targetZip.length() > 0L) {
+            val lastChecked = store.getString(LAST_CHECKED_KEY)?.toLongOrNull() ?: 0L
+            if (lastChecked > 0L && nowMillis >= lastChecked && (nowMillis - lastChecked) < CHECK_INTERVAL_MS) {
+                return@withContext false
+            }
         }
 
         val reqBuilder = Request.Builder()
@@ -79,25 +85,24 @@ class OkHttpTransport(
 
         client.newCall(reqBuilder.build()).execute().use { response ->
             if (response.code == 304) {
-                return@withContext null
+                store.putString(LAST_CHECKED_KEY, nowMillis.toString())
+                return@withContext false
             }
             if (response.code !in 200..299) {
-                return@withContext null
+                return@withContext false
             }
             val bytes = response.body.bytes()
             dataMeter.record(DataKind.TIMETABLE, bytes = bytes.size.toLong(), metered = isMetered)
-            if (bytes.isEmpty()) return@withContext null
+            if (bytes.isEmpty()) return@withContext false
 
-            val parent = targetZip.parentFile ?: return@withContext null
+            val parent = targetZip.parentFile ?: return@withContext false
             parent.mkdirs()
             val tempFile = File(parent, "${targetZip.name}.tmp")
             tempFile.writeBytes(bytes)
 
-            val schedule = try {
-                Schedule.loadZip(tempFile.toPath())
-            } catch (_: Exception) {
+            if (!Schedule.validateZip(tempFile.toPath())) {
                 tempFile.delete()
-                return@withContext null
+                return@withContext false
             }
 
             if (!tempFile.renameTo(targetZip)) {
@@ -107,15 +112,54 @@ class OkHttpTransport(
 
             response.header("ETag")?.let { store.putString(ETAG_KEY, it) }
             response.header("Last-Modified")?.let { store.putString(LAST_MODIFIED_KEY, it) }
-            schedule
+            store.putString(LAST_CHECKED_KEY, nowMillis.toString())
+            true
+        }
+    }
+
+    /** Records a timetable freshness check timestamp (e.g. after extracting an unexpired seed). */
+    fun markTimetableChecked(store: KeyValueStore, nowMillis: Long = System.currentTimeMillis()) {
+        store.putString(LAST_CHECKED_KEY, nowMillis.toString())
+    }
+
+    /**
+     * Convenience wrapper downloading and loading an updated static GTFS [Schedule].
+     */
+    suspend fun updateTimetableIfNeeded(
+        targetZip: File,
+        store: KeyValueStore,
+        dataMeter: DataMeter,
+        isMetered: Boolean,
+        timetableOnlyOnWiFi: Boolean,
+        expired: Boolean = false,
+        forced: Boolean = false,
+        url: String = MADISON_GTFS_ZIP_URL,
+    ): Schedule? = withContext(Dispatchers.IO) {
+        val updated = downloadTimetableIfNeeded(
+            targetZip = targetZip,
+            store = store,
+            dataMeter = dataMeter,
+            isMetered = isMetered,
+            timetableOnlyOnWiFi = timetableOnlyOnWiFi,
+            expired = expired,
+            forced = forced,
+            url = url,
+        )
+        if (!updated) return@withContext null
+        try {
+            Schedule.loadZip(targetZip.toPath())
+        } catch (_: Exception) {
+            null
         }
     }
 
     companion object {
-        const val MADISON_GTFS_ZIP_URL: String = "https://metromap.cityofmadison.com/gtfs/mmt_gtfs.zip"
+        const val MADISON_GTFS_ZIP_URL: String = "https://transitdata.cityofmadison.com/GTFS/mmt_gtfs.zip"
         private const val USER_AGENT = "Routeline-Android/0.1"
         private const val ETAG_KEY = "gtfs_etag_v1"
         private const val LAST_MODIFIED_KEY = "gtfs_last_modified_v1"
+        private const val LAST_CHECKED_KEY = "gtfs_last_checked_ms_v1"
+        private const val CHECK_INTERVAL_MS = 24L * 60L * 60L * 1_000L
 
         private val sharedClient: OkHttpClient by lazy { defaultClient() }
 

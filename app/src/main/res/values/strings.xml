@@ -17,7 +17,6 @@
 
   <!-- Map & Top Controls -->
   <string name="action_refresh">Refresh live feeds</string>
-  <string name="action_data_settings">Mobile data &amp; polling settings</string>
   <string name="action_my_location">My location</string>
   <string name="action_clear_focus">Clear route focus</string>
   <string name="action_minimize">Minimize to dock</string>
@@ -91,7 +90,6 @@
   <string name="stop_now_divider">Now</string>
   <string name="stop_no_departures">No departures in this time window</string>
   <string name="stop_show_hidden_routes">Show hidden routes</string>
-  <string name="stop_hide_hidden_routes">Hide hidden routes</string>
   <string name="stop_usually_at_stop">Usually at this stop</string>
   <string name="stop_reliability_early_pct">%1$d%% early</string>
   <string name="stop_reliability_ontime_pct">%1$d%% on time</string>
@@ -161,7 +159,7 @@
   <string name="routes_visible_toggle">Toggle route map visibility</string>
   <string name="routes_buses_count">%1$d buses</string>
   <string name="routes_late_count">%1$d late</string>
-  <string name="routes_ok_count">%1$d ok</string>
+  <string name="routes_ok_count">%1$d OK</string>
   <string name="routes_early_count">%1$d early</string>
   <string name="routes_scheduled_active">Scheduled</string>
   <string name="search_title">Find a stop or route</string>

@@ -234,6 +234,24 @@ class Schedule(
             "stop_times.txt",
         )
 
+        /**
+         * Validates that [path] is a readable ZIP archive containing all required non-empty GTFS
+         * files without allocating a full in-memory [Schedule].
+         */
+        fun validateZip(path: Path): Boolean {
+            return try {
+                ZipFile(path.toFile()).use { archive ->
+                    val entries = indexZipEntries(archive)
+                    REQUIRED_FILES.all { req ->
+                        val entry = entries[req] ?: return@all false
+                        archive.getInputStream(entry).use { it.read() != -1 }
+                    }
+                }
+            } catch (_: Exception) {
+                false
+            }
+        }
+
         /** Loads a static GTFS archive using [java.util.zip.ZipFile]. */
         fun loadZip(path: Path): Schedule {
             val zip = try {
@@ -297,7 +315,7 @@ class Schedule(
             val routes = parseRoutes(readFile("routes.txt"))
             val stops = parseStops(readFile("stops.txt"))
             val trips = parseTrips(readFile("trips.txt"))
-            val (stopTimes, visitsByStop) = parseStopTimes(readFile("stop_times.txt"))
+            val (stopTimes, visitsByStop) = parseStopTimes(readFile("stop_times.txt"), stops, trips)
             val shapes = parseShapes(readFile("shapes.txt"))
             val calendars = parseCalendars(readFile("calendar.txt"))
             val calendarExceptions = parseCalendarExceptions(readFile("calendar_dates.txt"))
@@ -430,19 +448,22 @@ class Schedule(
             val blockCol = csv.header["block_id"]
             val wheelchairCol = csv.header["wheelchair_accessible"]
 
+            val pool = HashMap<String, String>()
+            fun intern(s: String): String = if (s.isEmpty()) "" else pool.getOrPut(s) { s }
+
             val trips = LinkedHashMap<String, Trip>()
             csv.forEachRow { row ->
                 val id = row.string(idCol).trim()
                 if (id.isEmpty()) return@forEachRow
                 trips[id] = Trip(
                     id = id,
-                    routeId = row.string(routeCol).trim(),
-                    serviceId = row.string(serviceCol).trim(),
-                    headsign = row.string(headsignCol).trim(),
-                    directionName = row.string(dirNameCol).trim(),
+                    routeId = intern(row.string(routeCol).trim()),
+                    serviceId = intern(row.string(serviceCol).trim()),
+                    headsign = intern(row.string(headsignCol).trim()),
+                    directionName = intern(row.string(dirNameCol).trim()),
                     directionId = row.int(dirIdCol) ?: 0,
-                    shapeId = row.string(shapeCol).trim(),
-                    blockId = row.string(blockCol).trim(),
+                    shapeId = intern(row.string(shapeCol).trim()),
+                    blockId = intern(row.string(blockCol).trim()),
                     wheelchairAccessible = row.int(wheelchairCol) ?: 0,
                 )
             }
@@ -451,6 +472,8 @@ class Schedule(
 
         private fun parseStopTimes(
             bytes: ByteArray?,
+            stops: Map<String, Stop>,
+            trips: Map<String, Trip>,
         ): Pair<Map<String, List<StopTime>>, Map<String, List<StopVisit>>> {
             if (bytes == null) return emptyMap<String, List<StopTime>>() to emptyMap()
             val csv = CSVFile(bytes)
@@ -460,14 +483,14 @@ class Schedule(
             val stopCol = csv.header["stop_id"]
             val seqCol = csv.header["stop_sequence"]
 
-            val byTrip = HashMap<String, MutableList<StopTime>>()
-            val byStop = HashMap<String, MutableList<StopVisit>>()
+            val byTrip = HashMap<String, MutableList<StopTime>>(trips.size.coerceAtLeast(16))
+            val byStop = HashMap<String, MutableList<StopVisit>>(stops.size.coerceAtLeast(16))
 
             csv.forEachRow { row ->
-                val tripId = row.string(tripCol).trim()
-                if (tripId.isEmpty()) return@forEachRow
-                val stopId = row.string(stopCol).trim()
-                if (stopId.isEmpty()) return@forEachRow
+                val rawTripId = row.string(tripCol).trim()
+                if (rawTripId.isEmpty()) return@forEachRow
+                val rawStopId = row.string(stopCol).trim()
+                if (rawStopId.isEmpty()) return@forEachRow
                 val sequence = row.int(seqCol) ?: return@forEachRow
 
                 val arr = parseGTFSTime(row.string(arrCol))
@@ -475,9 +498,12 @@ class Schedule(
                 val arrival = arr ?: dep ?: return@forEachRow
                 val departure = dep ?: arrival
 
-                byTrip.getOrPut(tripId) { mutableListOf() }
+                val tripId = trips[rawTripId]?.id ?: rawTripId
+                val stopId = stops[rawStopId]?.id ?: rawStopId
+
+                byTrip.getOrPut(tripId) { ArrayList() }
                     .add(StopTime(stopId = stopId, sequence = sequence, arrival = arrival, departure = departure))
-                byStop.getOrPut(stopId) { mutableListOf() }
+                byStop.getOrPut(stopId) { ArrayList() }
                     .add(StopVisit(tripId = tripId, sequence = sequence, arrival = arrival, departure = departure))
             }
 

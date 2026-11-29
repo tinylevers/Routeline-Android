@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="108dp"
+  android:height="108dp"
+  android:viewportWidth="108"
+  android:viewportHeight="108">
+  <!-- Pulse rings -->
+  <path
+    android:pathData="M50.658,48.174a13.857,13.857 0 1,0 27.715,0a13.857,13.857 0 1,0 -27.715,0"
+    android:strokeColor="#38FFFFFF"
+    android:strokeWidth="0.902" />
+  <path
+    android:pathData="M54.847,48.174a9.668,9.668 0 1,0 19.336,0a9.668,9.668 0 1,0 -19.336,0"
+    android:strokeColor="#66FFFFFF"
+    android:strokeWidth="0.902" />
+
+  <!-- Route line clipped outside hollow stop and bus centers -->
+  <group>
+    <clip-path android:pathData="M0,0h108v108h-108z M30.990,72.562a2.256,2.256 0 1,0 4.512,0a2.256,2.256 0 1,0 -4.512,0 M52.260,57.094a2.256,2.256 0 1,0 4.512,0a2.256,2.256 0 1,0 -4.512,0 M72.885,35.824a2.256,2.256 0 1,0 4.512,0a2.256,2.256 0 1,0 -4.512,0 M61.808,48.174a2.707,2.707 0 1,0 5.414,0a2.707,2.707 0 1,0 -5.414,0" />
+    <path
+      android:pathData="M33.246,72.562C33.246,57.094 42.270,57.094 54.516,57.094C69.984,57.094 59.672,37.113 75.141,35.824"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeWidth="4.383"
+      android:strokeLineCap="round"
+      android:strokeLineJoin="round" />
+  </group>
+
+  <!-- Hollow stop rings -->
+  <path
+    android:pathData="M29.572,72.562a3.674,3.674 0 1,0 7.348,0a3.674,3.674 0 1,0 -7.348,0 M30.990,72.562a2.256,2.256 0 1,0 4.512,0a2.256,2.256 0 1,0 -4.512,0"
+    android:fillColor="#FFFFFFFF"
+    android:fillType="evenOdd" />
+  <path
+    android:pathData="M50.842,57.094a3.674,3.674 0 1,0 7.348,0a3.674,3.674 0 1,0 -7.348,0 M52.260,57.094a2.256,2.256 0 1,0 4.512,0a2.256,2.256 0 1,0 -4.512,0"
+    android:fillColor="#FFFFFFFF"
+    android:fillType="evenOdd" />
+  <path
+    android:pathData="M71.467,35.824a3.674,3.674 0 1,0 7.348,0a3.674,3.674 0 1,0 -7.348,0 M72.885,35.824a2.256,2.256 0 1,0 4.512,0a2.256,2.256 0 1,0 -4.512,0"
+    android:fillColor="#FFFFFFFF"
+    android:fillType="evenOdd" />
+  <!-- Hollow live bus ring -->
+  <path
+    android:pathData="M58.586,48.174a5.930,5.930 0 1,0 11.859,0a5.930,5.930 0 1,0 -11.859,0 M61.808,48.174a2.707,2.707 0 1,0 5.414,0a2.707,2.707 0 1,0 -5.414,0"
+    android:fillColor="#FFFFFFFF"
+    android:fillType="evenOdd" />
+</vector>

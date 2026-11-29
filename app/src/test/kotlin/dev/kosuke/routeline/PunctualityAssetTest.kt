@@ -3,6 +3,7 @@ package dev.kosuke.routeline
 import dev.kosuke.routeline.core.DayType
 import dev.kosuke.routeline.core.PunctualityTable
 import dev.kosuke.routeline.support.ClockFormat
+import dev.kosuke.routeline.support.OkHttpTransport
 import dev.kosuke.routeline.support.TimeText
 import dev.kosuke.routeline.ui.formatHourLabel
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -60,5 +61,13 @@ class PunctualityAssetTest {
         assertEquals("6 PM", formatHourLabel(18, time12))
         assertEquals("00:00", formatHourLabel(0, time24))
         assertEquals("18:00", formatHourLabel(18, time24))
+    }
+
+    @Test
+    fun madisonStaticGtfsUrlMatchesCanonicalEndpoint() {
+        assertEquals(
+            "https://transitdata.cityofmadison.com/GTFS/mmt_gtfs.zip",
+            OkHttpTransport.MADISON_GTFS_ZIP_URL,
+        )
     }
 }

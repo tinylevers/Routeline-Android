@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PointF
 import android.graphics.RectF
+import androidx.core.graphics.createBitmap
 import dev.kosuke.routeline.core.Schedule
 import dev.kosuke.routeline.support.MapTheme
 import dev.kosuke.routeline.support.RouteColors
@@ -1248,7 +1249,7 @@ class MapLayers(
 
     private fun createRouteArrowBitmap(scale: Float): Bitmap {
         val size = (16f * scale).roundToInt().coerceAtLeast(16)
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val bmp = createBitmap(size, size)
         val canvas = Canvas(bmp)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFFFFFFF.toInt()
@@ -1268,7 +1269,7 @@ class MapLayers(
 
     private fun createStopArrowBitmap(scale: Float): Bitmap {
         val size = (18f * scale).roundToInt().coerceAtLeast(18)
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val bmp = createBitmap(size, size)
         val canvas = Canvas(bmp)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFF334155.toInt()
@@ -1286,7 +1287,7 @@ class MapLayers(
 
     private fun createDashedRingBitmap(scale: Float, strokeColor: Int): Bitmap {
         val size = (34f * scale).roundToInt().coerceAtLeast(34)
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val bmp = createBitmap(size, size)
         val canvas = Canvas(bmp)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = strokeColor
