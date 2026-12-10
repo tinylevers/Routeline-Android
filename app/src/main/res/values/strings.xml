@@ -28,6 +28,8 @@
   <string name="action_back_to_stop">Back to stop</string>
   <string name="action_cancel">Cancel</string>
   <string name="action_remove">Remove</string>
+  <string name="action_save">Save</string>
+  <string name="action_delete">Delete</string>
   <string name="action_done">Done</string>
   <string name="action_more_options">More options</string>
   <string name="duration_minutes_short">%1$d min</string>
@@ -378,4 +380,82 @@
   <string name="data_kind_predictions">Trip predictions</string>
   <string name="data_kind_alerts">Service alerts</string>
   <string name="data_kind_timetable">Timetable archive</string>
+
+  <!-- v1.0.0: My buses (Commute Watch) -->
+  <string name="my_buses_section_title">My buses</string>
+  <string name="my_buses_notify_title">Notify me about my buses</string>
+  <string name="my_buses_notify_desc">Alerts only for the stops, routes, days, and hours you ride</string>
+  <string name="my_buses_empty">No buses added yet. Add a stop and the hours you catch your bus to get notified only when your bus is late, early, or cancelled.</string>
+  <string name="my_buses_add">Add a bus</string>
+  <string name="my_buses_edit">Edit bus</string>
+  <string name="my_buses_tell_me_when">Tell me when</string>
+  <string name="my_buses_stop_label">Boarding stop</string>
+  <string name="my_buses_pick_stop">Choose a stop</string>
+  <string name="my_buses_missing_stop">Stop not in this timetable</string>
+  <string name="my_buses_routes_label">Routes at this stop</string>
+  <string name="my_buses_any_route">Any route</string>
+  <string name="my_buses_days_label">Days</string>
+  <string name="my_buses_days_weekdays">Weekdays</string>
+  <string name="my_buses_days_weekends">Weekends</string>
+  <string name="my_buses_days_everyday">Every day</string>
+  <string name="my_buses_hours_label">Hours</string>
+  <string name="my_buses_from">From</string>
+  <string name="my_buses_to">To</string>
+  <string name="my_buses_hours_invalid">End time must be after start time</string>
+  <string name="my_buses_summary_off">Off</string>
+  <string name="my_buses_summary_none">No buses added</string>
+  <string name="my_buses_summary_count">%1$d active</string>
+  <string name="weekday_mon_short">M</string>
+  <string name="weekday_tue_short">T</string>
+  <string name="weekday_wed_short">W</string>
+  <string name="weekday_thu_short">T</string>
+  <string name="weekday_fri_short">F</string>
+  <string name="weekday_sat_short">S</string>
+  <string name="weekday_sun_short">S</string>
+
+  <!-- v1.0.0: Multi-timetable management & mismatch chip -->
+  <string name="timetables_title">Timetables</string>
+  <string name="timetables_on_device">Timetables on this device</string>
+  <string name="timetables_role_active">In use now</string>
+  <string name="timetables_role_next">Waiting to start</string>
+  <string name="timetables_role_previous">Previous timetable</string>
+  <string name="timetables_in_use_badge">In use</string>
+  <string name="timetables_matches_buses">Matches %1$d of %2$d buses now</string>
+  <string name="timetables_use_this">Use this one</string>
+  <string name="timetables_switching_label">Switching</string>
+  <string name="timetables_switching_auto">Automatic</string>
+  <string name="timetables_switching_manual">Chosen by you</string>
+  <string name="timetables_choose_auto">Choose automatically</string>
+  <string name="timetables_switching_hint">When a new season timetable is published early, Routeline keeps it aside and switches once live buses belong to it.</string>
+  <string name="timetables_check_new">Check for a new timetable</string>
+  <string name="timetables_result_updated">Timetable updated.</string>
+  <string name="timetables_result_staged">New timetable saved; it will take over when it starts.</string>
+  <string name="timetables_result_up_to_date">Your timetable is already up to date.</string>
+  <string name="timetables_result_failed">Couldn\u2019t check for a new timetable right now.</string>
+  <string name="timetables_stored_count">%1$d saved</string>
+  <string name="timetables_not_in_active">Not in this timetable</string>
+  <string name="timetables_missing_favorites">Favorite stops not found: %1$d</string>
+  <string name="timetables_missing_my_buses">My buses stops not found: %1$d</string>
+  <string name="timetables_missing_saved_trips">Saved trips with removed stops: %1$d</string>
+  <string name="timetables_missing_note">Transit seasons occasionally move or retire stops. Your saved items stay intact if you switch back.</string>
+  <string name="timetable_chip_switch">Switch timetable</string>
+  <string name="timetable_chip_outdated">Timetable may be out of date</string>
+  <string name="timetable_mismatch_title">Buses don\u2019t match this timetable</string>
+  <string name="timetable_mismatch_body_switch">Only %1$d of %2$d live buses match the timetable in use. The saved timetable (%3$s) matches them instead.</string>
+  <string name="timetable_mismatch_body_update">Only %1$d of %2$d live buses match the timetable in use. Metro Transit may have published a new timetable.</string>
+  <string name="timetable_mismatch_switch">Switch timetable</string>
+  <string name="timetable_mismatch_update">Update timetable</string>
+  <string name="timetable_mismatch_keep">Keep current</string>
+
+  <!-- v1.0.0: About links, Loading chip, Location denied -->
+  <string name="about_title">About</string>
+  <string name="about_links_section">Links</string>
+  <string name="about_privacy_policy">Privacy Policy</string>
+  <string name="about_support">Support</string>
+  <string name="about_source_code">Source Code</string>
+  <string name="about_osm_copyright">OpenStreetMap Copyright</string>
+  <string name="loading_routes_stops">Loading routes and stops\u2026</string>
+  <string name="location_denied_title">Location access is off</string>
+  <string name="location_denied_body">Allow location access in Settings so Routeline can center the map on you and find nearby stops.</string>
+  <string name="location_denied_settings">Open Settings</string>
 </resources>

@@ -18,8 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.StarOutline
@@ -85,7 +83,6 @@ fun RoutesSheet(
     isDark: Boolean,
     onFocusRouteDirection: (routeId: String, directionId: Int?) -> Unit,
     onToggleFavoriteRoute: (String) -> Unit,
-    onToggleWatchRoute: (String) -> Unit,
     onToggleHiddenRoute: (String) -> Unit,
     onShowAllRoutes: () -> Unit,
     onHideAllRoutes: () -> Unit,
@@ -172,7 +169,6 @@ fun RoutesSheet(
                         vehicleDelays = vehicleDelays,
                         isAlerted = route.id in alertRoutes,
                         isFavorite = true,
-                        isWatched = route.id in preferences.watchedRoutes,
                         isVisible = route.id !in preferences.hiddenRoutes,
                         now = now,
                         timeText = timeText,
@@ -180,7 +176,6 @@ fun RoutesSheet(
                         isDark = isDark,
                         onFocusDirection = { dir -> onFocusRouteDirection(route.id, dir) },
                         onToggleFavorite = { onToggleFavoriteRoute(route.id) },
-                        onToggleWatch = { onToggleWatchRoute(route.id) },
                         onToggleVisible = { onToggleHiddenRoute(route.id) },
                     )
                 }
@@ -204,7 +199,6 @@ fun RoutesSheet(
                     vehicleDelays = vehicleDelays,
                     isAlerted = route.id in alertRoutes,
                     isFavorite = route.id in preferences.favoriteRoutes,
-                    isWatched = route.id in preferences.watchedRoutes,
                     isVisible = route.id !in preferences.hiddenRoutes,
                     now = now,
                     timeText = timeText,
@@ -212,7 +206,6 @@ fun RoutesSheet(
                     isDark = isDark,
                     onFocusDirection = { dir -> onFocusRouteDirection(route.id, dir) },
                     onToggleFavorite = { onToggleFavoriteRoute(route.id) },
-                    onToggleWatch = { onToggleWatchRoute(route.id) },
                     onToggleVisible = { onToggleHiddenRoute(route.id) },
                 )
             }
@@ -231,7 +224,6 @@ private fun RouteCard(
     vehicleDelays: Map<String, Double>,
     isAlerted: Boolean,
     isFavorite: Boolean,
-    isWatched: Boolean,
     isVisible: Boolean,
     now: Instant,
     timeText: TimeText,
@@ -239,7 +231,6 @@ private fun RouteCard(
     isDark: Boolean,
     onFocusDirection: (Int?) -> Unit,
     onToggleFavorite: () -> Unit,
-    onToggleWatch: () -> Unit,
     onToggleVisible: () -> Unit,
 ) {
     val minuteBucket = now.epochSecond / 60L
@@ -294,12 +285,12 @@ private fun RouteCard(
                         text = route.longName.ifBlank { route.shortName },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Row(
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         if (counts.total > 0) {
                             Text(
@@ -412,13 +403,6 @@ private fun RouteCard(
                             imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
                             contentDescription = stringResource(R.string.routes_favorite_toggle),
                             tint = if (isFavorite) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    IconButton(onClick = onToggleWatch) {
-                        Icon(
-                            imageVector = if (isWatched) Icons.Filled.Notifications else Icons.Filled.NotificationsNone,
-                            contentDescription = stringResource(R.string.routes_watch_toggle),
-                            tint = if (isWatched) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     val visibleToggleDesc = stringResource(R.string.routes_visible_toggle)

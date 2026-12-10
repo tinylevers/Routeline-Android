@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
@@ -34,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -43,11 +45,12 @@ import androidx.compose.ui.unit.dp
 import dev.kosuke.routeline.R
 import dev.kosuke.routeline.support.LicenseCatalog
 import dev.kosuke.routeline.support.LicenseEntry
+import dev.kosuke.routeline.support.WebLinks
 
 /**
- * Credits & Licences screen displaying OpenStreetMap/Protomaps and Madison Metro Transit data
- * credits, GPL-3.0 warranty notice, and a full monospace viewer reading directly from bundled
- * `assets/` files via [LicenseCatalog].
+ * About screen displaying Privacy Policy, Support, Source code, and OpenStreetMap copyright links,
+ * Madison Metro Transit & Protomaps data credits, GPL-3.0 warranty notice, and a full monospace
+ * viewer reading directly from bundled `assets/` files via [LicenseCatalog].
  */
 @Composable
 fun LicensesScreen(
@@ -56,6 +59,7 @@ fun LicensesScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     var selectedEntry by remember { mutableStateOf<LicenseEntry?>(null) }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -80,7 +84,7 @@ fun LicensesScreen(
                 )
             }
             Text(
-                text = selectedEntry?.name ?: stringResource(R.string.licenses_title),
+                text = selectedEntry?.name ?: stringResource(R.string.about_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
@@ -139,6 +143,44 @@ fun LicensesScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
+                item(key = "about-links-hdr") {
+                    Text(
+                        text = stringResource(R.string.about_links_section),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
+                item(key = "about-links-card") {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        tonalElevation = 2.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column {
+                            ExternalLinkRow(
+                                title = stringResource(R.string.about_privacy_policy),
+                                onClick = { runCatching { uriHandler.openUri(WebLinks.PRIVACY_POLICY) } },
+                            )
+                            HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                            ExternalLinkRow(
+                                title = stringResource(R.string.about_support),
+                                onClick = { runCatching { uriHandler.openUri(WebLinks.SUPPORT) } },
+                            )
+                            HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                            ExternalLinkRow(
+                                title = stringResource(R.string.about_source_code),
+                                onClick = { runCatching { uriHandler.openUri(WebLinks.SOURCE_CODE) } },
+                            )
+                            HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                            ExternalLinkRow(
+                                title = stringResource(R.string.about_osm_copyright),
+                                onClick = { runCatching { uriHandler.openUri(WebLinks.OSM_COPYRIGHT) } },
+                            )
+                        }
+                    }
+                }
                 item(key = "data-credits-hdr") {
                     Text(
                         text = stringResource(R.string.licenses_data_credits),
@@ -223,6 +265,30 @@ fun LicensesScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ExternalLinkRow(title: String, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

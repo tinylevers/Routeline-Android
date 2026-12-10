@@ -1,8 +1,11 @@
 package dev.kosuke.routeline.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -41,6 +44,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -98,6 +102,7 @@ import dev.kosuke.routeline.plan.PlaceChoice
 import dev.kosuke.routeline.state.ActiveSheet
 import dev.kosuke.routeline.state.AppModel
 import dev.kosuke.routeline.state.AppUiState
+import dev.kosuke.routeline.state.TimetableMismatch
 import dev.kosuke.routeline.support.AppLanguage
 import dev.kosuke.routeline.support.AppearanceMode
 import dev.kosuke.routeline.support.RoutePalette
@@ -181,6 +186,8 @@ fun RootScreen(
             } else {
                 model.locateMe(context)
             }
+        } else {
+            model.reportLocationDenied()
         }
     }
 
@@ -322,8 +329,12 @@ fun RootScreen(
 
     val drawerState = rememberDrawerState(DrawerValue.Closed)
 
+    var showTimetableMismatchDialog by remember { mutableStateOf(false) }
+
     BackHandler(
         enabled = drawerState.isOpen ||
+            uiState.showMyBuses ||
+            uiState.showTimetables ||
             uiState.showLicenses ||
             uiState.showSettings ||
             uiState.showDataSettings ||
@@ -335,6 +346,8 @@ fun RootScreen(
         when {
             drawerState.isOpen -> scope.launch { drawerState.close() }
             uiState.showDataSettings -> model.setShowDataSettings(false)
+            uiState.showMyBuses -> model.setShowMyBuses(false)
+            uiState.showTimetables -> model.setShowTimetables(false)
             uiState.showLicenses -> model.setShowLicenses(false)
             uiState.showSettings -> model.setShowSettings(false)
             uiState.showRoutesSheet -> model.setShowRoutesSheet(false)
@@ -549,6 +562,17 @@ fun RootScreen(
                         isLate = isFeedLate,
                         hasFeed = uiState.feedTimestamp != null,
                         onClick = { model.setShowLiveSummary(true) },
+                    )
+                }
+
+                if (uiState.isLoadingSchedule && uiState.overlay == null) {
+                    LoadingChip()
+                }
+
+                if (uiState.timetableMismatch != null) {
+                    TimetableChip(
+                        mismatch = uiState.timetableMismatch!!,
+                        onClick = { showTimetableMismatchDialog = true },
                     )
                 }
 
@@ -899,28 +923,6 @@ fun RootScreen(
                     model.setShowRoutesSheet(false)
                 },
                 onToggleFavoriteRoute = model.preferencesStore::toggleFavoriteRoute,
-                onToggleWatchRoute = { routeId ->
-                    val alreadyWatched = routeId in uiState.preferences.watchedRoutes
-                    if (!alreadyWatched && !uiState.preferences.watchEnabled) {
-                        ensureNotificationPermission {
-                            model.preferencesStore.update { cur ->
-                                cur.copy(
-                                    watchEnabled = true,
-                                    watchedRoutes = cur.watchedRoutes + routeId,
-                                )
-                            }
-                        }
-                    } else {
-                        model.preferencesStore.update { cur ->
-                            val next = if (routeId in cur.watchedRoutes) {
-                                cur.watchedRoutes - routeId
-                            } else {
-                                cur.watchedRoutes + routeId
-                            }
-                            cur.copy(watchedRoutes = next)
-                        }
-                    }
-                },
                 onToggleHiddenRoute = model.preferencesStore::toggleHiddenRoute,
                 onShowAllRoutes = {
                     model.preferencesStore.update { it.copy(hiddenRoutes = emptySet()) }
@@ -955,8 +957,49 @@ fun RootScreen(
     }
 
     if (uiState.showSettings) {
-        ResponsiveModalDialog(onDismiss = { model.setShowSettings(false) }) {
+        ResponsiveModalDialog(
+            onDismiss = {
+                when {
+                    uiState.showMyBuses -> model.setShowMyBuses(false)
+                    uiState.showTimetables -> model.setShowTimetables(false)
+                    uiState.showLicenses -> model.setShowLicenses(false)
+                    uiState.showDataSettings -> model.setShowDataSettings(false)
+                    else -> model.setShowSettings(false)
+                }
+            },
+        ) {
             when {
+                uiState.showMyBuses -> {
+                    MyBusesScreen(
+                        preferences = uiState.preferences,
+                        overlay = uiState.overlay,
+                        nearbyStopIds = uiState.nearbyStopIds,
+                        timeText = timeText,
+                        isDark = isDark,
+                        onUpdatePreferences = model.preferencesStore::update,
+                        onEnsureNotificationPermission = ::ensureNotificationPermission,
+                        onSaveRule = model::saveWatchRule,
+                        onDeleteRule = model::deleteWatchRule,
+                        onToggleRule = model::toggleWatchRule,
+                        onBack = { model.setShowMyBuses(false) },
+                        onClose = { model.setShowSettings(false) },
+                    )
+                }
+                uiState.showTimetables -> {
+                    TimetablesScreen(
+                        storedTimetables = uiState.storedTimetables,
+                        pinnedTimetable = uiState.pinnedTimetable,
+                        isRefreshingTimetable = uiState.isRefreshingTimetable,
+                        updateResult = uiState.timetableUpdateResult,
+                        schedule = uiState.schedule,
+                        preferences = uiState.preferences,
+                        onSwitchTimetable = { role -> model.switchTimetable(role, byHand = true) },
+                        onChooseAutomatically = model::chooseTimetableAutomatically,
+                        onRefreshTimetable = model::refreshTimetableNow,
+                        onBack = { model.setShowTimetables(false) },
+                        onClose = { model.setShowSettings(false) },
+                    )
+                }
                 uiState.showLicenses -> {
                     LicensesScreen(
                         onBack = { model.setShowLicenses(false) },
@@ -978,16 +1021,16 @@ fun RootScreen(
                         preferences = uiState.preferences,
                         schedule = uiState.schedule,
                         overlay = uiState.overlay,
-                        isRefreshingTimetable = uiState.isRefreshingTimetable,
+                        storedTimetables = uiState.storedTimetables,
                         isDark = isDark,
                         onUpdatePreferences = model.preferencesStore::update,
                         onChangeLanguage = { lang ->
                             model.preferencesStore.update { it.copy(language = lang) }
                             applyAppLanguage(lang)
                         },
-                        onEnsureNotificationPermission = ::ensureNotificationPermission,
                         onOpenDataSettings = { model.setShowDataSettings(true) },
-                        onRefreshTimetable = model::refreshTimetableNow,
+                        onOpenMyBuses = { model.setShowMyBuses(true) },
+                        onOpenTimetables = { model.setShowTimetables(true) },
                         onRemoveSavedPlace = model.preferencesStore::removePlace,
                         onOpenLicenses = { model.setShowLicenses(true) },
                         onResetSettings = {
@@ -999,6 +1042,97 @@ fun RootScreen(
                 }
             }
         }
+    }
+
+    val mismatch = uiState.timetableMismatch
+    if (showTimetableMismatchDialog && mismatch != null) {
+        val fallbackBetterLabel = when (mismatch.betterRole) {
+            dev.kosuke.routeline.state.TimetableRole.NEXT -> stringResource(R.string.timetables_role_next)
+            dev.kosuke.routeline.state.TimetableRole.PREVIOUS -> stringResource(R.string.timetables_role_previous)
+            else -> null
+        }
+        val betterLabel = formatServiceDateRange(mismatch.betterStart, mismatch.betterEnd) ?: fallbackBetterLabel
+        AlertDialog(
+            onDismissRequest = { showTimetableMismatchDialog = false },
+            title = { Text(stringResource(R.string.timetable_mismatch_title)) },
+            text = {
+                Text(
+                    text = if (mismatch.betterRole != null && betterLabel != null) {
+                        stringResource(
+                            R.string.timetable_mismatch_body_switch,
+                            mismatch.active.matched,
+                            mismatch.active.total,
+                            betterLabel,
+                        )
+                    } else {
+                        stringResource(
+                            R.string.timetable_mismatch_body_update,
+                            mismatch.active.matched,
+                            mismatch.active.total,
+                        )
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showTimetableMismatchDialog = false
+                        if (mismatch.betterRole != null) {
+                            model.switchTimetable(mismatch.betterRole, byHand = true)
+                        } else {
+                            model.refreshTimetableNow()
+                        }
+                    },
+                ) {
+                    Text(
+                        stringResource(
+                            if (mismatch.betterRole != null) {
+                                R.string.timetable_mismatch_switch
+                            } else {
+                                R.string.timetable_mismatch_update
+                            },
+                        ),
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showTimetableMismatchDialog = false
+                        model.dismissTimetableMismatch()
+                    },
+                ) {
+                    Text(stringResource(R.string.timetable_mismatch_keep))
+                }
+            },
+        )
+    }
+
+    if (uiState.locationDenied) {
+        AlertDialog(
+            onDismissRequest = model::dismissLocationDenied,
+            title = { Text(stringResource(R.string.location_denied_title)) },
+            text = { Text(stringResource(R.string.location_denied_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        model.dismissLocationDenied()
+                        val intent = Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", context.packageName, null),
+                        )
+                        runCatching { context.startActivity(intent) }
+                    },
+                ) {
+                    Text(stringResource(R.string.location_denied_settings))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = model::dismissLocationDenied) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
     }
 
     // Dialogs
@@ -1832,6 +1966,75 @@ private fun FailureBanner(
                     fontWeight = FontWeight.Bold,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun LoadingChip(modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        tonalElevation = 6.dp,
+        shadowElevation = 4.dp,
+        modifier = modifier,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+        ) {
+            CircularProgressIndicator(
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                text = stringResource(R.string.loading_routes_stops),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TimetableChip(
+    mismatch: TimetableMismatch,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val label = if (mismatch.betterRole != null) {
+        stringResource(R.string.timetable_chip_switch)
+    } else {
+        stringResource(R.string.timetable_chip_outdated)
+    }
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        tonalElevation = 6.dp,
+        shadowElevation = 4.dp,
+        modifier = modifier
+            .clip(RoundedCornerShape(999.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Default.Warning,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier = Modifier.size(15.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

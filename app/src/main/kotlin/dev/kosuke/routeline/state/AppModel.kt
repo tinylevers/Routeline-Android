@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
+import android.text.format.DateFormat
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
@@ -15,14 +16,18 @@ import dev.kosuke.routeline.R
 import dev.kosuke.routeline.core.Arrival
 import dev.kosuke.routeline.core.Arrivals
 import dev.kosuke.routeline.core.BusNextTrip
+import dev.kosuke.routeline.core.CommuteWatch
 import dev.kosuke.routeline.core.Coordinate
 import dev.kosuke.routeline.core.DataKind
 import dev.kosuke.routeline.core.DataUsage
 import dev.kosuke.routeline.core.DayType
+import dev.kosuke.routeline.core.FeedSelection
 import dev.kosuke.routeline.core.FleetCounts
 import dev.kosuke.routeline.core.Geometry
 import dev.kosuke.routeline.core.Journey
 import dev.kosuke.routeline.core.JourneyLeg
+import dev.kosuke.routeline.core.LinkHealth
+import dev.kosuke.routeline.core.LinkRate
 import dev.kosuke.routeline.core.MAX_VIA_STOPS
 import dev.kosuke.routeline.core.NextTrip
 import dev.kosuke.routeline.core.PlanOptions
@@ -40,11 +45,17 @@ import dev.kosuke.routeline.core.ServiceDate
 import dev.kosuke.routeline.core.ServiceStatus
 import dev.kosuke.routeline.core.ServiceStatusBuilder
 import dev.kosuke.routeline.core.StopCodes
+import dev.kosuke.routeline.core.TimetableIndex
+import dev.kosuke.routeline.core.TimetableSwitch
 import dev.kosuke.routeline.core.TripPlanner
 import dev.kosuke.routeline.core.TripPrediction
 import dev.kosuke.routeline.core.TripStopEta
 import dev.kosuke.routeline.core.VehicleSample
 import dev.kosuke.routeline.core.ViaStop
+import dev.kosuke.routeline.core.WatchEvaluator
+import dev.kosuke.routeline.core.WatchKind
+import dev.kosuke.routeline.core.WatchNotice
+import dev.kosuke.routeline.core.WatchRule
 import dev.kosuke.routeline.core.distanceFromRoute
 import dev.kosuke.routeline.core.planViaArriveBy
 import dev.kosuke.routeline.core.planViaDepartAt
@@ -79,10 +90,12 @@ import dev.kosuke.routeline.support.RouteColors
 import dev.kosuke.routeline.support.SavedTrip
 import dev.kosuke.routeline.support.SharedPrefsKeyValueStore
 import dev.kosuke.routeline.support.TimeText
+import dev.kosuke.routeline.support.TimetableDownloadOutcome
 import dev.kosuke.routeline.support.safeSecondsBetween
 import dev.kosuke.routeline.ui.AppMode
 import dev.kosuke.routeline.watch.DepartureReminderScheduler
 import dev.kosuke.routeline.watch.RouteWatchScheduler
+import dev.kosuke.routeline.watch.WatchNotifier
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -143,6 +156,36 @@ data class DockedJourney(
     val toLabel: String,
 )
 
+/** Slot role for one of up to three timetables kept on the device. */
+enum class TimetableRole {
+    ACTIVE,
+    NEXT,
+    PREVIOUS,
+}
+
+/** A stored GTFS timetable paired with its lightweight trip index and current live-bus match rate. */
+data class StoredTimetable(
+    val role: TimetableRole,
+    val index: TimetableIndex,
+    val rate: LinkRate = LinkRate(0, 0),
+)
+
+/** Live-bus mismatch state surfaced via the map's TimetableChip. */
+data class TimetableMismatch(
+    val active: LinkRate,
+    val betterRole: TimetableRole?,
+    val betterStart: ServiceDate?,
+    val betterEnd: ServiceDate?,
+)
+
+/** Feedback message shown after a manual "Check for a new timetable" tap. */
+enum class TimetableUpdateResult {
+    UPDATED,
+    STAGED_NEXT,
+    UP_TO_DATE,
+    FAILED,
+}
+
 /** In-memory camera viewport preserved across Activity configuration changes (e.g. rotation). */
 data class CameraSnapshot(
     val latitude: Double,
@@ -193,6 +236,13 @@ data class AppUiState(
     val showSearchSheet: Boolean = false,
     val showSettings: Boolean = false,
     val showLicenses: Boolean = false,
+    val showMyBuses: Boolean = false,
+    val showTimetables: Boolean = false,
+    val locationDenied: Boolean = false,
+    val storedTimetables: List<StoredTimetable> = emptyList(),
+    val timetableMismatch: TimetableMismatch? = null,
+    val pinnedTimetable: String? = null,
+    val timetableUpdateResult: TimetableUpdateResult? = null,
     val droppedPin: Coordinate? = null,
     val planFrom: PlaceChoice = PlaceChoice.MyLocation,
     val planTo: PlaceChoice? = null,
@@ -252,12 +302,31 @@ class AppModel(
             isOnline = networkMonitor.isOnline.value,
             isMetered = networkMonitor.isMetered.value,
             isDataSaver = networkMonitor.isDataSaver.value,
+            pinnedTimetable = kvStore.getString(PINNED_TIMETABLE_KEY)?.takeIf { it.isNotBlank() },
         ),
     )
     val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
 
     private val recomputeMutex = Mutex()
     private val timetableMutex = Mutex()
+    private val watchNotifier = WatchNotifier(appContext, kvStore)
+    private var timetableIndices: Map<TimetableRole, TimetableIndex> = emptyMap()
+    private var lastLinkCheckElapsedMs: Long = 0L
+    private var adoptStreak: Int = 0
+    private var mismatchStreak: Int = 0
+    private var dismissedMismatch: Boolean = false
+    private var inspectingTimetables: Boolean = false
+
+    private val activeTimetableFile: File get() = File(appContext.filesDir, "mmt_gtfs.zip")
+    private val nextTimetableFile: File get() = File(appContext.filesDir, "mmt_gtfs.next.zip")
+    private val prevTimetableFile: File get() = File(appContext.filesDir, "mmt_gtfs.prev.zip")
+    private val swapTimetableFile: File get() = File(appContext.filesDir, "mmt_gtfs.swap.zip")
+
+    private fun fileForRole(role: TimetableRole): File = when (role) {
+        TimetableRole.ACTIVE -> activeTimetableFile
+        TimetableRole.NEXT -> nextTimetableFile
+        TimetableRole.PREVIOUS -> prevTimetableFile
+    }
     private var cachedPlanner: TripPlanner? = null
     private var vehiclePollJob: Job? = null
     private var slowPollJob: Job? = null
@@ -290,15 +359,18 @@ class AppModel(
                     val animChanged = prefs.estimateBusPositions != lastPrefs.estimateBusPositions ||
                         prefs.smoothBusMovement != lastPrefs.smoothBusMovement
                     val watchChanged = prefs.watchEnabled != lastPrefs.watchEnabled ||
+                        prefs.watchRules != lastPrefs.watchRules ||
                         prefs.watchedRoutes != lastPrefs.watchedRoutes ||
                         prefs.watchedLines != lastPrefs.watchedLines ||
                         prefs.watchLate != lastPrefs.watchLate ||
                         prefs.watchEarly != lastPrefs.watchEarly ||
-                        prefs.watchAlerts != lastPrefs.watchAlerts
+                        prefs.watchAlerts != lastPrefs.watchAlerts ||
+                        prefs.watchLateMinutes != lastPrefs.watchLateMinutes ||
+                        prefs.watchEarlyMinutes != lastPrefs.watchEarlyMinutes
                     lastPrefs = prefs
 
                     if (!isPausedInBackground) {
-                        if (slowChanged) restartSlowLoop()
+                        if (slowChanged || watchChanged) restartSlowLoop()
                         if (vehicleChanged) restartVehicleLoop()
                     }
                     if (animChanged) {
@@ -306,6 +378,9 @@ class AppModel(
                     }
                     if (watchChanged) {
                         RouteWatchScheduler.sync(appContext, prefs)
+                        if (!prefs.watchEnabled || prefs.watchRules.isEmpty()) {
+                            watchNotifier.clearCommuteNotices()
+                        }
                     }
                 }
             }
@@ -355,7 +430,7 @@ class AppModel(
             _uiState.update { it.copy(punctuality = punctuality) }
 
             // 3. Extract seed GTFS zip if missing and parse Schedule
-            val gtfsZip = File(appContext.filesDir, "mmt_gtfs.zip")
+            val gtfsZip = activeTimetableFile
             val extractedSeed = ensureSeedGtfsExtracted(gtfsZip)
 
             val schedule = try {
@@ -402,6 +477,9 @@ class AppModel(
             }
 
             RouteWatchScheduler.sync(appContext, preferencesStore.values)
+            timetableMutex.withLock {
+                loadTimetableIndicesUnlocked()
+            }
 
             // 4. Conditional background timetable update check
             checkTimetableUpdate(gtfsZip, schedule)
@@ -439,6 +517,217 @@ class AppModel(
         }
     }
 
+    private fun moveFileAtomic(source: File, destination: File) {
+        if (destination.exists()) {
+            destination.delete()
+        }
+        if (!source.renameTo(destination)) {
+            source.copyTo(destination, overwrite = true)
+            source.delete()
+        }
+    }
+
+    private fun loadTimetableIndicesUnlocked() {
+        val loaded = LinkedHashMap<TimetableRole, TimetableIndex>()
+        for (role in TimetableRole.entries) {
+            val file = fileForRole(role)
+            if (!file.isFile || file.length() == 0L) continue
+            try {
+                loaded[role] = TimetableIndex.loadZip(file.toPath())
+            } catch (_: Exception) {
+                // Corrupt staged archive: ignore.
+            }
+        }
+        timetableIndices = loaded
+        publishStoredTimetablesUnlocked(_uiState.value.vehicles)
+    }
+
+    private fun publishStoredTimetablesUnlocked(vehicles: List<VehicleSample>) {
+        val buses = vehicles
+            .filter { it.tripId.isNotBlank() }
+            .map { it.tripId to it.routeId }
+        val snapshot = timetableIndices
+        val stored = TimetableRole.entries.mapNotNull { role ->
+            val index = snapshot[role] ?: return@mapNotNull null
+            StoredTimetable(
+                role = role,
+                index = index,
+                rate = LinkHealth.rate(buses, index),
+            )
+        }
+        _uiState.update { it.copy(storedTimetables = stored) }
+    }
+
+    private suspend fun checkTimetableLinks(force: Boolean = false) = withContext(Dispatchers.Default) {
+        timetableMutex.withLock {
+            val nowMs = SystemClock.elapsedRealtime()
+            if (!force && !inspectingTimetables && lastLinkCheckElapsedMs > 0L && (nowMs - lastLinkCheckElapsedMs) < LINK_CHECK_INTERVAL_MS) {
+                return@withLock
+            }
+            val state = _uiState.value
+            val snapshot = timetableIndices
+            val activeIndex = snapshot[TimetableRole.ACTIVE] ?: return@withLock
+            lastLinkCheckElapsedMs = nowMs
+
+            val buses = state.vehicles
+                .filter { it.tripId.isNotBlank() }
+                .map { it.tripId to it.routeId }
+            val activeRate = LinkHealth.rate(buses, activeIndex)
+
+            val otherEntries = listOf(TimetableRole.NEXT, TimetableRole.PREVIOUS).mapNotNull { role ->
+                snapshot[role]?.let { role to it }
+            }
+            val otherRoles = otherEntries.map { it.first }
+            val otherRates = otherEntries.map { LinkHealth.rate(buses, it.second) }
+            publishStoredTimetablesUnlocked(state.vehicles)
+
+            // Check automatic promotion of a staged NEXT timetable.
+            val nextIndex = snapshot[TimetableRole.NEXT]
+            if (nextIndex != null) {
+                val zone = state.schedule?.timeZone ?: java.time.ZoneId.of("America/Chicago")
+                val today = ServiceDate.from(Instant.now(), zone)
+                val nextRate = LinkHealth.rate(buses, nextIndex)
+                val activeExpired = activeIndex.end != null && activeIndex.end!! < today
+                val pinned = state.pinnedTimetable
+                val respectPin = pinned != null && pinned == activeIndex.feedVersion && !activeExpired
+
+                val shouldAdopt = !respectPin && TimetableSwitch.shouldAdopt(
+                    nextStart = nextIndex.start,
+                    nextRate = nextRate,
+                    activeEnd = activeIndex.end,
+                    activeRate = activeRate,
+                    today = today,
+                    zoneId = zone,
+                )
+                if (shouldAdopt) {
+                    adoptStreak++
+                    val quietExpired = activeExpired && activeRate.total < LinkHealth.FEWEST_BUSES
+                    if (adoptStreak >= 2 || quietExpired) {
+                        adoptStreak = 0
+                        switchTimetableUnlocked(TimetableRole.NEXT, byHand = false)
+                        return@withLock
+                    }
+                } else {
+                    adoptStreak = 0
+                }
+            } else {
+                adoptStreak = 0
+            }
+
+            when (val verdict = LinkHealth.verdict(activeRate, otherRates)) {
+                LinkHealth.Verdict.Unknown -> Unit
+                LinkHealth.Verdict.Healthy -> {
+                    mismatchStreak = 0
+                    dismissedMismatch = false
+                    if (_uiState.value.timetableMismatch != null) {
+                        _uiState.update { it.copy(timetableMismatch = null) }
+                    }
+                }
+                is LinkHealth.Verdict.Mismatch -> {
+                    mismatchStreak++
+                    if (mismatchStreak >= 3 && !dismissedMismatch) {
+                        val betterRole = verdict.better?.let { otherRoles.getOrNull(it) }
+                        val betterIdx = betterRole?.let { snapshot[it] }
+                        _uiState.update {
+                            it.copy(
+                                timetableMismatch = TimetableMismatch(
+                                    active = activeRate,
+                                    betterRole = betterRole,
+                                    betterStart = betterIdx?.start,
+                                    betterEnd = betterIdx?.end,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun inspectTimetables(inspecting: Boolean) {
+        scope.launch(Dispatchers.Default) {
+            timetableMutex.withLock {
+                inspectingTimetables = inspecting
+                if (inspecting) {
+                    loadTimetableIndicesUnlocked()
+                }
+            }
+            if (inspecting) {
+                checkTimetableLinks(force = true)
+            }
+        }
+    }
+
+    fun switchTimetable(role: TimetableRole, byHand: Boolean = true) {
+        if (role == TimetableRole.ACTIVE) return
+        scope.launch(Dispatchers.Default) {
+            timetableMutex.withLock {
+                switchTimetableUnlocked(role, byHand = byHand)
+            }
+        }
+    }
+
+    private suspend fun switchTimetableUnlocked(role: TimetableRole, byHand: Boolean) {
+        val targetFile = fileForRole(role)
+        val activeFile = activeTimetableFile
+        if (!targetFile.isFile || targetFile.length() == 0L) return
+
+        val targetIndex = try {
+            TimetableIndex.loadZip(targetFile.toPath())
+        } catch (_: Exception) {
+            return
+        }
+
+        // Preserve the currently active zip in the opposite slot so the rider can always switch back.
+        val oldActiveDest = when (role) {
+            TimetableRole.NEXT -> prevTimetableFile
+            TimetableRole.PREVIOUS -> nextTimetableFile
+            TimetableRole.ACTIVE -> return
+        }
+
+        moveFileAtomic(targetFile, swapTimetableFile)
+        if (activeFile.isFile && activeFile.length() > 0L) {
+            moveFileAtomic(activeFile, oldActiveDest)
+        }
+        moveFileAtomic(swapTimetableFile, activeFile)
+
+        val newPin = if (byHand) targetIndex.feedVersion.ifBlank { "manual" } else null
+        kvStore.putString(PINNED_TIMETABLE_KEY, newPin)
+        adoptStreak = 0
+        mismatchStreak = 0
+        dismissedMismatch = false
+        _uiState.update {
+            it.copy(
+                pinnedTimetable = newPin,
+                timetableMismatch = null,
+                timetableUpdateResult = null,
+            )
+        }
+
+        reloadScheduleFromZip(activeFile)
+        loadTimetableIndicesUnlocked()
+    }
+
+    fun chooseTimetableAutomatically() {
+        scope.launch(Dispatchers.Default) {
+            timetableMutex.withLock {
+                kvStore.putString(PINNED_TIMETABLE_KEY, null)
+                dismissedMismatch = false
+                _uiState.update { it.copy(pinnedTimetable = null) }
+            }
+            checkTimetableLinks(force = true)
+        }
+    }
+
+    fun dismissTimetableMismatch() {
+        scope.launch(Dispatchers.Default) {
+            timetableMutex.withLock {
+                dismissedMismatch = true
+                _uiState.update { it.copy(timetableMismatch = null) }
+            }
+        }
+    }
+
     private suspend fun checkTimetableUpdate(gtfsZip: File, currentSchedule: Schedule?) {
         timetableMutex.withLock {
             val now = Instant.now()
@@ -447,9 +736,10 @@ class AppModel(
                 today > end
             } ?: (currentSchedule == null)
 
-            val downloaded = try {
-                transport.downloadTimetableIfNeeded(
-                    targetZip = gtfsZip,
+            val outcome = try {
+                transport.downloadTimetableToTemp(
+                    stagingDir = appContext.filesDir,
+                    activeZip = gtfsZip,
                     store = kvStore,
                     dataMeter = dataMeter,
                     isMetered = networkMonitor.isMetered.value,
@@ -459,11 +749,86 @@ class AppModel(
                 )
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                false
+                TimetableDownloadOutcome.Failed
             }
-            if (!downloaded) return
 
-            reloadScheduleFromZip(gtfsZip)
+            if (outcome is TimetableDownloadOutcome.Downloaded) {
+                installDownloadedTimetable(
+                    downloaded = outcome.payload,
+                    currentSchedule = _uiState.value.schedule,
+                    preferImmediate = false,
+                )
+            }
+        }
+    }
+
+    private suspend fun installDownloadedTimetable(
+        downloaded: dev.kosuke.routeline.support.DownloadedTimetable,
+        currentSchedule: Schedule?,
+        preferImmediate: Boolean,
+    ): TimetableUpdateResult {
+        val activeIndex = timetableIndices[TimetableRole.ACTIVE]
+        val newIndex = downloaded.index
+
+        // Same version & trip count already active: nothing to replace.
+        if (activeIndex != null &&
+            activeIndex.feedVersion.isNotBlank() &&
+            activeIndex.feedVersion == newIndex.feedVersion &&
+            activeIndex.tripCount == newIndex.tripCount
+        ) {
+            downloaded.tempFile.delete()
+            transport.saveTimetableHeaders(kvStore, downloaded.etag, downloaded.lastModified)
+            return TimetableUpdateResult.UP_TO_DATE
+        }
+
+        val zone = currentSchedule?.timeZone ?: java.time.ZoneId.of("America/Chicago")
+        val today = ServiceDate.from(Instant.now(), zone)
+        val shouldReplaceByDate = FeedSelection.shouldReplace(
+            currentStart = currentSchedule?.feedStart ?: activeIndex?.start,
+            currentEnd = currentSchedule?.feedEnd ?: activeIndex?.end,
+            newStart = newIndex.start,
+            today = today,
+        )
+
+        val buses = _uiState.value.vehicles.filter { it.tripId.isNotBlank() }.map { it.tripId to it.routeId }
+        val activeFitsNow = activeIndex != null &&
+            buses.size >= LinkHealth.FEWEST_BUSES &&
+            LinkHealth.rate(buses, activeIndex).share >= LinkHealth.HEALTHY_SHARE
+        val newFitsNow = buses.size >= LinkHealth.FEWEST_BUSES &&
+            LinkHealth.rate(buses, newIndex).share >= LinkHealth.FIT_SHARE
+        val activeExpired = activeIndex?.end?.let { it < today } ?: false
+        val pinned = _uiState.value.pinnedTimetable
+        val respectPin = !preferImmediate && pinned != null && activeIndex != null &&
+            pinned == activeIndex.feedVersion && !activeExpired
+
+        val replaceNow = currentSchedule == null ||
+            (!respectPin && shouldReplaceByDate && (preferImmediate || !activeFitsNow || newFitsNow))
+
+        transport.saveTimetableHeaders(kvStore, downloaded.etag, downloaded.lastModified)
+
+        return if (replaceNow) {
+            if (activeTimetableFile.isFile && activeTimetableFile.length() > 0L) {
+                activeTimetableFile.copyTo(prevTimetableFile, overwrite = true)
+            }
+            moveFileAtomic(downloaded.tempFile, activeTimetableFile)
+            kvStore.putString(PINNED_TIMETABLE_KEY, null)
+            mismatchStreak = 0
+            adoptStreak = 0
+            dismissedMismatch = false
+            _uiState.update {
+                it.copy(
+                    pinnedTimetable = null,
+                    timetableMismatch = null,
+                )
+            }
+            reloadScheduleFromZip(activeTimetableFile)
+            loadTimetableIndicesUnlocked()
+            TimetableUpdateResult.UPDATED
+        } else {
+            // Stage as NEXT without disrupting today's live buses or stop boards.
+            moveFileAtomic(downloaded.tempFile, nextTimetableFile)
+            loadTimetableIndicesUnlocked()
+            TimetableUpdateResult.STAGED_NEXT
         }
     }
 
@@ -500,12 +865,17 @@ class AppModel(
         scope.launch(Dispatchers.Default) {
             timetableMutex.withLock {
                 if (_uiState.value.isRefreshingTimetable) return@withLock
-                _uiState.update { it.copy(isRefreshingTimetable = true) }
+                _uiState.update {
+                    it.copy(
+                        isRefreshingTimetable = true,
+                        timetableUpdateResult = null,
+                    )
+                }
                 try {
-                    val gtfsZip = File(appContext.filesDir, "mmt_gtfs.zip")
-                    val downloaded = try {
-                        transport.downloadTimetableIfNeeded(
-                            targetZip = gtfsZip,
+                    val outcome = try {
+                        transport.downloadTimetableToTemp(
+                            stagingDir = appContext.filesDir,
+                            activeZip = activeTimetableFile,
                             store = kvStore,
                             dataMeter = dataMeter,
                             isMetered = networkMonitor.isMetered.value,
@@ -515,11 +885,20 @@ class AppModel(
                         )
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
-                        false
+                        TimetableDownloadOutcome.Failed
                     }
-                    if (downloaded) {
-                        reloadScheduleFromZip(gtfsZip)
+
+                    val result = when (outcome) {
+                        is TimetableDownloadOutcome.Downloaded -> installDownloadedTimetable(
+                            downloaded = outcome.payload,
+                            currentSchedule = _uiState.value.schedule,
+                            preferImmediate = _uiState.value.timetableMismatch != null,
+                        )
+                        TimetableDownloadOutcome.NotModified -> TimetableUpdateResult.UP_TO_DATE
+                        TimetableDownloadOutcome.Skipped -> TimetableUpdateResult.UP_TO_DATE
+                        TimetableDownloadOutcome.Failed -> TimetableUpdateResult.FAILED
                     }
+                    _uiState.update { it.copy(timetableUpdateResult = result) }
                 } finally {
                     _uiState.update { it.copy(isRefreshingTimetable = false) }
                 }
@@ -585,12 +964,16 @@ class AppModel(
                 val metered = networkMonitor.isMetered.value
                 val choice = if (metered) prefs.predictionsOnMobile else prefs.predictionsOnWiFi
                 val urgent = _uiState.value.activeSheet != null || _uiState.value.showLiveSummary
+                val zone = _uiState.value.schedule?.timeZone ?: java.time.ZoneId.of("America/Chicago")
+                val now = Instant.now()
+                val watchingOpenRule = prefs.watchEnabled &&
+                    prefs.watchRules.any { it.enabled && it.isOpen(now, zone) }
                 val slowdown = networkMonitor.slowdown(prefs.saveMobileData)
                 val intervalSec = PollingPolicy.predictionIntervalSeconds(
                     choice = choice,
                     urgent = urgent,
                     slowdown = slowdown,
-                    watching = false,
+                    watching = watchingOpenRule,
                 )
 
                 if (intervalSec.isFinite() && intervalSec > 0.0) {
@@ -665,6 +1048,7 @@ class AppModel(
                 )
             }
             recomputeDerivedRealtime()
+            checkTimetableLinks()
 
             if (prefs.updateInterval > 0) {
                 PollingPolicy.vehicleIntervalSeconds(prefs.updateInterval, publishLag.estimate)
@@ -724,6 +1108,88 @@ class AppModel(
         }
 
         recomputeDerivedRealtime()
+        evaluateCommuteWatchInForeground()
+    }
+
+    private suspend fun evaluateCommuteWatchInForeground() = withContext(Dispatchers.Default) {
+        val state = _uiState.value
+        val prefs = state.preferences
+        val schedule = state.schedule ?: return@withContext
+        if (!prefs.watchEnabled || prefs.watchRules.isEmpty()) {
+            watchNotifier.clearCommuteNotices()
+            return@withContext
+        }
+
+        val now = Instant.now()
+        val openRules = prefs.watchRules.filter { it.enabled && it.isOpen(now, schedule.timeZone) }
+        val orderedRoutes = schedule.routes.values.sortedWith(compareBy({ it.sortOrder }, { it.id }))
+        val routeNames = schedule.routes.mapValues { it.value.shortName }
+        val routeColors = schedule.routes.mapValues {
+            RouteColors.fillHex(it.value, prefs.routePalette, orderedRoutes)
+        }
+
+        val noticeKinds = buildSet {
+            if (prefs.watchLate) add(WatchNotice.Kind.LATE)
+            if (prefs.watchEarly) add(WatchNotice.Kind.EARLY)
+            add(WatchNotice.Kind.CANCELLED)
+        }
+        val notices = if (openRules.isNotEmpty()) {
+            CommuteWatch.notices(
+                rules = openRules,
+                schedule = schedule,
+                predictions = state.predictions,
+                vehicles = state.vehicles,
+                now = now,
+                lateAfter = prefs.watchLateMinutes * 60.0,
+                earlyAfter = prefs.watchEarlyMinutes * 60.0,
+                kinds = noticeKinds,
+            )
+        } else {
+            emptyList()
+        }
+
+        val timeText = TimeText(
+            zoneId = schedule.timeZone,
+            clockFormat = prefs.clockFormat,
+            arrivalStyle = prefs.arrivalStyle,
+            isSystem24Hour = DateFormat.is24HourFormat(appContext),
+        )
+        watchNotifier.deliverCommuteNotices(
+            notices = notices,
+            schedule = schedule,
+            routeNames = routeNames,
+            routeColors = routeColors,
+            timeText = timeText,
+            now = now,
+        )
+
+        if (prefs.watchAlerts && openRules.isNotEmpty() && state.alerts.isNotEmpty()) {
+            val routesByStop = state.overlay?.network?.routesByStop.orEmpty()
+            val openRouteIds = buildSet {
+                for (rule in openRules) {
+                    if (rule.routeIds.isNotEmpty()) {
+                        addAll(rule.routeIds)
+                    } else {
+                        addAll(routesByStop[rule.stopId].orEmpty())
+                    }
+                }
+            }
+            val alertEvents = WatchEvaluator.evaluate(
+                status = null,
+                alerts = state.alerts,
+                now = now,
+                routes = openRouteIds,
+                kinds = setOf(WatchKind.ALERT),
+            )
+            if (alertEvents.isNotEmpty()) {
+                watchNotifier.notifyWatchEvents(
+                    events = alertEvents,
+                    routeNames = routeNames,
+                    routeColors = routeColors,
+                    now = now,
+                )
+            }
+        }
     }
 
     fun ensurePredictions() {
@@ -1230,6 +1696,8 @@ class AppModel(
                 showSettings = false,
                 showDataSettings = false,
                 showLicenses = false,
+                showMyBuses = false,
+                showTimetables = false,
             )
         }
     }
@@ -1245,17 +1713,55 @@ class AppModel(
     }
 
     fun setShowSettings(show: Boolean) {
+        if (!show) inspectTimetables(false)
         _uiState.update {
             it.copy(
                 showSettings = show,
                 showLicenses = if (!show) false else it.showLicenses,
                 showDataSettings = if (!show) false else it.showDataSettings,
+                showMyBuses = if (!show) false else it.showMyBuses,
+                showTimetables = if (!show) false else it.showTimetables,
+                timetableUpdateResult = if (!show) null else it.timetableUpdateResult,
             )
         }
     }
 
     fun setShowLicenses(show: Boolean) {
         _uiState.update { it.copy(showLicenses = show) }
+    }
+
+    fun setShowMyBuses(show: Boolean) {
+        _uiState.update { it.copy(showMyBuses = show) }
+    }
+
+    fun setShowTimetables(show: Boolean) {
+        inspectTimetables(show)
+        _uiState.update {
+            it.copy(
+                showTimetables = show,
+                timetableUpdateResult = if (!show) null else it.timetableUpdateResult,
+            )
+        }
+    }
+
+    fun reportLocationDenied() {
+        _uiState.update { it.copy(locationDenied = true) }
+    }
+
+    fun dismissLocationDenied() {
+        _uiState.update { it.copy(locationDenied = false) }
+    }
+
+    fun saveWatchRule(rule: WatchRule) {
+        preferencesStore.saveWatchRule(rule)
+    }
+
+    fun deleteWatchRule(ruleId: String) {
+        preferencesStore.deleteWatchRule(ruleId)
+    }
+
+    fun toggleWatchRule(ruleId: String) {
+        preferencesStore.toggleWatchRule(ruleId)
     }
 
     fun setDroppedPin(coordinate: Coordinate?) {
@@ -2005,6 +2511,11 @@ class AppModel(
         watchdogJob?.cancel()
         planJob?.cancel()
         networkMonitor.close()
+    }
+
+    private companion object {
+        const val PINNED_TIMETABLE_KEY = "timetable_pinned_v1"
+        const val LINK_CHECK_INTERVAL_MS = 15_000L
     }
 }
 

@@ -109,7 +109,7 @@ fun TripSheet(
                     text = headsign.formatDestinationHeadsign(patternNum != null),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(

@@ -3,6 +3,8 @@ package dev.kosuke.routeline.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -231,7 +233,7 @@ fun SearchSheet(
                             Text(
                                 text = route.longName.ifBlank { route.shortName },
                                 style = MaterialTheme.typography.bodyLarge,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -272,6 +274,7 @@ private fun SearchSectionHeader(title: String) {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SearchStopRow(
     stop: MapOverlayData.StopInfo,
@@ -284,21 +287,24 @@ private fun SearchStopRow(
 ) {
     val routes = overlay?.network?.routesByStop?.get(stop.id).orEmpty().take(5)
     Row(
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp)
             .semantics(mergeDescendants = true) {},
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = iconTint)
+        Icon(imageVector = icon, contentDescription = null, tint = iconTint, modifier = Modifier.padding(top = 2.dp))
         Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.weight(1f),
+        ) {
             Text(
                 text = stop.name,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (stop.code.isNotEmpty()) {
@@ -308,16 +314,19 @@ private fun SearchStopRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-        if (routes.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (rId in routes) {
-                    RouteBadge(
-                        routeId = rId,
-                        overlay = overlay,
-                        palette = palette,
-                        isDark = isDark,
-                    )
+            if (routes.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    for (rId in routes) {
+                        RouteBadge(
+                            routeId = rId,
+                            overlay = overlay,
+                            palette = palette,
+                            isDark = isDark,
+                        )
+                    }
                 }
             }
         }

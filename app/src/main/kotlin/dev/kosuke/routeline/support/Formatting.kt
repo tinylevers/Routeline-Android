@@ -92,7 +92,7 @@ class TimeText(
     val arrivalStyle: ArrivalStyle = ArrivalStyle.COUNTDOWN,
     private val isSystem24Hour: Boolean = false,
 ) {
-    private val use24Hour: Boolean
+    val use24Hour: Boolean
         get() = when (clockFormat) {
             ClockFormat.TWENTY_FOUR_HOUR -> true
             ClockFormat.TWELVE_HOUR -> false

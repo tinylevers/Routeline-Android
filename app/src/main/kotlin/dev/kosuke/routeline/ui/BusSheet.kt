@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +33,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -61,6 +69,7 @@ import kotlin.math.roundToInt
  * live delay, Next Trip assignment, off-route detour notice, and full trip stops auto-scrolled
  * to the last passed stop.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BusSheet(
     vehicleId: String,
@@ -88,8 +97,20 @@ fun BusSheet(
     val headsign = trip?.headsign.orEmpty()
     val patternNum = BusMetadata.pattern(headsign)
     val isIdle = vehicle == null || vehicle.tripId.isBlank()
-    val ageSec = vehicle?.timestamp?.let { ts ->
-        safeSecondsBetween(ts, now).takeIf { it.isFinite() }?.coerceAtLeast(0.0)?.roundToInt()
+    var ageTick by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(vehicle?.timestamp) {
+        if (vehicle?.timestamp != null) {
+            while (isActive) {
+                delay(1_000L)
+                ageTick++
+            }
+        }
+    }
+    val ageSec = remember(vehicle?.timestamp, now, ageTick) {
+        vehicle?.timestamp?.let { ts ->
+            val ref = Instant.now().let { current -> if (current.isAfter(now)) current else now }
+            safeSecondsBetween(ts, ref).takeIf { it.isFinite() }?.coerceAtLeast(0.0)?.roundToInt()
+        }
     }
     val finiteDelay = delaySeconds?.takeIf { it.isFinite() }
     val delayText = localizedDelay(finiteDelay?.roundToInt())
@@ -150,12 +171,12 @@ fun BusSheet(
                     },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
                         text = stringResource(R.string.bus_id_format, vehicle?.label?.ifBlank { vehicleId } ?: vehicleId),

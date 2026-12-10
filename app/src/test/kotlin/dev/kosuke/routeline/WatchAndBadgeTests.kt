@@ -2,6 +2,7 @@ package dev.kosuke.routeline
 
 import dev.kosuke.routeline.core.WatchEvent
 import dev.kosuke.routeline.core.WatchKind
+import dev.kosuke.routeline.core.WatchNotice
 import dev.kosuke.routeline.support.RouteColors
 import dev.kosuke.routeline.watch.NotificationBadgeSpec
 import dev.kosuke.routeline.watch.ReminderSchedulePolicy
@@ -110,5 +111,52 @@ class WatchAndBadgeTests {
                 now = now,
             ),
         )
+    }
+
+    @Test
+    fun commuteNoticeFormattingCoversLateEarlyAndCancelled() {
+        val scheduled = Instant.ofEpochSecond(1_800_000_000L)
+        val late = WatchNotice(
+            id = "r1|t1@20261005#1",
+            ruleId = "r1",
+            stopId = "s1",
+            routeId = "D",
+            headsign = "2-EPIC CAMPUS",
+            kind = WatchNotice.Kind.LATE,
+            scheduled = scheduled,
+            expected = scheduled.plusSeconds(420L),
+            minutes = 7,
+        )
+        val lateCopy = WatchNotificationText.forNotice(
+            notice = late,
+            routeName = "D",
+            stopName = "Langdon & Park",
+            expectedClock = "8:07 AM",
+            scheduledClock = "8:00 AM",
+        )
+        assertEquals("D2 · 7 min late", lateCopy.title)
+        assertEquals("Epic Campus at Langdon & Park · now 8:07 AM (was 8:00 AM)", lateCopy.body)
+
+        val early = late.copy(kind = WatchNotice.Kind.EARLY, minutes = -3)
+        val earlyCopy = WatchNotificationText.forNotice(
+            notice = early,
+            routeName = "D",
+            stopName = "Langdon & Park",
+            expectedClock = "7:57 AM",
+            scheduledClock = "8:00 AM",
+        )
+        assertEquals("D2 · 3 min early", earlyCopy.title)
+        assertTrue(earlyCopy.body.contains("7:57 AM"))
+
+        val cancelled = late.copy(kind = WatchNotice.Kind.CANCELLED, minutes = 0)
+        val cancelCopy = WatchNotificationText.forNotice(
+            notice = cancelled,
+            routeName = "D",
+            stopName = "Langdon & Park",
+            expectedClock = "8:00 AM",
+            scheduledClock = "8:00 AM",
+        )
+        assertEquals("D2 · cancelled", cancelCopy.title)
+        assertEquals("8:00 AM Epic Campus at Langdon & Park", cancelCopy.body)
     }
 }

@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -48,11 +47,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import dev.kosuke.routeline.R
 import dev.kosuke.routeline.core.Schedule
 import dev.kosuke.routeline.map.FocusStyle
 import dev.kosuke.routeline.map.MapOverlay
+import dev.kosuke.routeline.state.StoredTimetable
 import dev.kosuke.routeline.support.AppLanguage
 import dev.kosuke.routeline.support.AppearanceMode
 import dev.kosuke.routeline.support.ArrivalStyle
@@ -77,20 +76,19 @@ fun SettingsSheet(
     preferences: Preferences,
     schedule: Schedule?,
     overlay: MapOverlay?,
-    isRefreshingTimetable: Boolean,
+    storedTimetables: List<StoredTimetable>,
     isDark: Boolean,
     onUpdatePreferences: ((Preferences) -> Preferences) -> Unit,
     onChangeLanguage: (AppLanguage) -> Unit,
-    onEnsureNotificationPermission: (onGranted: () -> Unit) -> Unit,
     onOpenDataSettings: () -> Unit,
-    onRefreshTimetable: () -> Unit,
+    onOpenMyBuses: () -> Unit,
+    onOpenTimetables: () -> Unit,
     onRemoveSavedPlace: (String) -> Unit,
     onOpenLicenses: () -> Unit,
     onResetSettings: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var showWatchedRoutesDialog by remember { mutableStateOf(false) }
     var showSavedPlacesDialog by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
 
@@ -345,56 +343,22 @@ fun SettingsSheet(
                 }
             }
 
-            // 6. Notifications (Route Watch)
+            // 6. Notifications ("My buses")
             item(key = "sec-notifications") {
                 SettingsHeader(stringResource(R.string.settings_sec_notifications))
             }
             item(key = "notifications-card") {
                 SettingsCard {
-                    SettingSwitchRow(
-                        title = stringResource(R.string.settings_watch_enabled),
-                        subtitle = stringResource(R.string.settings_watch_desc),
-                        checked = preferences.watchEnabled,
-                        onCheckedChange = { enable ->
-                            if (enable) {
-                                onEnsureNotificationPermission {
-                                    onUpdatePreferences { it.copy(watchEnabled = true) }
-                                }
-                            } else {
-                                onUpdatePreferences { it.copy(watchEnabled = false) }
-                            }
-                        },
-                    )
+                    val activeRules = preferences.watchRules.count { it.enabled }
+                    val notifSummary = when {
+                        !preferences.watchEnabled -> stringResource(R.string.my_buses_summary_off)
+                        activeRules == 0 -> stringResource(R.string.my_buses_summary_none)
+                        else -> stringResource(R.string.my_buses_summary_count, activeRules)
+                    }
                     SettingsActionRow(
-                        title = stringResource(R.string.settings_watched_routes, preferences.watchedRoutes.size),
-                        onClick = { showWatchedRoutesDialog = true },
-                    )
-                    SettingSwitchRow(
-                        title = stringResource(R.string.settings_watch_late),
-                        checked = preferences.watchLate,
-                        onCheckedChange = { c -> onUpdatePreferences { it.copy(watchLate = c) } },
-                    )
-                    SettingChipGroup(
-                        title = stringResource(R.string.settings_watch_late_min),
-                        options = listOf(3, 5, 10, 15).map { it to stringResource(R.string.duration_minutes_short, it) },
-                        selected = preferences.watchLateMinutes,
-                        onSelect = { m -> onUpdatePreferences { it.copy(watchLateMinutes = m) } },
-                    )
-                    SettingSwitchRow(
-                        title = stringResource(R.string.settings_watch_early),
-                        checked = preferences.watchEarly,
-                        onCheckedChange = { c -> onUpdatePreferences { it.copy(watchEarly = c) } },
-                    )
-                    SettingChipGroup(
-                        title = stringResource(R.string.settings_watch_early_min),
-                        options = listOf(1, 2, 3, 5).map { it to stringResource(R.string.duration_minutes_short, it) },
-                        selected = preferences.watchEarlyMinutes,
-                        onSelect = { m -> onUpdatePreferences { it.copy(watchEarlyMinutes = m) } },
-                    )
-                    SettingSwitchRow(
-                        title = stringResource(R.string.settings_watch_alerts),
-                        checked = preferences.watchAlerts,
-                        onCheckedChange = { c -> onUpdatePreferences { it.copy(watchAlerts = c) } },
+                        title = stringResource(R.string.my_buses_section_title),
+                        subtitle = notifSummary,
+                        onClick = onOpenMyBuses,
                     )
                 }
             }
@@ -457,33 +421,19 @@ fun SettingsSheet(
             }
             item(key = "timetable-card") {
                 SettingsCard {
-                    if (schedule != null) {
-                        Text(
-                            text = stringResource(
-                                R.string.settings_timetable_info,
-                                schedule.feedVersion.ifBlank { "1" },
-                                schedule.feedStart?.value?.toString() ?: "—",
-                                schedule.feedEnd?.value?.toString() ?: "—",
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    val rangeText = formatServiceDateRange(schedule?.feedStart, schedule?.feedEnd)
+                    val subtitle = when {
+                        rangeText != null && storedTimetables.size > 1 ->
+                            "$rangeText \u00B7 ${stringResource(R.string.timetables_stored_count, storedTimetables.size)}"
+                        rangeText != null -> rangeText
+                        schedule != null -> "v${schedule.feedVersion.ifBlank { "1" }}"
+                        else -> null
                     }
-                    OutlinedButton(
-                        onClick = onRefreshTimetable,
-                        enabled = !isRefreshingTimetable,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = stringResource(
-                                if (isRefreshingTimetable) {
-                                    R.string.settings_timetable_refreshing
-                                } else {
-                                    R.string.settings_timetable_refresh
-                                },
-                            ),
-                        )
-                    }
+                    SettingsActionRow(
+                        title = stringResource(R.string.timetables_title),
+                        subtitle = subtitle,
+                        onClick = onOpenTimetables,
+                    )
                 }
             }
 
@@ -494,7 +444,7 @@ fun SettingsSheet(
             item(key = "about-card") {
                 SettingsCard {
                     SettingsActionRow(
-                        title = stringResource(R.string.settings_licenses),
+                        title = stringResource(R.string.about_title),
                         onClick = onOpenLicenses,
                     )
                     val appContext = androidx.compose.ui.platform.LocalContext.current
@@ -502,7 +452,7 @@ fun SettingsSheet(
                         runCatching {
                             @Suppress("DEPRECATION")
                             appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName
-                        }.getOrNull().orEmpty().ifBlank { "0.1.0" }
+                        }.getOrNull().orEmpty().ifBlank { "1.0.0" }
                     }
                     Row(
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -521,73 +471,6 @@ fun SettingsSheet(
                             text = stringResource(R.string.settings_reset),
                             color = MaterialTheme.colorScheme.error,
                         )
-                    }
-                }
-            }
-        }
-    }
-
-    if (showWatchedRoutesDialog) {
-        val orderedRoutes = overlay?.orderedRoutes.orEmpty()
-        Dialog(onDismissRequest = { showWatchedRoutesDialog = false }) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                tonalElevation = 8.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 520.dp),
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = stringResource(R.string.settings_watched_routes, preferences.watchedRoutes.size),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
-                        items(orderedRoutes, key = { it.id }) { route ->
-                            val checked = route.id in preferences.watchedRoutes
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onUpdatePreferences { cur ->
-                                            val next = if (route.id in cur.watchedRoutes) {
-                                                cur.watchedRoutes - route.id
-                                            } else {
-                                                cur.watchedRoutes + route.id
-                                            }
-                                            cur.copy(watchedRoutes = next)
-                                        }
-                                    }
-                                    .padding(vertical = 4.dp),
-                            ) {
-                                Checkbox(checked = checked, onCheckedChange = null)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                RouteBadge(
-                                    routeId = route.id,
-                                    overlay = overlay,
-                                    palette = preferences.routePalette,
-                                    isDark = isDark,
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = route.longName.ifBlank { route.shortName },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                        }
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.End,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp),
-                    ) {
-                        TextButton(onClick = { showWatchedRoutesDialog = false }) {
-                            Text(stringResource(R.string.action_done))
-                        }
                     }
                 }
             }
@@ -739,6 +622,7 @@ private fun SettingSwitchRow(
 @Composable
 private fun SettingsActionRow(
     title: String,
+    subtitle: String? = null,
     onClick: () -> Unit,
 ) {
     Row(
@@ -749,12 +633,21 @@ private fun SettingsActionRow(
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp),
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(1f),
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(8.dp))
         Icon(
             imageVector = Icons.Default.ChevronRight,
             contentDescription = null,

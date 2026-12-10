@@ -13,14 +13,21 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import dev.kosuke.routeline.MainActivity
 import dev.kosuke.routeline.R
+import dev.kosuke.routeline.core.CommuteWatch
+import dev.kosuke.routeline.core.DeliveredNotice
+import dev.kosuke.routeline.core.Schedule
 import dev.kosuke.routeline.core.WatchEvent
 import dev.kosuke.routeline.core.WatchKind
 import dev.kosuke.routeline.core.WatchLedger
+import dev.kosuke.routeline.core.WatchNotice
+import dev.kosuke.routeline.core.WatchPlan
 import dev.kosuke.routeline.support.KeyValueStore
 import dev.kosuke.routeline.support.RouteColors
 import dev.kosuke.routeline.support.SharedPrefsKeyValueStore
+import dev.kosuke.routeline.support.TimeText
 import dev.kosuke.routeline.support.prettyHeadsign
 import java.time.Instant
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Title and body copy for a local watch or reminder notification. */
@@ -37,6 +44,48 @@ object WatchNotificationText {
         val base = routeName.ifBlank { event.routeId }
         val pattern = event.patternNumber
         return if (!pattern.isNullOrBlank()) "$base$pattern" else base
+    }
+
+    fun routeBadgeLabel(notice: WatchNotice, routeName: String): String {
+        val base = routeName.ifBlank { notice.routeId }
+        val pattern = notice.patternNumber
+        return if (pattern.isNotBlank()) "$base$pattern" else base
+    }
+
+    /** Formats a commute [WatchNotice] in plain English (pure JVM, testable without Android Context). */
+    fun forNotice(
+        notice: WatchNotice,
+        routeName: String,
+        stopName: String,
+        expectedClock: String,
+        scheduledClock: String,
+    ): NotificationCopy {
+        val label = routeBadgeLabel(notice, routeName)
+        val dest = notice.destination.prettyHeadsign()
+        val atStop = stopName.trim().ifEmpty { notice.stopId }
+        val where = listOf(dest, atStop).filter { it.isNotEmpty() }.joinToString(" at ")
+        return when (notice.kind) {
+            WatchNotice.Kind.LATE -> {
+                val mins = maxOf(1, abs(notice.minutes))
+                NotificationCopy(
+                    title = "$label \u00B7 $mins min late",
+                    body = "$where \u00B7 now $expectedClock (was $scheduledClock)",
+                )
+            }
+            WatchNotice.Kind.EARLY -> {
+                val mins = maxOf(1, abs(notice.minutes))
+                NotificationCopy(
+                    title = "$label \u00B7 $mins min early",
+                    body = "$where \u00B7 now $expectedClock (was $scheduledClock)",
+                )
+            }
+            WatchNotice.Kind.CANCELLED -> {
+                NotificationCopy(
+                    title = "$label \u00B7 cancelled",
+                    body = "$scheduledClock $where".trim(),
+                )
+            }
+        }
     }
 
     fun forEvent(event: WatchEvent, routeName: String): NotificationCopy {
@@ -134,9 +183,12 @@ class WatchNotifier(
         if (events.isEmpty() || !hasPermission()) return 0
         ensureChannels()
 
-        val ledger = loadLedger()
-        val fresh = ledger.fresh(events, now)
-        saveLedger(ledger)
+        val fresh = synchronized(ledgerLock) {
+            val ledger = loadLedger()
+            val emitted = ledger.fresh(events, now)
+            saveLedger(ledger)
+            emitted
+        }
         if (fresh.isEmpty()) return 0
 
         val manager = NotificationManagerCompat.from(appContext)
@@ -215,6 +267,116 @@ class WatchNotifier(
         )
     }
 
+    /**
+     * Applies [CommuteWatch.plan] to [notices]: removes recovered/passed notices, posts new ones
+     * with alert/badge (up to [CommuteWatch.MOST_AT_ONCE]), and quietly updates changed notices in
+     * place without re-alerting.
+     */
+    fun deliverCommuteNotices(
+        notices: List<WatchNotice>,
+        schedule: Schedule,
+        routeNames: Map<String, String>,
+        routeColors: Map<String, String>,
+        timeText: TimeText,
+        now: Instant = Instant.now(),
+    ): WatchPlan {
+        if (!hasPermission()) return WatchPlan()
+        ensureChannels()
+
+        val result = synchronized(ledgerLock) {
+            val previous = loadDeliveredNotices()
+            val computed = CommuteWatch.plan(notices = notices, delivered = previous, now = now)
+            saveDeliveredNotices(computed.delivered)
+            computed
+        }
+
+        val manager = NotificationManagerCompat.from(appContext)
+        for (removedId in result.plan.remove) {
+            manager.cancel(commuteNotificationId(removedId))
+        }
+
+        fun postNotice(notice: WatchNotice, quiet: Boolean) {
+            val routeName = routeNames[notice.routeId] ?: notice.routeId
+            val stopName = schedule.stops[notice.stopId]?.name ?: notice.stopId
+            val expectedClock = timeText.clock(notice.expected)
+            val scheduledClock = timeText.clock(notice.scheduled)
+            val copy = WatchNotificationText.forNotice(
+                notice = notice,
+                routeName = routeName,
+                stopName = stopName,
+                expectedClock = expectedClock,
+                scheduledClock = scheduledClock,
+            )
+            val fillHex = routeColors[notice.routeId] ?: RouteColors.DEFAULT_HEX
+
+            val builder = NotificationCompat.Builder(appContext, CHANNEL_WATCH)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(copy.title)
+                .setContentText(copy.body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(copy.body))
+                .setContentIntent(launchAppIntent())
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
+                .setSilent(quiet)
+                .setPriority(if (quiet) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_DEFAULT)
+
+            if (notice.kind == WatchNotice.Kind.LATE || notice.kind == WatchNotice.Kind.EARLY) {
+                val mins = maxOf(1, abs(notice.minutes))
+                val signedMins = if (notice.kind == WatchNotice.Kind.LATE) mins else -mins
+                val badge = NotificationBadgeRenderer.render(
+                    routeLabel = WatchNotificationText.routeBadgeLabel(notice, routeName),
+                    fillHex = fillHex,
+                    minutes = signedMins,
+                )
+                builder.setLargeIcon(badge)
+            }
+
+            try {
+                manager.notify(commuteNotificationId(notice.id), builder.build())
+            } catch (_: SecurityException) {
+                // Permission revoked at runtime.
+            }
+        }
+
+        for (notice in result.plan.post) {
+            postNotice(notice, quiet = false)
+        }
+        for (notice in result.plan.refresh) {
+            postNotice(notice, quiet = true)
+        }
+
+        return result.plan
+    }
+
+    /** Cancels all active commute notifications and clears the persisted delivery record. */
+    fun clearCommuteNotices() {
+        val ids = synchronized(ledgerLock) {
+            val previous = loadDeliveredNotices()
+            if (previous.isEmpty()) return
+            saveDeliveredNotices(emptyMap())
+            previous.keys.toList()
+        }
+        val manager = NotificationManagerCompat.from(appContext)
+        for (id in ids) {
+            manager.cancel(commuteNotificationId(id))
+        }
+    }
+
+    private fun commuteNotificationId(noticeId: String): Int = "commute:$noticeId".hashCode()
+
+    private fun loadDeliveredNotices(): Map<String, DeliveredNotice> {
+        val raw = keyValueStore.getString(DELIVERED_NOTICES_KEY) ?: return emptyMap()
+        return try {
+            CommuteWatch.decodeDeliveredJson(raw)
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun saveDeliveredNotices(delivered: Map<String, DeliveredNotice>) {
+        keyValueStore.putString(DELIVERED_NOTICES_KEY, CommuteWatch.encodeDeliveredJson(delivered))
+    }
+
     private fun loadLedger(): WatchLedger {
         val raw = keyValueStore.getString(LEDGER_KEY) ?: return WatchLedger()
         return try {
@@ -232,5 +394,7 @@ class WatchNotifier(
         const val CHANNEL_WATCH: String = "routeline_watch"
         const val CHANNEL_REMINDERS: String = "routeline_reminders"
         private const val LEDGER_KEY = "watch_ledger_v1"
+        private const val DELIVERED_NOTICES_KEY = "commute_watch_delivered_v1"
+        private val ledgerLock = Any()
     }
 }

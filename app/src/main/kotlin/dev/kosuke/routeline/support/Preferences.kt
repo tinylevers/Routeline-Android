@@ -7,6 +7,7 @@ import dev.kosuke.routeline.core.Geometry
 import dev.kosuke.routeline.core.PlanPoint
 import dev.kosuke.routeline.core.PredictionRefresh
 import dev.kosuke.routeline.core.WatchLine
+import dev.kosuke.routeline.core.WatchRule
 import dev.kosuke.routeline.map.FocusStyle
 import dev.kosuke.routeline.plan.PlaceChoice
 import dev.kosuke.routeline.plan.PlanVia
@@ -248,6 +249,7 @@ data class Preferences(
     val favoriteRoutes: Set<String> = emptySet(),
     val recentStops: List<String> = emptyList(),
     val watchEnabled: Boolean = false,
+    val watchRules: List<WatchRule> = emptyList(),
     val watchedRoutes: Set<String> = emptySet(),
     val watchedLines: Set<WatchLine> = emptySet(),
     val watchLate: Boolean = true,
@@ -256,6 +258,12 @@ data class Preferences(
     val watchLateMinutes: Int = 5,
     val watchEarlyMinutes: Int = 2,
 ) {
+    /** True when at least one commute rule or legacy route/line watch is configured. */
+    val hasActiveWatch: Boolean
+        get() = watchRules.any { it.enabled && it.days.isNotEmpty() } ||
+            watchedRoutes.isNotEmpty() ||
+            watchedLines.isNotEmpty()
+
     fun sanitized(): Preferences = copy(
         routeLineWidth = if (routeLineWidth.isFinite()) routeLineWidth.coerceIn(0.6, 1.6) else 1.0,
         focusFade = if (focusFade.isFinite()) focusFade.coerceIn(0.02, 0.3) else 0.08,
@@ -456,6 +464,34 @@ class PreferencesStore(
         }
     }
 
+    fun saveWatchRule(rule: WatchRule) {
+        update { current ->
+            val existingIdx = current.watchRules.indexOfFirst { it.id == rule.id }
+            val next = if (existingIdx >= 0) {
+                current.watchRules.toMutableList().apply { this[existingIdx] = rule }
+            } else {
+                current.watchRules + rule
+            }
+            current.copy(watchRules = next)
+        }
+    }
+
+    fun deleteWatchRule(ruleId: String) {
+        update { current ->
+            current.copy(watchRules = current.watchRules.filterNot { it.id == ruleId })
+        }
+    }
+
+    fun toggleWatchRule(ruleId: String) {
+        update { current ->
+            current.copy(
+                watchRules = current.watchRules.map { rule ->
+                    if (rule.id == ruleId) rule.copy(enabled = !rule.enabled) else rule
+                },
+            )
+        }
+    }
+
     fun resetKeepingSavedData() {
         update { current ->
             Preferences(
@@ -464,6 +500,7 @@ class PreferencesStore(
                 recentStops = current.recentStops,
                 savedPlaces = current.savedPlaces,
                 savedTrips = current.savedTrips,
+                watchRules = current.watchRules,
                 watchedRoutes = current.watchedRoutes,
                 watchedLines = current.watchedLines,
                 watchEnabled = false,

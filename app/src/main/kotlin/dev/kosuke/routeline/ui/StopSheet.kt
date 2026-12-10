@@ -654,6 +654,7 @@ private fun StopAlertBanner(alert: ServiceAlert) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ArrivalRow(
     arrival: Arrival,
@@ -716,13 +717,13 @@ private fun ArrivalRow(
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
                 textDecoration = if (arrival.cancelled) TextDecoration.LineThrough else null,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 when {
                     arrival.cancelled -> {
