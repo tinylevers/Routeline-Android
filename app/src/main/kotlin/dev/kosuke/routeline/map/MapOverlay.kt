@@ -275,6 +275,8 @@ class MapOverlay(
     val orderedRoutes: List<MapOverlayData.RouteInfo> =
         data.routes.sortedWith(compareBy<MapOverlayData.RouteInfo> { it.sortOrder }.thenBy { it.id })
 
+    val orderedRouteIds: List<String> = orderedRoutes.map { it.id }
+
     val routes: Map<String, MapOverlayData.RouteInfo> =
         orderedRoutes.associateBy { it.id }
 

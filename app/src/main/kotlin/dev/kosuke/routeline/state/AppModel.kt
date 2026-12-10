@@ -91,6 +91,7 @@ import dev.kosuke.routeline.support.SavedTrip
 import dev.kosuke.routeline.support.SharedPrefsKeyValueStore
 import dev.kosuke.routeline.support.TimeText
 import dev.kosuke.routeline.support.TimetableDownloadOutcome
+import dev.kosuke.routeline.support.TimetableStorageLock
 import dev.kosuke.routeline.support.safeSecondsBetween
 import dev.kosuke.routeline.ui.AppMode
 import dev.kosuke.routeline.watch.DepartureReminderScheduler
@@ -104,6 +105,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -111,6 +113,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
@@ -275,7 +279,7 @@ class AppModel(
     private val appContext = context.applicationContext
     private val kvStore = SharedPrefsKeyValueStore(appContext)
     val preferencesStore = PreferencesStore(kvStore)
-    val dataMeter = DataMeter(kvStore)
+    val dataMeter = DataMeter.shared(appContext)
     val networkMonitor = AndroidNetworkMonitor(appContext)
     val busAnimator = BusAnimator()
 
@@ -308,7 +312,7 @@ class AppModel(
     val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
 
     private val recomputeMutex = Mutex()
-    private val timetableMutex = Mutex()
+    private val timetableMutex = TimetableStorageLock.mutex
     private val watchNotifier = WatchNotifier(appContext, kvStore)
     private var timetableIndices: Map<TimetableRole, TimetableIndex> = emptyMap()
     private var lastLinkCheckElapsedMs: Long = 0L
@@ -316,6 +320,8 @@ class AppModel(
     private var mismatchStreak: Int = 0
     private var dismissedMismatch: Boolean = false
     private var inspectingTimetables: Boolean = false
+    private var serverClockOffsetSeconds: Double = 0.0
+    private var backgroundPauseJob: Job? = null
 
     private val activeTimetableFile: File get() = File(appContext.filesDir, "mmt_gtfs.zip")
     private val nextTimetableFile: File get() = File(appContext.filesDir, "mmt_gtfs.next.zip")
@@ -429,28 +435,31 @@ class AppModel(
             val punctuality = loadPunctualityFromAssets()
             _uiState.update { it.copy(punctuality = punctuality) }
 
-            // 3. Extract seed GTFS zip if missing and parse Schedule
+            // 3. Extract seed GTFS zip if missing and parse Schedule under timetableMutex so
+            // early manual refresh/switch actions cannot race with cold start.
             val gtfsZip = activeTimetableFile
-            val extractedSeed = ensureSeedGtfsExtracted(gtfsZip)
-
-            val schedule = try {
-                if (gtfsZip.isFile && gtfsZip.length() > 0L) {
-                    Schedule.loadZip(gtfsZip.toPath())
-                } else {
+            val schedule = timetableMutex.withLock {
+                val extractedSeed = ensureSeedGtfsExtracted(gtfsZip)
+                val loaded = try {
+                    if (gtfsZip.isFile && gtfsZip.length() > 0L) {
+                        Schedule.loadZip(gtfsZip.toPath())
+                    } else {
+                        null
+                    }
+                } catch (_: Exception) {
                     null
                 }
-            } catch (_: Exception) {
-                null
-            }
-
-            if (schedule != null) {
-                if (extractedSeed) {
-                    val today = ServiceDate.from(Instant.now(), schedule.timeZone)
-                    if (schedule.feedEnd == null || today <= schedule.feedEnd!!) {
+                if (loaded != null && extractedSeed) {
+                    val today = ServiceDate.from(Instant.now(), loaded.timeZone)
+                    if (loaded.feedEnd == null || today <= loaded.feedEnd!!) {
                         transport.markTimetableChecked(kvStore)
                     }
                 }
-                cachedPlanner = TripPlanner(schedule)
+                loaded
+            }
+
+            if (schedule != null) {
+                // TripPlanner is built lazily on first trip search to reduce startup memory & latency.
                 val overlay = if (cachedOverlay != null &&
                     cachedOverlay.data.feedVersion == schedule.feedVersion &&
                     !cachedOverlay.isOutdated
@@ -518,12 +527,24 @@ class AppModel(
     }
 
     private fun moveFileAtomic(source: File, destination: File) {
-        if (destination.exists()) {
-            destination.delete()
-        }
-        if (!source.renameTo(destination)) {
-            source.copyTo(destination, overwrite = true)
-            source.delete()
+        try {
+            Files.move(
+                source.toPath(),
+                destination.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
+        } catch (_: Exception) {
+            try {
+                Files.move(
+                    source.toPath(),
+                    destination.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            } catch (_: Exception) {
+                source.copyTo(destination, overwrite = true)
+                source.delete()
+            }
         }
     }
 
@@ -589,7 +610,8 @@ class AppModel(
                 val nextRate = LinkHealth.rate(buses, nextIndex)
                 val activeExpired = activeIndex.end != null && activeIndex.end!! < today
                 val pinned = state.pinnedTimetable
-                val respectPin = pinned != null && pinned == activeIndex.feedVersion && !activeExpired
+                val activePinKey = activeIndex.feedVersion.ifBlank { "manual" }
+                val respectPin = pinned != null && pinned == activePinKey && !activeExpired
 
                 val shouldAdopt = !respectPin && TimetableSwitch.shouldAdopt(
                     nextStart = nextIndex.start,
@@ -798,8 +820,9 @@ class AppModel(
             LinkHealth.rate(buses, newIndex).share >= LinkHealth.FIT_SHARE
         val activeExpired = activeIndex?.end?.let { it < today } ?: false
         val pinned = _uiState.value.pinnedTimetable
-        val respectPin = !preferImmediate && pinned != null && activeIndex != null &&
-            pinned == activeIndex.feedVersion && !activeExpired
+        val activePinKey = activeIndex?.feedVersion?.ifBlank { "manual" }
+        val respectPin = !preferImmediate && pinned != null && activePinKey != null &&
+            pinned == activePinKey && !activeExpired
 
         val replaceNow = currentSchedule == null ||
             (!respectPin && shouldReplaceByDate && (preferImmediate || !activeFitsNow || newFitsNow))
@@ -834,7 +857,8 @@ class AppModel(
 
     private suspend fun reloadScheduleFromZip(gtfsZip: File) {
         // Release old planner & schedule references before loading the replacement archive so two
-        // full GTFS schedules are never resident in heap simultaneously.
+        // full GTFS schedules are never resident in heap simultaneously; keep a recovery fallback.
+        val previousSchedule = _uiState.value.schedule
         cachedPlanner = null
         _uiState.update { it.copy(schedule = null) }
 
@@ -843,10 +867,16 @@ class AppModel(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             null
-        } ?: return
+        }
+        if (updatedSchedule == null) {
+            // Restore previous schedule if replacement failed to load so the app never stays blank.
+            if (previousSchedule != null) {
+                _uiState.update { it.copy(schedule = previousSchedule) }
+            }
+            return
+        }
 
         val network = RouteNetwork.from(updatedSchedule)
-        cachedPlanner = TripPlanner(updatedSchedule)
         val builtData = MapOverlayData.fromSchedule(updatedSchedule, network)
         overlayStore.save(builtData)
         val newOverlay = MapOverlay(builtData)
@@ -915,16 +945,25 @@ class AppModel(
 
     fun onBackground() {
         if (!preferencesStore.values.pauseLiveInBackground || isPausedInBackground) return
-        isPausedInBackground = true
-        vehiclePollJob?.cancel()
-        vehiclePollJob = null
-        slowPollJob?.cancel()
-        slowPollJob = null
-        watchdogJob?.cancel()
-        watchdogJob = null
+        // Short grace period so configuration changes (screen rotation) do not tear down and
+        // immediately burst-restart all live polling loops.
+        backgroundPauseJob?.cancel()
+        backgroundPauseJob = scope.launch {
+            delay(BACKGROUND_PAUSE_GRACE_MS)
+            if (isPausedInBackground) return@launch
+            isPausedInBackground = true
+            vehiclePollJob?.cancel()
+            vehiclePollJob = null
+            slowPollJob?.cancel()
+            slowPollJob = null
+            watchdogJob?.cancel()
+            watchdogJob = null
+        }
     }
 
     fun onForeground() {
+        backgroundPauseJob?.cancel()
+        backgroundPauseJob = null
         if (isPausedInBackground) {
             isPausedInBackground = false
             startPollingLoops()
@@ -942,6 +981,10 @@ class AppModel(
         nextVehiclePollDeadlineMs = SystemClock.elapsedRealtime() + 30_000L
         vehiclePollJob = scope.launch {
             while (isActive) {
+                if (!networkMonitor.isOnline.value) {
+                    nextVehiclePollDeadlineMs = Long.MAX_VALUE
+                    networkMonitor.isOnline.first { it }
+                }
                 nextVehiclePollDeadlineMs = SystemClock.elapsedRealtime() + 30_000L
                 val waitSec = fetchVehiclesOnce()
                 val waitMs = (waitSec * 1_000.0).roundToInt().coerceIn(2_000, 60_000).toLong()
@@ -960,6 +1003,9 @@ class AppModel(
         slowPollJob?.cancel()
         slowPollJob = scope.launch {
             while (isActive) {
+                if (!networkMonitor.isOnline.value) {
+                    networkMonitor.isOnline.first { it }
+                }
                 val prefs = preferencesStore.values
                 val metered = networkMonitor.isMetered.value
                 val choice = if (metered) prefs.predictionsOnMobile else prefs.predictionsOnWiFi
@@ -987,6 +1033,15 @@ class AppModel(
         }
     }
 
+    private fun adjustedNow(localNow: Instant = Instant.now()): Instant {
+        val offset = serverClockOffsetSeconds
+        return if (offset.isFinite() && offset != 0.0) {
+            localNow.plusMillis((offset * 1_000.0).toLong())
+        } else {
+            localNow
+        }
+    }
+
     /**
      * Watchdog checking that the vehicle polling loop has not stalled beyond its expected deadline.
      */
@@ -996,7 +1051,7 @@ class AppModel(
         watchdogJob = scope.launch {
             while (isActive) {
                 delay(15_000L)
-                val now = Instant.now()
+                val now = adjustedNow()
                 _uiState.update { state ->
                     val age = state.feedTimestamp?.let { ts ->
                         safeSecondsBetween(ts, now).takeIf { it.isFinite() }?.coerceAtLeast(0.0)
@@ -1010,7 +1065,7 @@ class AppModel(
     }
 
     fun checkPoll() {
-        if (isPausedInBackground) return
+        if (isPausedInBackground || !networkMonitor.isOnline.value) return
         val nowMs = SystemClock.elapsedRealtime()
         if (vehiclePollJob?.isActive != true || nowMs > nextVehiclePollDeadlineMs) {
             restartVehicleLoop()
@@ -1021,7 +1076,12 @@ class AppModel(
         val prefs = preferencesStore.values
         return try {
             val snap = realtimeClient.fetch(RealtimeFeed.VEHICLES)
-            val referenceNow = snap.serverDate ?: Instant.now()
+            val localNow = Instant.now()
+            snap.serverDate?.let { server ->
+                val offset = safeSecondsBetween(localNow, server)
+                if (offset.isFinite()) serverClockOffsetSeconds = offset
+            }
+            val referenceNow = snap.serverDate ?: adjustedNow(localNow)
             val feedTs = snap.feedTimestamp ?: referenceNow
             val ageSec = safeSecondsBetween(feedTs, referenceNow).takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
             publishLag.note(ageSec)
@@ -1122,10 +1182,30 @@ class AppModel(
 
         val now = Instant.now()
         val openRules = prefs.watchRules.filter { it.enabled && it.isOpen(now, schedule.timeZone) }
+        if (openRules.isEmpty()) {
+            // Reconcile/remove any previously posted commute notices whose window has closed without
+            // allocating full route name/color maps.
+            watchNotifier.deliverCommuteNotices(
+                notices = emptyList(),
+                schedule = schedule,
+                routeNames = emptyMap(),
+                routeColors = emptyMap(),
+                timeText = TimeText(
+                    zoneId = schedule.timeZone,
+                    clockFormat = prefs.clockFormat,
+                    arrivalStyle = prefs.arrivalStyle,
+                    isSystem24Hour = DateFormat.is24HourFormat(appContext),
+                ),
+                now = now,
+            )
+            return@withContext
+        }
+
         val orderedRoutes = schedule.routes.values.sortedWith(compareBy({ it.sortOrder }, { it.id }))
+        val orderedRouteIds = orderedRoutes.map { it.id }
         val routeNames = schedule.routes.mapValues { it.value.shortName }
-        val routeColors = schedule.routes.mapValues {
-            RouteColors.fillHex(it.value, prefs.routePalette, orderedRoutes)
+        val routeColors = schedule.routes.mapValues { (_, r) ->
+            RouteColors.fillHex(r.id, r.colorHex, prefs.routePalette, orderedRouteIds)
         }
 
         val noticeKinds = buildSet {
@@ -1208,11 +1288,32 @@ class AppModel(
         }
     }
 
+    /** Lightweight focus-only recomputation updating [AppUiState.fleetCounts] without re-running full realtime pipelines. */
+    private fun recomputeFleetCounts() {
+        _uiState.update { state ->
+            val schedule = state.schedule
+            val focusedRoute = state.focus.routes.singleOrNull()
+            val counts = if (schedule != null) {
+                ServiceStatusBuilder.fleetCounts(
+                    schedule = schedule,
+                    vehicles = state.vehicles,
+                    vehicleDelays = state.vehicleDelays,
+                    routeId = focusedRoute,
+                    directionId = state.focus.direction,
+                    headsign = state.focus.headsign,
+                )
+            } else {
+                FleetCounts(total = state.vehicles.count { it.tripId.isNotBlank() })
+            }
+            state.copy(fleetCounts = counts)
+        }
+    }
+
     private suspend fun recomputeDerivedRealtime() = withContext(Dispatchers.Default) {
         recomputeMutex.withLock {
             val state = _uiState.value
             val schedule = state.schedule
-            val now = Instant.now()
+            val now = adjustedNow()
             val nowSec = SystemClock.elapsedRealtime() / 1_000.0
 
             val activeVehicles = state.vehicles.filter { it.tripId.isNotBlank() }
@@ -1262,15 +1363,13 @@ class AppModel(
                 FleetCounts(total = activeVehicles.size)
             }
 
-            val nextTrips = HashMap<String, NextTrip>()
+            val nextTrips = if (schedule != null) {
+                BusNextTrip.ofAll(state.vehicles, state.predictions, schedule, now)
+            } else {
+                emptyMap()
+            }
             val idleList = ArrayList<IdleMark>()
             if (schedule != null) {
-                for (v in state.vehicles) {
-                    val next = BusNextTrip.of(v, state.predictions, schedule, now)
-                    if (next != null) {
-                        nextTrips[v.id] = next
-                    }
-                }
                 for (v in unassignedVehicles) {
                     val next = nextTrips[v.id]
                     val routeShort = next?.routeId?.let { schedule.routes[it]?.shortName ?: it }
@@ -1306,11 +1405,25 @@ class AppModel(
             }
 
             _uiState.update { cur ->
+                val resolvedFleetCounts = if (cur.focus == state.focus) {
+                    fleetCounts
+                } else if (schedule != null) {
+                    ServiceStatusBuilder.fleetCounts(
+                        schedule = schedule,
+                        vehicles = state.vehicles,
+                        vehicleDelays = delaysMap,
+                        routeId = cur.focus.routes.singleOrNull(),
+                        directionId = cur.focus.direction,
+                        headsign = cur.focus.headsign,
+                    )
+                } else {
+                    fleetCounts
+                }
                 val next = cur.copy(
                     drawnBuses = animFrame.list,
                     idleBuses = idleList,
                     serviceStatus = status,
-                    fleetCounts = fleetCounts,
+                    fleetCounts = resolvedFleetCounts,
                     vehicleDelays = delaysMap,
                     nextTripsByVehicle = nextTrips,
                     offRouteVehicleIds = offRouteIds,
@@ -1443,7 +1556,7 @@ class AppModel(
                 cameraRequest = camReq,
             ).withSyncedShownJourney()
         }
-        scope.launch { recomputeDerivedRealtime() }
+        recomputeFleetCounts()
     }
 
     fun selectTrip(arrival: Arrival, returnToStopId: String? = null) {
@@ -1475,7 +1588,7 @@ class AppModel(
                 focus = newFocus,
             ).withSyncedShownJourney()
         }
-        scope.launch { recomputeDerivedRealtime() }
+        recomputeFleetCounts()
     }
 
     fun focusRoute(
@@ -1520,12 +1633,13 @@ class AppModel(
                 cameraRequest = camReq,
             )
         }
-        scope.launch { recomputeDerivedRealtime() }
+        recomputeFleetCounts()
+
     }
 
     fun clearFocus() {
         _uiState.update { it.copy(focus = MapFocus()) }
-        scope.launch { recomputeDerivedRealtime() }
+        recomputeFleetCounts()
     }
 
     fun closeSheet() {
@@ -1536,7 +1650,7 @@ class AppModel(
                 focus = if (clearFromBusFocus) MapFocus() else cur.focus,
             ).withSyncedShownJourney()
         }
-        scope.launch { recomputeDerivedRealtime() }
+        recomputeFleetCounts()
     }
 
     fun minimizeSheet() {
@@ -1599,7 +1713,7 @@ class AppModel(
                 focus = if (clearFocus) MapFocus() else cur.focus,
             )
         }
-        scope.launch { recomputeDerivedRealtime() }
+        recomputeFleetCounts()
     }
 
     fun closeDockedJourney() {
@@ -1803,7 +1917,7 @@ class AppModel(
                 cameraRequest = camReq,
             )
         }
-        scope.launch { recomputeDerivedRealtime() }
+        recomputeFleetCounts()
     }
 
     fun focusEarlyBuses(closeModeToMap: Boolean = true) {
@@ -1833,7 +1947,7 @@ class AppModel(
                 cameraRequest = camReq,
             )
         }
-        scope.launch { recomputeDerivedRealtime() }
+        recomputeFleetCounts()
     }
 
     fun focusAlertOnMap(alert: ServiceAlert, closeModeToMap: Boolean = true) {
@@ -1861,7 +1975,7 @@ class AppModel(
                 cameraRequest = camReq,
             )
         }
-        scope.launch { recomputeDerivedRealtime() }
+        recomputeFleetCounts()
     }
 
     // --- Trip Planner Operations ---
@@ -2412,7 +2526,10 @@ class AppModel(
     ): List<TripStopEta> {
         val state = _uiState.value
         val schedule = state.schedule ?: return emptyList()
-        val pred = state.predictions.firstOrNull { it.tripId == tripId }
+        val expectedDate = (serviceDate ?: schedule.serviceDate(tripId, state.now))?.value?.toString()
+        val pred = state.predictions.firstOrNull { p ->
+            p.tripId == tripId && (p.startDate.isEmpty() || expectedDate == null || p.startDate == expectedDate)
+        }
         return Arrivals.tripStops(
             schedule = schedule,
             tripId = tripId,
@@ -2506,6 +2623,7 @@ class AppModel(
     }
 
     fun close() {
+        backgroundPauseJob?.cancel()
         vehiclePollJob?.cancel()
         slowPollJob?.cancel()
         watchdogJob?.cancel()
@@ -2516,6 +2634,7 @@ class AppModel(
     private companion object {
         const val PINNED_TIMETABLE_KEY = "timetable_pinned_v1"
         const val LINK_CHECK_INTERVAL_MS = 15_000L
+        const val BACKGROUND_PAUSE_GRACE_MS = 1_500L
     }
 }
 

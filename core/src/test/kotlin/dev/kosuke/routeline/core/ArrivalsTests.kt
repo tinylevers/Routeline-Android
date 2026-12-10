@@ -294,4 +294,28 @@ class ArrivalsTests {
         val tuesdayAfterMidnight = LocalDateTime.of(2026, 10, 6, 0, 10).atZone(schedule.timeZone).toInstant()
         assertEquals(ServiceDate(20_261_005), schedule.serviceDate("t2", tuesdayAfterMidnight))
     }
+
+    @Test
+    fun twentyFourHourWindowDoesNotAttachTodaysLiveDataToTomorrowsTrip(@TempDir dir: Path) {
+        val schedule = makeFeed(dir)
+        val now = monday(schedule, 7, 50)
+        val todayLate = monday(schedule, 8, 6)
+        val result = Arrivals.upcoming(
+            schedule = schedule,
+            stopId = "s1",
+            now = now,
+            windowSeconds = 26L * 3_600L,
+            predictions = listOf(prediction("t1", "s1", 1, todayLate).copy(startDate = "20261005")),
+            vehicles = listOf(vehicle("t1").copy(startDate = "20261005")),
+            limit = 40,
+        )
+        val t1s = result.filter { it.tripId == "t1" }
+        assertEquals(2, t1s.size)
+        assertEquals(Arrival.Status.LIVE, t1s[0].status)
+        assertEquals(ServiceDate(20_261_005), t1s[0].serviceDate)
+        assertEquals(Arrival.Status.SCHEDULED, t1s[1].status)
+        assertEquals(ServiceDate(20_261_006), t1s[1].serviceDate)
+        assertNull(t1s[1].predicted)
+        assertNull(t1s[1].vehicle)
+    }
 }

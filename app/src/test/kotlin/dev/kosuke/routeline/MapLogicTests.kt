@@ -212,5 +212,14 @@ class MapLogicTests {
         assertEquals(350.0, phonePad.bottom, 1e-6)
         val widePad = CameraMath.fitPadding(bottomInset = 200.0, leadingInset = 360.0, wide = true)
         assertEquals(400.0, widePad.left, 1e-6)
+
+        // Compact landscape viewport height (360dp): vertical padding must leave >= 120dp interior space.
+        val compactPad = CameraMath.fitPadding(
+            bottomInset = 200.0,
+            leadingInset = 0.0,
+            wide = false,
+            viewportHeightDp = 360.0,
+        )
+        assertTrue(compactPad.top + compactPad.bottom <= 240.0 + 1e-6)
     }
 }

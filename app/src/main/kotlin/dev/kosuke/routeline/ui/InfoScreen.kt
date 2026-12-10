@@ -490,7 +490,7 @@ private fun SummaryTile(
         color = MaterialTheme.colorScheme.surface,
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .clickable(enabled = count > 0, onClick = onClick)
             .semantics(mergeDescendants = true) {},
     ) {
         Column(

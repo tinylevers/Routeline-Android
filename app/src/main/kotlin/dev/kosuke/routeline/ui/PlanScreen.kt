@@ -2,6 +2,8 @@ package dev.kosuke.routeline.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -513,12 +515,16 @@ fun PlanScreen(
         val pickerState = rememberTimePickerState(
             initialHour = zoned.hour,
             initialMinute = zoned.minute,
-            is24Hour = timeText.clockFormat == dev.kosuke.routeline.support.ClockFormat.TWENTY_FOUR_HOUR,
+            is24Hour = timeText.use24Hour,
         )
         AlertDialog(
             onDismissRequest = { showTimePicker = false },
             title = { Text(stringResource(R.string.plan_pick_time)) },
-            text = { TimePicker(state = pickerState) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    TimePicker(state = pickerState)
+                }
+            },
             confirmButton = {
                 TextButton(
                     onClick = {

@@ -104,7 +104,7 @@ data class RouteLook(
             }
 
             val widthScale = state.prefs.lineWidthScale * (if (isFocused) 1.5 else 1.0)
-            val orderedIds = state.overlay?.orderedRoutes?.map { it.id }.orEmpty()
+            val orderedIds = state.overlay?.orderedRouteIds.orEmpty()
             val baseHex = RouteColors.fillHex(
                 routeId = route.id,
                 agencyColorHex = route.colorHex,

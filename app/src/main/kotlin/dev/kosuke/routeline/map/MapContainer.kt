@@ -147,11 +147,16 @@ fun MapContainer(
     }
 
     DisposableEffect(lifecycleOwner, mapView) {
-        fun snapshotCamera() {
+        fun snapshotCamera(flushPendingSave: Boolean = false) {
             val pos = holder.map?.cameraPosition ?: return
             val target = pos.target ?: return
             if (target.latitude.isFinite() && target.longitude.isFinite() && pos.zoom.isFinite()) {
                 currentOnCameraSnapshot?.invoke(target.latitude, target.longitude, pos.zoom)
+                if (flushPendingSave && holder.cameraSaveJob?.isActive == true) {
+                    holder.cameraSaveJob?.cancel()
+                    holder.cameraSaveJob = null
+                    currentOnCameraMoved(target.latitude, target.longitude, pos.zoom)
+                }
             }
         }
 
@@ -170,21 +175,21 @@ fun MapContainer(
                     }
                 }
                 Lifecycle.Event.ON_PAUSE -> {
-                    snapshotCamera()
+                    snapshotCamera(flushPendingSave = true)
                     if (!holder.isDestroyed && holder.isResumed) {
                         mapView.onPause()
                         holder.isResumed = false
                     }
                 }
                 Lifecycle.Event.ON_STOP -> {
-                    snapshotCamera()
+                    snapshotCamera(flushPendingSave = true)
                     if (!holder.isDestroyed && holder.isStarted) {
                         mapView.onStop()
                         holder.isStarted = false
                     }
                 }
                 Lifecycle.Event.ON_DESTROY -> {
-                    snapshotCamera()
+                    snapshotCamera(flushPendingSave = true)
                     holder.destroy(mapView)
                 }
                 else -> Unit
@@ -192,7 +197,7 @@ fun MapContainer(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
-            snapshotCamera()
+            snapshotCamera(flushPendingSave = true)
             lifecycleOwner.lifecycle.removeObserver(observer)
             holder.destroy(mapView)
         }
@@ -280,11 +285,19 @@ fun MapContainer(
                 holder.layers = layers
                 layers.updateStyleAndFocus(currentState)
                 layers.updateStops(currentState)
+                val nowSec = SystemClock.elapsedRealtime() / 1_000.0
+                val liveState = if (currentState.buses.isNotEmpty()) {
+                    val liveBuses = busAnimator.positions(nowSec).list
+                    if (liveBuses.isNotEmpty()) currentState.copy(buses = liveBuses, nowSeconds = nowSec) else currentState
+                } else {
+                    currentState
+                }
                 layers.updateBuses(
-                    state = currentState,
+                    state = liveState,
                     schedule = currentSchedule,
                     vehicleDelays = currentDelays,
                     now = Instant.now(),
+                    includeIdle = true,
                 )
             } else {
                 holder.layers = null
@@ -293,17 +306,25 @@ fun MapContainer(
         }
     }
 
-    // Incremental layer updates when state changes
+    // Incremental layer updates when state changes (preserves animated bus positions!)
     LaunchedEffect(mapState, schedule, vehicleDelays, styleReadyVersion) {
         if (holder.isDestroyed) return@LaunchedEffect
         val layers = holder.layers ?: return@LaunchedEffect
         layers.updateStyleAndFocus(mapState)
         layers.updateStops(mapState)
+        val nowSec = SystemClock.elapsedRealtime() / 1_000.0
+        val liveState = if (mapState.buses.isNotEmpty()) {
+            val liveBuses = busAnimator.positions(nowSec).list
+            if (liveBuses.isNotEmpty()) mapState.copy(buses = liveBuses, nowSeconds = nowSec) else mapState
+        } else {
+            mapState
+        }
         layers.updateBuses(
-            state = mapState,
+            state = liveState,
             schedule = schedule,
             vehicleDelays = vehicleDelays,
             now = Instant.now(),
+            includeIdle = true,
         )
     }
 
@@ -328,6 +349,7 @@ fun MapContainer(
                     schedule = currentSchedule,
                     vehicleDelays = currentDelays,
                     now = Instant.now(),
+                    includeIdle = false,
                 )
                 if (frame.finished) break
             }
@@ -410,10 +432,16 @@ fun MapContainer(
                     for (c in finite) {
                         builder.include(LatLng(c.latitude, c.longitude))
                     }
+                    val viewportHeightDp = if (mapView.height > 0 && density > 0f) {
+                        mapView.height / density.toDouble()
+                    } else {
+                        null
+                    }
                     val pad = CameraMath.fitPadding(
                         bottomInset = effectiveBottom,
                         leadingInset = effectiveLeading,
                         wide = effectiveWide,
+                        viewportHeightDp = viewportHeightDp,
                     )
                     try {
                         val update = CameraUpdateFactory.newLatLngBounds(

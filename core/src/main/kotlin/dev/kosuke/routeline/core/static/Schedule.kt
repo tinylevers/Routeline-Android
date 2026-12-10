@@ -6,6 +6,7 @@ import java.nio.file.Path
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 
@@ -68,6 +69,7 @@ class Schedule(
     )
 
     private val lookbackDays: Int
+    private val activeServicesCache = ConcurrentHashMap<ServiceDate, Set<String>>()
 
     init {
         var maxSec = 0
@@ -80,22 +82,23 @@ class Schedule(
     }
 
     /** Returns all `service_id` values running on [on] after applying calendar exceptions. */
-    fun activeServiceIds(on: ServiceDate): Set<String> {
-        val weekday = on.weekdayIndex(timeZone)
-        val active = HashSet<String>()
-        for ((serviceId, cal) in calendars) {
-            if (on.value >= cal.startDate && on.value <= cal.endDate && cal.weekdays[weekday]) {
-                active.add(serviceId)
+    fun activeServiceIds(on: ServiceDate): Set<String> =
+        activeServicesCache.computeIfAbsent(on) { date ->
+            val weekday = date.weekdayIndex(timeZone)
+            val active = HashSet<String>()
+            for ((serviceId, cal) in calendars) {
+                if (date.value >= cal.startDate && date.value <= cal.endDate && cal.weekdays[weekday]) {
+                    active.add(serviceId)
+                }
             }
-        }
-        for ((serviceId, dates) in calendarExceptions) {
-            when (dates[on]) {
-                EXCEPTION_ADDED -> active.add(serviceId)
-                EXCEPTION_REMOVED -> active.remove(serviceId)
+            for ((serviceId, dates) in calendarExceptions) {
+                when (dates[date]) {
+                    EXCEPTION_ADDED -> active.add(serviceId)
+                    EXCEPTION_REMOVED -> active.remove(serviceId)
+                }
             }
+            active
         }
-        return active
-    }
 
     /** Returns all scheduled trips active at [at], optionally inset by [inset] seconds at each end. */
     fun scheduledTrips(at: Instant, inset: Int = 0): List<ScheduledTripMatch> {
@@ -233,6 +236,36 @@ class Schedule(
             "trips.txt",
             "stop_times.txt",
         )
+
+        /**
+         * Reads only `agency.txt` from [path] to obtain the agency [ZoneId] without loading the
+         * full static GTFS archive into memory.
+         */
+        fun readTimeZone(path: Path): ZoneId? {
+            return try {
+                ZipFile(path.toFile()).use { archive ->
+                    val entry = indexZipEntries(archive)["agency.txt"] ?: return null
+                    val bytes = archive.getInputStream(entry).use { it.readBytes() }
+                    val csv = CSVFile(bytes)
+                    val tzCol = csv.header["agency_timezone"] ?: return null
+                    var resolved: ZoneId? = null
+                    csv.forEachRow { row ->
+                        if (resolved != null) return@forEachRow
+                        val name = row.string(tzCol).trim()
+                        if (name.isNotEmpty()) {
+                            resolved = try {
+                                ZoneId.of(name)
+                            } catch (_: Exception) {
+                                null
+                            }
+                        }
+                    }
+                    resolved
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
 
         /**
          * Validates that [path] is a readable ZIP archive containing all required non-empty GTFS

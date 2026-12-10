@@ -6,11 +6,24 @@ import dev.kosuke.routeline.core.HttpTransport
 import dev.kosuke.routeline.core.Schedule
 import dev.kosuke.routeline.core.TimetableIndex
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/** Process-wide mutex coordinating static GTFS ZIP reads/writes between UI (`AppModel`) and `RouteWatchWorker`. */
+object TimetableStorageLock {
+    val mutex: Mutex = Mutex()
+}
 
 /** Validated GTFS ZIP downloaded to a temporary file alongside its lightweight [TimetableIndex]. */
 data class DownloadedTimetable(
@@ -34,6 +47,10 @@ sealed class TimetableDownloadOutcome {
  */
 class OkHttpTransport(
     private val client: OkHttpClient = sharedClient,
+    private val downloadClient: OkHttpClient = client.newBuilder()
+        .readTimeout(30, TimeUnit.SECONDS)
+        .callTimeout(120, TimeUnit.SECONDS)
+        .build(),
 ) : HttpTransport {
     override suspend fun get(url: String): HttpResponse = withContext(Dispatchers.IO) {
         val request = Request.Builder()
@@ -41,19 +58,41 @@ class OkHttpTransport(
             .header("User-Agent", USER_AGENT)
             .get()
             .build()
-        client.newCall(request).execute().use { response ->
-            val headers = LinkedHashMap<String, String>()
-            for (name in response.headers.names()) {
-                val values = response.headers.values(name)
-                if (values.isNotEmpty()) {
-                    headers[name] = values.joinToString(", ")
-                }
-            }
-            val bytes = response.body.bytes()
-            HttpResponse(
-                statusCode = response.code,
-                headers = headers,
-                body = bytes,
+        val call = client.newCall(request)
+        suspendCancellableCoroutine { cont ->
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(
+                object : Callback {
+                    override fun onFailure(call: Call, e: IOException) {
+                        if (cont.isActive) cont.resumeWithException(e)
+                    }
+
+                    override fun onResponse(call: Call, response: Response) {
+                        try {
+                            response.use { res ->
+                                val headers = LinkedHashMap<String, String>()
+                                for (name in res.headers.names()) {
+                                    val values = res.headers.values(name)
+                                    if (values.isNotEmpty()) {
+                                        headers[name] = values.joinToString(", ")
+                                    }
+                                }
+                                val bytes = res.body.bytes()
+                                if (cont.isActive) {
+                                    cont.resume(
+                                        HttpResponse(
+                                            statusCode = res.code,
+                                            headers = headers,
+                                            body = bytes,
+                                        ),
+                                    )
+                                }
+                            }
+                        } catch (t: Throwable) {
+                            if (cont.isActive) cont.resumeWithException(t)
+                        }
+                    }
+                },
             )
         }
     }
@@ -100,7 +139,7 @@ class OkHttpTransport(
             }
         }
 
-        client.newCall(reqBuilder.build()).execute().use { response ->
+        downloadClient.newCall(reqBuilder.build()).execute().use { response ->
             if (response.code == 304) {
                 store.putString(LAST_CHECKED_KEY, nowMillis.toString())
                 return@withContext false
@@ -108,14 +147,15 @@ class OkHttpTransport(
             if (response.code !in 200..299) {
                 return@withContext false
             }
-            val bytes = response.body.bytes()
-            dataMeter.record(DataKind.TIMETABLE, bytes = bytes.size.toLong(), metered = isMetered)
-            if (bytes.isEmpty()) return@withContext false
-
             val parent = targetZip.parentFile ?: return@withContext false
             parent.mkdirs()
             val tempFile = File(parent, "${targetZip.name}.tmp")
-            tempFile.writeBytes(bytes)
+            val byteCount = streamToFile(response, tempFile)
+            dataMeter.record(DataKind.TIMETABLE, bytes = byteCount, metered = isMetered)
+            if (byteCount <= 0L) {
+                tempFile.delete()
+                return@withContext false
+            }
 
             if (!Schedule.validateZip(tempFile.toPath())) {
                 tempFile.delete()
@@ -127,9 +167,7 @@ class OkHttpTransport(
                 tempFile.delete()
             }
 
-            response.header("ETag")?.let { store.putString(ETAG_KEY, it) }
-            response.header("Last-Modified")?.let { store.putString(LAST_MODIFIED_KEY, it) }
-            store.putString(LAST_CHECKED_KEY, nowMillis.toString())
+            saveTimetableHeaders(store, response.header("ETag"), response.header("Last-Modified"), nowMillis)
             true
         }
     }
@@ -174,7 +212,7 @@ class OkHttpTransport(
             }
         }
 
-        client.newCall(reqBuilder.build()).execute().use { response ->
+        downloadClient.newCall(reqBuilder.build()).execute().use { response ->
             if (response.code == 304) {
                 store.putString(LAST_CHECKED_KEY, nowMillis.toString())
                 return@withContext TimetableDownloadOutcome.NotModified
@@ -182,13 +220,15 @@ class OkHttpTransport(
             if (response.code !in 200..299) {
                 return@withContext TimetableDownloadOutcome.Failed
             }
-            val bytes = response.body.bytes()
-            dataMeter.record(DataKind.TIMETABLE, bytes = bytes.size.toLong(), metered = isMetered)
-            if (bytes.isEmpty()) return@withContext TimetableDownloadOutcome.Failed
 
             stagingDir.mkdirs()
             val tempFile = File(stagingDir, "mmt_gtfs.download.tmp")
-            tempFile.writeBytes(bytes)
+            val byteCount = streamToFile(response, tempFile)
+            dataMeter.record(DataKind.TIMETABLE, bytes = byteCount, metered = isMetered)
+            if (byteCount <= 0L) {
+                tempFile.delete()
+                return@withContext TimetableDownloadOutcome.Failed
+            }
 
             if (!Schedule.validateZip(tempFile.toPath())) {
                 tempFile.delete()
@@ -211,6 +251,22 @@ class OkHttpTransport(
                 ),
             )
         }
+    }
+
+    private fun streamToFile(response: Response, dest: File): Long {
+        var total = 0L
+        response.body.byteStream().use { input ->
+            dest.outputStream().buffered().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    output.write(buffer, 0, read)
+                    total += read
+                }
+            }
+        }
+        return total
     }
 
     /** Persists HTTP caching headers and timestamp after accepting a downloaded timetable. */

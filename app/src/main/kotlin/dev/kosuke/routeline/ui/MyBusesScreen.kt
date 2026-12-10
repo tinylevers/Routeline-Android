@@ -56,8 +56,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,8 +72,11 @@ import dev.kosuke.routeline.map.MapOverlay
 import dev.kosuke.routeline.map.MapOverlayData
 import dev.kosuke.routeline.support.Preferences
 import dev.kosuke.routeline.support.TimeText
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.TextStyle
+import java.util.Locale
 import java.util.UUID
 
 /**
@@ -582,6 +588,9 @@ private fun WatchRuleEditorDialog(
                         ) {
                             for (dayIdx in 0..6) {
                                 val active = dayIdx in selectedDays
+                                val fullDayName = remember(dayIdx) {
+                                    DayOfWeek.of(dayIdx + 1).getDisplayName(TextStyle.FULL, Locale.getDefault())
+                                }
                                 Surface(
                                     shape = CircleShape,
                                     color = if (active) {
@@ -593,7 +602,11 @@ private fun WatchRuleEditorDialog(
                                     modifier = Modifier
                                         .size(34.dp)
                                         .clip(CircleShape)
-                                        .clickable {
+                                        .semantics {
+                                            contentDescription = fullDayName
+                                            stateDescription = if (active) "Selected" else "Not selected"
+                                        }
+                                        .clickable(role = Role.Checkbox) {
                                             selectedDays = if (active) {
                                                 selectedDays - dayIdx
                                             } else {
@@ -723,7 +736,11 @@ private fun WatchRuleEditorDialog(
         AlertDialog(
             onDismissRequest = { pickingStartTime = false },
             title = { Text(stringResource(R.string.my_buses_from)) },
-            text = { TimePicker(state = state) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    TimePicker(state = state)
+                }
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -754,7 +771,11 @@ private fun WatchRuleEditorDialog(
         AlertDialog(
             onDismissRequest = { pickingEndTime = false },
             title = { Text(stringResource(R.string.my_buses_to)) },
-            text = { TimePicker(state = state) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    TimePicker(state = state)
+                }
+            },
             confirmButton = {
                 TextButton(
                     onClick = {

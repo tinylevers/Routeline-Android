@@ -102,19 +102,26 @@ object Geometry {
     )
 
     private fun projectOntoPolyline(on: List<Coordinate>, to: Coordinate): Projection? {
-        if (on.isEmpty()) return null
+        if (on.isEmpty() || !to.latitude.isFinite() || !to.longitude.isFinite()) return null
         if (on.size == 1) {
-            return Projection(distance = distance(to, on[0]), segmentIndex = 0, t = 0.0)
+            val only = on[0]
+            if (!only.latitude.isFinite() || !only.longitude.isFinite()) return null
+            return Projection(distance = distance(to, only), segmentIndex = 0, t = 0.0)
         }
 
         val cosLat = cos(Math.toRadians(to.latitude))
         var bestDistSq = Double.MAX_VALUE
-        var bestIndex = 0
+        var bestIndex = -1
         var bestT = 0.0
 
         for (i in 0 until on.size - 1) {
             val a = on[i]
             val b = on[i + 1]
+            if (!a.latitude.isFinite() || !a.longitude.isFinite() ||
+                !b.latitude.isFinite() || !b.longitude.isFinite()
+            ) {
+                continue
+            }
             val ax = (a.longitude - to.longitude) * METERS_PER_DEGREE * cosLat
             val ay = (a.latitude - to.latitude) * METERS_PER_DEGREE
             val bx = (b.longitude - to.longitude) * METERS_PER_DEGREE * cosLat
@@ -134,6 +141,7 @@ object Geometry {
             }
         }
 
+        if (bestIndex < 0) return null
         return Projection(distance = sqrt(bestDistSq), segmentIndex = bestIndex, t = bestT)
     }
 

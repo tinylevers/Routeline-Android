@@ -16,6 +16,31 @@ data class NextTrip(
 object BusNextTrip {
     private const val DEPARTURE_GRACE_SECONDS: Long = 120L
 
+    /** Batch version indexing [predictions] by `vehicleId` once (`O(P + V)` instead of `O(V * P)`). */
+    fun ofAll(
+        vehicles: List<VehicleSample>,
+        predictions: List<TripPrediction>,
+        schedule: Schedule,
+        now: Instant,
+    ): Map<String, NextTrip> {
+        if (vehicles.isEmpty() || predictions.isEmpty()) return emptyMap()
+        val byVehicle = HashMap<String, MutableList<TripPrediction>>(predictions.size)
+        for (p in predictions) {
+            if (p.vehicleId.isNotEmpty()) {
+                byVehicle.getOrPut(p.vehicleId) { mutableListOf() }.add(p)
+            }
+        }
+        val result = HashMap<String, NextTrip>(vehicles.size)
+        for (v in vehicles) {
+            val list = byVehicle[v.vehicleId] ?: continue
+            val next = of(v, list, schedule, now)
+            if (next != null) {
+                result[v.id] = next
+            }
+        }
+        return result
+    }
+
     fun of(
         vehicle: VehicleSample,
         predictions: List<TripPrediction>,

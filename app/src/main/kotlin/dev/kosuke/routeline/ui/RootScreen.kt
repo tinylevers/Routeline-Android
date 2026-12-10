@@ -67,6 +67,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,6 +76,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -295,7 +297,7 @@ fun RootScreen(
         is ActiveSheet.Punctuality -> "punct:${sheet.routeId}:${sheet.stopId}"
         null -> null
     }
-    var isSheetExpanded by remember(sheetIdentity) {
+    var isSheetExpanded by rememberSaveable(sheetIdentity) {
         mutableStateOf(uiState.activeSheet is ActiveSheet.Punctuality)
     }
 
@@ -303,24 +305,10 @@ fun RootScreen(
         uiState.alerts.count { it.isActive(uiState.now) }
     }
 
-    var pillTick by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(uiState.feedTimestamp) {
-        if (uiState.feedTimestamp != null) {
-            while (isActive) {
-                delay(1_000L)
-                pillTick++
-            }
-        }
-    }
-    val liveAgeSeconds = remember(uiState.feedTimestamp, uiState.feedAgeSeconds, pillTick) {
-        uiState.feedTimestamp?.let { ts ->
-            safeSecondsBetween(ts, Instant.now()).takeIf { it.isFinite() }?.coerceAtLeast(0.0)
-        } ?: uiState.feedAgeSeconds
-    }
     val busCount = uiState.serviceStatus?.busesOnRoad ?: uiState.vehicles.count { it.tripId.isNotBlank() }
-    val isFeedLate = (liveAgeSeconds ?: 0.0) > 75.0
+    val isFeedLate = (uiState.feedAgeSeconds ?: 0.0) > 75.0
     val localizedStatusText = localizedStatusPillText(
-        ageSeconds = liveAgeSeconds,
+        ageSeconds = uiState.feedAgeSeconds,
         buses = busCount,
         offline = !uiState.isOnline,
         failing = uiState.isFeedFailing,
@@ -396,6 +384,11 @@ fun RootScreen(
             val widthDp = maxWidth.value.toDouble()
             val isCompact = maxHeight < 480.dp
             val isWide = WideLayout.isWide(widthDp, isCompact = isCompact)
+            LaunchedEffect(isWide) {
+                if (isWide && drawerState.isOpen) {
+                    drawerState.close()
+                }
+            }
             val showsWidePanel = isWide && WideLayout.showsPanel(uiState.appMode, uiState.activeSheet != null)
             val leadingInsetDp = when {
                 showsWidePanel -> WideLayout.leadingInsetDp(widthDp)
@@ -403,7 +396,7 @@ fun RootScreen(
                 else -> 0.0
             }
 
-            val restingSheetHeight = 340.dp
+            val restingSheetHeight = minOf(340.dp, maxHeight * 0.50f).coerceAtLeast(180.dp)
             val expandedSheetHeight = (maxHeight * 0.84f).coerceAtLeast(restingSheetHeight)
             val sheetHeight by animateDpAsState(
                 targetValue = if (isSheetExpanded) expandedSheetHeight else restingSheetHeight,
@@ -555,12 +548,12 @@ fun RootScreen(
                             alertCount = activeAlertsCount,
                         )
                     }
-                    StatusPill(
-                        text = localizedStatusText,
+                    LiveStatusPill(
+                        feedTimestamp = uiState.feedTimestamp,
+                        fallbackAgeSeconds = uiState.feedAgeSeconds,
+                        busCount = busCount,
                         isOnline = uiState.isOnline,
                         isFailing = uiState.isFeedFailing,
-                        isLate = isFeedLate,
-                        hasFeed = uiState.feedTimestamp != null,
                         onClick = { model.setShowLiveSummary(true) },
                     )
                 }
@@ -802,6 +795,7 @@ fun RootScreen(
                             .fillMaxSize()
                             .navigationBarsPadding(),
                     ) {
+                        val dragThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
@@ -811,15 +805,15 @@ fun RootScreen(
                                         if (isSheetExpanded) R.string.action_collapse else R.string.action_expand,
                                     ),
                                 ) { isSheetExpanded = !isSheetExpanded }
-                                .pointerInput(isSheetExpanded) {
+                                .pointerInput(isSheetExpanded, dragThresholdPx) {
                                     var dragTotal = 0f
                                     detectVerticalDragGestures(
                                         onDragStart = { dragTotal = 0f },
                                         onVerticalDrag = { _, dragAmount -> dragTotal += dragAmount },
                                         onDragEnd = {
-                                            if (dragTotal < -48f) {
+                                            if (dragTotal < -dragThresholdPx) {
                                                 isSheetExpanded = true
-                                            } else if (dragTotal > 48f) {
+                                            } else if (dragTotal > dragThresholdPx) {
                                                 if (isSheetExpanded) {
                                                     isSheetExpanded = false
                                                 } else {
@@ -830,7 +824,7 @@ fun RootScreen(
                                         },
                                     )
                                 }
-                                .padding(vertical = 8.dp),
+                                .padding(vertical = 12.dp),
                         ) {
                             Box(
                                 modifier = Modifier
@@ -1240,6 +1234,7 @@ private fun ActiveSheetContent(
                 val routesAtStop = uiState.overlay.network.routesByStop[stop.id].orEmpty()
                 val arrivals = remember(
                     stop.id,
+                    activeSheet.showFullTimetable,
                     activeSheet.showHiddenRoutes,
                     uiState.schedule,
                     uiState.predictions,
@@ -1250,7 +1245,11 @@ private fun ActiveSheetContent(
                     uiState.preferences.hiddenRoutes,
                     uiState.focus.routes,
                 ) {
-                    model.upcomingArrivals(stop.id, activeSheet.showHiddenRoutes)
+                    if (activeSheet.showFullTimetable) {
+                        emptyList()
+                    } else {
+                        model.upcomingArrivals(stop.id, activeSheet.showHiddenRoutes)
+                    }
                 }
                 val alerts = remember(stop.id, routesAtStop, uiState.alerts, uiState.now) {
                     model.alertsForStop(stop.id, routesAtStop)
@@ -1783,6 +1782,7 @@ private fun FocusChip(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
+                        .weight(1f, fill = false)
                         .clip(RoundedCornerShape(8.dp))
                         .clickable { menuExpanded = true }
                         .padding(horizontal = 4.dp, vertical = 2.dp),
@@ -1792,6 +1792,7 @@ private fun FocusChip(
                         style = MaterialTheme.typography.labelLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     Icon(
                         imageVector = Icons.Default.ArrowDropDown,
@@ -1968,6 +1969,49 @@ private fun FailureBanner(
             }
         }
     }
+}
+
+@Composable
+private fun LiveStatusPill(
+    feedTimestamp: Instant?,
+    fallbackAgeSeconds: Double?,
+    busCount: Int,
+    isOnline: Boolean,
+    isFailing: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var tick by remember(feedTimestamp) { mutableLongStateOf(0L) }
+    LaunchedEffect(feedTimestamp) {
+        if (feedTimestamp != null) {
+            while (isActive) {
+                delay(1_000L)
+                tick++
+            }
+        }
+    }
+    val ageSeconds = remember(feedTimestamp, fallbackAgeSeconds, tick) {
+        feedTimestamp?.let { ts ->
+            safeSecondsBetween(ts, Instant.now()).takeIf { it.isFinite() }?.coerceAtLeast(0.0)
+        } ?: fallbackAgeSeconds
+    }
+    val isLate = (ageSeconds ?: 0.0) > 75.0
+    val text = localizedStatusPillText(
+        ageSeconds = ageSeconds,
+        buses = busCount,
+        offline = !isOnline,
+        failing = isFailing,
+        late = isLate,
+    )
+    StatusPill(
+        text = text,
+        isOnline = isOnline,
+        isFailing = isFailing,
+        isLate = isLate,
+        hasFeed = feedTimestamp != null,
+        onClick = onClick,
+        modifier = modifier,
+    )
 }
 
 @Composable

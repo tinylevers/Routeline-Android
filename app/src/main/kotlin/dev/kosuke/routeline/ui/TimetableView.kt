@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,8 +92,8 @@ fun TimetableView(
     val days = remember(today, schedule.timeZone) {
         (0 until 7).map { offset -> today.adding(offset, schedule.timeZone) }
     }
-    var selectedDayIndex by remember { mutableIntStateOf(0) }
-    var selectedRouteId by remember { mutableStateOf<String?>(null) }
+    var selectedDayIndex by rememberSaveable(stopId) { mutableIntStateOf(0) }
+    var selectedRouteId by rememberSaveable(stopId) { mutableStateOf<String?>(null) }
 
     val selectedDate = days[selectedDayIndex.coerceIn(0, days.lastIndex)]
     val dayFmt = remember { DateTimeFormatter.ofPattern("EEE M/d", Locale.getDefault()) }

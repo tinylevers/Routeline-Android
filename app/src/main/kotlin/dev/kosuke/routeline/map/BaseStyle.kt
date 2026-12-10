@@ -33,7 +33,11 @@ object BaseStyle {
         val glyphsDir = File(baseDir, "glyphs").apply { mkdirs() }
 
         val hasPmtiles = copyPmtilesIfNeeded(assets, pmtilesFile)
-        copyGlyphsIfNeeded(assets, ASSET_GLYPHS_DIR, glyphsDir)
+        val glyphsMarker = File(glyphsDir, ".extracted_v1")
+        if (!glyphsMarker.isFile) {
+            copyGlyphsIfNeeded(assets, ASSET_GLYPHS_DIR, glyphsDir)
+            runCatching { glyphsMarker.writeText("ok") }
+        }
 
         val styleJson = if (hasPmtiles) {
             val assetName = if (isDark) ASSET_STYLE_DARK else ASSET_STYLE_LIGHT
@@ -129,10 +133,17 @@ object BaseStyle {
         for (entry in entries) {
             val childAssetPath = "$assetPath/$entry"
             val childDest = File(destDir, entry)
-            val subEntries = try {
-                assets.list(childAssetPath)
-            } catch (_: Exception) {
+            val isKnownFile = entry.endsWith(".pbf", ignoreCase = true) ||
+                entry.endsWith(".txt", ignoreCase = true) ||
+                entry.endsWith(".json", ignoreCase = true)
+            val subEntries = if (isKnownFile) {
                 null
+            } else {
+                try {
+                    assets.list(childAssetPath)
+                } catch (_: Exception) {
+                    null
+                }
             }
             if (!subEntries.isNullOrEmpty()) {
                 childDest.mkdirs()

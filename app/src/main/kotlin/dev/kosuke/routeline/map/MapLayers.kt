@@ -104,6 +104,11 @@ class MapLayers(
     private val overriddenRouteSources = HashSet<String>()
     private var lastFocusKey: FocusKey? = null
     private var lastStopsKey: StopsKey? = null
+    private val nonEmptyBusSources = HashSet<String>()
+    private var hadHighlights = false
+    private var hadOffRoute = false
+    private var hadStale = false
+    private var hadSelectedBus = false
 
     init {
         registerBitmaps()
@@ -848,15 +853,27 @@ class MapLayers(
                 PropertyFactory.circleRadius(radius + 2.0f),
             )
             val busLabelVis = if (state.prefs.showRouteNameOnBuses) Property.VISIBLE else Property.NONE
+            val labelTextHex = RouteColors.toCssHex(theme.labelText)
+            val labelHaloHex = RouteColors.toCssHex(theme.labelHalo)
             style.getLayerAs<SymbolLayer>("bus-label-${route.id}")?.setProperties(
                 PropertyFactory.textColor(textHex),
                 PropertyFactory.visibility(busLabelVis),
             )
+            style.getLayerAs<SymbolLayer>("bus-tag-${route.id}")?.setProperties(
+                PropertyFactory.textColor(labelTextHex),
+                PropertyFactory.textHaloColor(labelHaloHex),
+            )
         }
 
+        val labelTextHex = RouteColors.toCssHex(theme.labelText)
+        val labelHaloHex = RouteColors.toCssHex(theme.labelHalo)
         val busLabelVis = if (state.prefs.showRouteNameOnBuses) Property.VISIBLE else Property.NONE
         style.getLayerAs<SymbolLayer>("bus-idle-label")?.setProperties(
             PropertyFactory.visibility(busLabelVis),
+        )
+        style.getLayerAs<SymbolLayer>("bus-idle-tag")?.setProperties(
+            PropertyFactory.textColor(labelTextHex),
+            PropertyFactory.textHaloColor(labelHaloHex),
         )
         style.getLayerAs<SymbolLayer>(LAYER_SELECTED_BUS_LABEL)?.setProperties(
             PropertyFactory.visibility(busLabelVis),
@@ -969,6 +986,10 @@ class MapLayers(
             PropertyFactory.textColor(RouteColors.toCssHex(theme.labelText)),
             PropertyFactory.textHaloColor(RouteColors.toCssHex(theme.labelHalo)),
         )
+        style.getLayerAs<SymbolLayer>(LAYER_TERMINAL_LABELS)?.setProperties(
+            PropertyFactory.textColor(RouteColors.toCssHex(theme.labelText)),
+            PropertyFactory.textHaloColor(RouteColors.toCssHex(theme.labelHalo)),
+        )
 
         val selectedFeature = state.selectedStopId?.let { overlay.stops[it] }?.let { stop ->
             val pt = safePoint(stop.longitude, stop.latitude) ?: return@let null
@@ -1043,6 +1064,7 @@ class MapLayers(
         schedule: Schedule?,
         vehicleDelays: Map<String, Double>,
         now: Instant,
+        includeIdle: Boolean = true,
     ) {
         val byRoute = HashMap<String, MutableList<Feature>>()
         val highlightFeatures = ArrayList<Feature>()
@@ -1145,36 +1167,78 @@ class MapLayers(
             }
         }
 
-        for (route in overlay.orderedRoutes) {
-            val list = byRoute[route.id].orEmpty()
-            style.getSourceAs<GeoJsonSource>(busSourceId(route.id))
-                ?.setGeoJson(FeatureCollection.fromFeatures(list))
+        // If the selected vehicle is an idle/layover bus, highlight it on SRC_SELECTED_BUS so it never vanishes.
+        if (selectedFeatures.isEmpty() && state.selectedVehicleId != null) {
+            val selectedIdle = state.idleBuses.firstOrNull { it.vehicleId == state.selectedVehicleId }
+            val pt = selectedIdle?.let { safePoint(it.coordinate.longitude, it.coordinate.latitude) }
+            if (selectedIdle != null && pt != null) {
+                selectedFeatures.add(
+                    Feature.fromGeometry(pt).apply {
+                        addStringProperty("id", selectedIdle.vehicleId)
+                        addStringProperty("label", selectedIdle.nextRouteShortName ?: "!")
+                        addStringProperty("fill", "#64748B")
+                        addStringProperty("text", "#FFFFFF")
+                        addBooleanProperty("estimated", false)
+                        addStringProperty("ringImg", MapLayersMath.ringImage(null))
+                    },
+                )
+            }
         }
 
-        val idleFeatures = if (state.focus.isActive) {
-            emptyList()
-        } else {
-            state.idleBuses.mapNotNull { idle ->
-                val pt = safePoint(idle.coordinate.longitude, idle.coordinate.latitude) ?: return@mapNotNull null
-                Feature.fromGeometry(pt).apply {
-                    addStringProperty("id", idle.vehicleId)
-                    addStringProperty("label", idle.nextRouteShortName ?: "!")
-                    idle.minutesUntilDeparture?.let { mins ->
-                        addStringProperty("tag", "in ${mins}m")
+        // Only serialize GeoJSON for route sources that have active buses or transitioned to empty.
+        for (route in overlay.orderedRoutes) {
+            val list = byRoute[route.id]
+            val srcId = busSourceId(route.id)
+            if (!list.isNullOrEmpty()) {
+                nonEmptyBusSources.add(srcId)
+                style.getSourceAs<GeoJsonSource>(srcId)
+                    ?.setGeoJson(FeatureCollection.fromFeatures(list))
+            } else if (nonEmptyBusSources.remove(srcId)) {
+                style.getSourceAs<GeoJsonSource>(srcId)
+                    ?.setGeoJson(EMPTY_COLLECTION)
+            }
+        }
+
+        if (includeIdle) {
+            val idleFeatures = if (state.focus.isActive) {
+                emptyList()
+            } else {
+                state.idleBuses.mapNotNull { idle ->
+                    if (idle.vehicleId == state.selectedVehicleId) return@mapNotNull null
+                    val pt = safePoint(idle.coordinate.longitude, idle.coordinate.latitude) ?: return@mapNotNull null
+                    Feature.fromGeometry(pt).apply {
+                        addStringProperty("id", idle.vehicleId)
+                        addStringProperty("label", idle.nextRouteShortName ?: "!")
+                        idle.minutesUntilDeparture?.let { mins ->
+                            addStringProperty("tag", "in ${mins}m")
+                        }
                     }
                 }
             }
+            style.getSourceAs<GeoJsonSource>(SRC_BUS_IDLE)
+                ?.setGeoJson(FeatureCollection.fromFeatures(idleFeatures))
         }
-        style.getSourceAs<GeoJsonSource>(SRC_BUS_IDLE)
-            ?.setGeoJson(FeatureCollection.fromFeatures(idleFeatures))
-        style.getSourceAs<GeoJsonSource>(SRC_BUS_HIGHLIGHTS)
-            ?.setGeoJson(FeatureCollection.fromFeatures(highlightFeatures))
-        style.getSourceAs<GeoJsonSource>(SRC_BUS_OFF_ROUTE)
-            ?.setGeoJson(FeatureCollection.fromFeatures(offRouteFeatures))
-        style.getSourceAs<GeoJsonSource>(SRC_BUS_STALE)
-            ?.setGeoJson(FeatureCollection.fromFeatures(staleFeatures))
-        style.getSourceAs<GeoJsonSource>(SRC_SELECTED_BUS)
-            ?.setGeoJson(FeatureCollection.fromFeatures(selectedFeatures))
+
+        if (highlightFeatures.isNotEmpty() || hadHighlights) {
+            hadHighlights = highlightFeatures.isNotEmpty()
+            style.getSourceAs<GeoJsonSource>(SRC_BUS_HIGHLIGHTS)
+                ?.setGeoJson(if (hadHighlights) FeatureCollection.fromFeatures(highlightFeatures) else EMPTY_COLLECTION)
+        }
+        if (offRouteFeatures.isNotEmpty() || hadOffRoute) {
+            hadOffRoute = offRouteFeatures.isNotEmpty()
+            style.getSourceAs<GeoJsonSource>(SRC_BUS_OFF_ROUTE)
+                ?.setGeoJson(if (hadOffRoute) FeatureCollection.fromFeatures(offRouteFeatures) else EMPTY_COLLECTION)
+        }
+        if (staleFeatures.isNotEmpty() || hadStale) {
+            hadStale = staleFeatures.isNotEmpty()
+            style.getSourceAs<GeoJsonSource>(SRC_BUS_STALE)
+                ?.setGeoJson(if (hadStale) FeatureCollection.fromFeatures(staleFeatures) else EMPTY_COLLECTION)
+        }
+        if (selectedFeatures.isNotEmpty() || hadSelectedBus) {
+            hadSelectedBus = selectedFeatures.isNotEmpty()
+            style.getSourceAs<GeoJsonSource>(SRC_SELECTED_BUS)
+                ?.setGeoJson(if (hadSelectedBus) FeatureCollection.fromFeatures(selectedFeatures) else EMPTY_COLLECTION)
+        }
     }
 
     /**
@@ -1347,5 +1411,7 @@ class MapLayers(
         fun routeDetailCasingLayerId(routeId: String): String = "route-detail-casing-$routeId"
         fun routeDetailFillLayerId(routeId: String): String = "route-detail-$routeId"
         fun busSourceId(routeId: String): String = "bus-src-$routeId"
+
+        private val EMPTY_COLLECTION: FeatureCollection = FeatureCollection.fromFeatures(emptyList())
     }
 }

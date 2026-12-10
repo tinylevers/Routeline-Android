@@ -43,24 +43,28 @@ data class WatchRule(
      */
     fun isOpen(at: Instant, zoneId: ZoneId): Boolean {
         val (weekday, minute) = position(at, zoneId)
-        if (weekday !in days) return false
         val early = startMinute - (CommuteWatch.LOOK_AHEAD_SECONDS / 60L).toInt()
         val late = endMinute + (CommuteWatch.OPENING_GRACE_SECONDS / 60L).toInt()
-        return minute in early..late
+        if (weekday in days && minute in early..late) return true
+        // Midnight spillover: rule ending near 23:59 stays open past midnight.
+        val yesterday = (weekday + 6) % 7
+        if (yesterday in days && (minute + 1_440) in early..late) return true
+        // Pre-midnight look-ahead: rule starting between 00:00 and 00:29 opens the night before.
+        val tomorrow = (weekday + 1) % 7
+        if (tomorrow in days && (minute - 1_440) in early..late) return true
+        return false
     }
 
     /** When the rule next opens after [after], or `null` when it never does (no days, or disabled). */
     fun nextOpening(after: Instant, zoneId: ZoneId): Instant? {
         if (!enabled || days.isEmpty()) return null
-        val opening = maxOf(0, startMinute - (CommuteWatch.LOOK_AHEAD_SECONDS / 60L).toInt())
-        val openingHour = (opening / 60).coerceIn(0, 23)
-        val openingMinute = opening % 60
+        val openingMinutes = startMinute - (CommuteWatch.LOOK_AHEAD_SECONDS / 60L).toInt()
         val baseDate = after.atZone(zoneId).toLocalDate()
         for (offset in 0L..8L) {
             val day = baseDate.plusDays(offset)
             val weekday = day.dayOfWeek.value - 1
             if (weekday !in days) continue
-            val moment = day.atTime(openingHour, openingMinute).atZone(zoneId).toInstant()
+            val moment = day.atStartOfDay(zoneId).plusMinutes(openingMinutes.toLong()).toInstant()
             if (moment.isAfter(after)) return moment
         }
         return null

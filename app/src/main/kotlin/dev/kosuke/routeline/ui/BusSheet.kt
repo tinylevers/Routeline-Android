@@ -97,21 +97,6 @@ fun BusSheet(
     val headsign = trip?.headsign.orEmpty()
     val patternNum = BusMetadata.pattern(headsign)
     val isIdle = vehicle == null || vehicle.tripId.isBlank()
-    var ageTick by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(vehicle?.timestamp) {
-        if (vehicle?.timestamp != null) {
-            while (isActive) {
-                delay(1_000L)
-                ageTick++
-            }
-        }
-    }
-    val ageSec = remember(vehicle?.timestamp, now, ageTick) {
-        vehicle?.timestamp?.let { ts ->
-            val ref = Instant.now().let { current -> if (current.isAfter(now)) current else now }
-            safeSecondsBetween(ts, ref).takeIf { it.isFinite() }?.coerceAtLeast(0.0)?.roundToInt()
-        }
-    }
     val finiteDelay = delaySeconds?.takeIf { it.isFinite() }
     val delayText = localizedDelay(finiteDelay?.roundToInt())
 
@@ -183,12 +168,8 @@ fun BusSheet(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (ageSec != null) {
-                        Text(
-                            text = "\u00B7 ${stringResource(R.string.bus_age_seconds_ago, ageSec)}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    if (vehicle?.timestamp != null) {
+                        BusAgeText(timestamp = vehicle.timestamp!!, fallbackNow = now)
                     }
                     if (delayText != null) {
                         val d = delaySeconds ?: 0.0
@@ -408,6 +389,28 @@ internal fun TripStopRow(
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
+        )
+    }
+}
+
+@Composable
+private fun BusAgeText(timestamp: Instant, fallbackNow: Instant) {
+    var tick by remember(timestamp) { mutableLongStateOf(0L) }
+    LaunchedEffect(timestamp) {
+        while (isActive) {
+            delay(1_000L)
+            tick++
+        }
+    }
+    val ageSec = remember(timestamp, fallbackNow, tick) {
+        val ref = Instant.now().let { current -> if (current.isAfter(fallbackNow)) current else fallbackNow }
+        safeSecondsBetween(timestamp, ref).takeIf { it.isFinite() }?.coerceAtLeast(0.0)?.roundToInt()
+    }
+    if (ageSec != null) {
+        Text(
+            text = "\u00B7 ${stringResource(R.string.bus_age_seconds_ago, ageSec)}",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

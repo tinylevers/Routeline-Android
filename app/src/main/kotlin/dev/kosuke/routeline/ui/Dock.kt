@@ -185,6 +185,7 @@ fun BusChip(
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
             IconButton(
                 onClick = onClose,
@@ -231,6 +232,7 @@ fun StopChip(
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
             IconButton(
                 onClick = onClose,

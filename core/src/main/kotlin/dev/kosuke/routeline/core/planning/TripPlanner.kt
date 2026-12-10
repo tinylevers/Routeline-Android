@@ -162,22 +162,49 @@ class TripPlanner(val schedule: Schedule) {
 
         val safeWindow = options.searchWindowSeconds.coerceAtMost(MAX_SEARCH_WINDOW_SECONDS)
         val lookback = minOf(ARRIVE_BY_LOOKBACK_SECONDS, safeWindow)
-        var cursor = maxOf(earliestStart, safePlusSecondsDouble(arriveBy, -lookback))
-        if (cursor.isAfter(arriveBy)) return emptyList()
+        val initialCursor = maxOf(earliestStart, safePlusSecondsDouble(arriveBy, -lookback))
+        if (initialCursor.isAfter(arriveBy)) return emptyList()
 
+        val initialRemaining = secondsBetween(initialCursor, arriveBy)
+        if (!initialRemaining.isFinite() || initialRemaining < 0.0) return emptyList()
+        val allConns = buildConnections(
+            searchStart = initialCursor,
+            searchWindow = minOf(safeWindow, initialRemaining),
+            maxArrivalSeconds = initialRemaining,
+            options = options,
+            predictions = predictions,
+            vehicles = vehicles,
+        )
+
+        var cursor = initialCursor
+        var startIdx = 0
         val collected = mutableListOf<Journey>()
         for (attempt in 0 until MAX_ARRIVE_BY_SCANS) {
             val remaining = secondsBetween(cursor, arriveBy)
             if (!remaining.isFinite() || remaining < 0.0) break
-            val window = minOf(safeWindow, remaining)
-            val conns = buildConnections(
-                searchStart = cursor,
-                searchWindow = window,
-                maxArrivalSeconds = remaining,
-                options = options,
-                predictions = predictions,
-                vehicles = vehicles,
-            )
+
+            val offset = secondsBetween(initialCursor, cursor)
+            while (startIdx < allConns.size && allConns[startIdx].departInstant.isBefore(cursor)) {
+                startIdx++
+            }
+            if (startIdx >= allConns.size) break
+
+            val conns = if (offset == 0.0) {
+                allConns
+            } else {
+                ArrayList<Connection>(allConns.size - startIdx).apply {
+                    for (i in startIdx until allConns.size) {
+                        val c = allConns[i]
+                        val depSec = c.departure - offset
+                        val arrSec = c.arrival - offset
+                        if (depSec <= safeWindow && arrSec <= remaining) {
+                            add(c.copy(departure = depSec, arrival = arrSec))
+                        }
+                    }
+                }
+            }
+            if (conns.isEmpty()) break
+
             val found = forwardScan(from, to, cursor, options, conns, includeDirectWalk = false)
                 .filter { !it.arrival.isAfter(arriveBy) }
 
@@ -240,6 +267,27 @@ class TripPlanner(val schedule: Schedule) {
         return true
     }
 
+    private fun forEachStopWithin(center: Coordinate, maxMeters: Double, body: (Int) -> Unit) {
+        if (maxMeters < 0.0) return
+        val cosLat = kotlin.math.cos(Math.toRadians(center.latitude)).coerceAtLeast(0.01)
+        val latSpanLong = ceil(maxMeters / (CELL_DEGREES * MIN_LAT_METERS_PER_DEGREE)).toLong().coerceAtLeast(1L)
+        val lonSpanLong = ceil(maxMeters / (CELL_DEGREES * MIN_LAT_METERS_PER_DEGREE * cosLat)).toLong().coerceAtLeast(1L)
+        if (latSpanLong > 32L || lonSpanLong > 32L) {
+            for (i in stopList.indices) body(i)
+            return
+        }
+        val latSpan = latSpanLong.toInt()
+        val lonSpan = lonSpanLong.toInt()
+        val cx = cellCoord(center.latitude)
+        val cy = cellCoord(center.longitude)
+        for (dx in -latSpan..latSpan) {
+            for (dy in -lonSpan..lonSpan) {
+                val bucket = grid[cellKey(cx + dx, cy + dy)] ?: continue
+                for (i in bucket) body(i)
+            }
+        }
+    }
+
     private fun accessStops(point: PlanPoint, options: PlanOptions): List<StopAccess> {
         val chosenIdx = point.stopId?.let { stopIndex[it] }
         val result = mutableListOf<StopAccess>()
@@ -247,8 +295,8 @@ class TripPlanner(val schedule: Schedule) {
             result.add(StopAccess(chosenIdx, 0.0, 0.0))
             val radius = minOf(options.stopAccessMeters, options.maxWalkMeters)
             if (radius > 0.0) {
-                for (i in stopList.indices) {
-                    if (i == chosenIdx) continue
+                forEachStopWithin(point.coordinate, radius) { i ->
+                    if (i == chosenIdx) return@forEachStopWithin
                     val s = stopList[i]
                     val meters = Geometry.distance(point.coordinate, Coordinate(s.latitude, s.longitude))
                     if (meters.isFinite() && meters <= radius) {
@@ -260,7 +308,7 @@ class TripPlanner(val schedule: Schedule) {
                 }
             }
         } else if (options.maxWalkMeters >= 0.0) {
-            for (i in stopList.indices) {
+            forEachStopWithin(point.coordinate, options.maxWalkMeters) { i ->
                 val s = stopList[i]
                 val meters = Geometry.distance(point.coordinate, Coordinate(s.latitude, s.longitude))
                 if (meters.isFinite() && meters <= options.maxWalkMeters) {
@@ -365,16 +413,16 @@ class TripPlanner(val schedule: Schedule) {
         val firstDate = ServiceDate.from(clampedStart, tz).adding(-1, tz)
         val lastDate = ServiceDate.latest(clampedEnd, tz)
 
-        val predictionsByTrip = HashMap<String, TripPrediction>(predictions.size)
+        val predictionsByTrip = HashMap<String, MutableList<TripPrediction>>(predictions.size)
         for (p in predictions) {
             if (p.tripId.isNotEmpty()) {
-                predictionsByTrip.putIfAbsent(p.tripId, p)
+                predictionsByTrip.getOrPut(p.tripId) { mutableListOf() }.add(p)
             }
         }
-        val reporting = HashSet<String>(vehicles.size)
+        val vehiclesByTrip = HashMap<String, MutableList<VehicleSample>>(vehicles.size)
         for (v in vehicles) {
             if (v.tripId.isNotEmpty()) {
-                reporting.add(v.tripId)
+                vehiclesByTrip.getOrPut(v.tripId) { mutableListOf() }.add(v)
             }
         }
 
@@ -382,6 +430,7 @@ class TripPlanner(val schedule: Schedule) {
         var date = firstDate
         var dateIdx = 0
         while (date <= lastDate) {
+            val dateStr = date.value.toString()
             val activeServices = schedule.activeServiceIds(date)
             if (activeServices.isNotEmpty()) {
                 val origin = date.timeOrigin(tz)
@@ -392,15 +441,22 @@ class TripPlanner(val schedule: Schedule) {
                     val times = schedule.stopTimes[trip.id] ?: continue
                     if (times.size < 2) continue
 
-                    val prediction = predictionsByTrip[trip.id]
+                    val prediction = predictionsByTrip[trip.id]?.firstOrNull { p ->
+                        p.startDate.isEmpty() || p.startDate == dateStr
+                    }
                     if (prediction != null && isCancelledRelationship(prediction.scheduleRelationship)) continue
 
                     val delayAt = HashMap<Int, Int>()
+                    val skippedSequences = HashSet<Int>()
                     if (prediction != null) {
                         var lastDelay: Int? = null
                         for (st in times) {
                             val stopPred = findStopPrediction(prediction, st.sequence, st.stopId)
-                            if (stopPred != null && !isSkippedStop(stopPred)) {
+                            if (stopPred != null && isSkippedStop(stopPred)) {
+                                skippedSequences.add(st.sequence)
+                                continue
+                            }
+                            if (stopPred != null) {
                                 val predTime = stopPred.departure ?: stopPred.arrival
                                 val computed: Int? = when {
                                     predTime != null -> {
@@ -436,17 +492,29 @@ class TripPlanner(val schedule: Schedule) {
                             abs(prediction.delay.toLong()) < MAX_PLAUSIBLE_DELAY_SECONDS.toLong()
                         ) {
                             for (st in times) {
-                                delayAt[st.sequence] = prediction.delay
+                                if (st.sequence !in skippedSequences) {
+                                    delayAt[st.sequence] = prediction.delay
+                                }
                             }
                         }
                     }
-                    val isLive = delayAt.isNotEmpty() && reporting.contains(trip.id)
+                    val hasMatchingVehicle = vehiclesByTrip[trip.id]?.any { v ->
+                        v.startDate.isEmpty() || v.startDate == dateStr
+                    } == true
+                    val isLive = delayAt.isNotEmpty() && hasMatchingVehicle
                     val instanceKey = (tIdx.toLong() shl 32) or (dateIdx.toLong() and 0xFFFF_FFFFL)
 
+                    val activeTimes = if (skippedSequences.isEmpty()) {
+                        times
+                    } else {
+                        times.filter { it.sequence !in skippedSequences }
+                    }
+                    if (activeTimes.size < 2) continue
+
                     var prevArrInstant: Instant? = null
-                    for (k in 0 until times.size - 1) {
-                        val depSt = times[k]
-                        val arrSt = times[k + 1]
+                    for (k in 0 until activeTimes.size - 1) {
+                        val depSt = activeTimes[k]
+                        val arrSt = activeTimes[k + 1]
                         val fromIdx = stopIndex[depSt.stopId] ?: continue
                         val toIdx = stopIndex[arrSt.stopId] ?: continue
 
@@ -576,6 +644,7 @@ class TripPlanner(val schedule: Schedule) {
 
             for (cIdx in connections.indices) {
                 val c = connections[cIdx]
+                if (c.departure > bestTotal) break
                 var board = boarded[c.tripInstanceKey]
                 val canExtend = if (board == null) {
                     val prevLabel = prev[c.fromStop]

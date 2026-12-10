@@ -1,5 +1,6 @@
 package dev.kosuke.routeline.support
 
+import android.content.Context
 import dev.kosuke.routeline.core.DataKind
 import dev.kosuke.routeline.core.DataUsage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,7 +53,18 @@ class DataMeter(
     private fun snapshot(source: DataUsage): DataUsage =
         DataUsage(since = source.since, wifi = source.wifi, mobile = source.mobile)
 
-    private companion object {
-        const val METER_KEY = "data_usage_v1"
+    companion object {
+        private const val METER_KEY = "data_usage_v1"
+
+        @Volatile
+        private var sharedInstance: DataMeter? = null
+
+        /** Returns the process-wide shared [DataMeter] so UI polling and background workers never clobber each other. */
+        fun shared(context: Context): DataMeter =
+            sharedInstance ?: synchronized(this) {
+                sharedInstance ?: DataMeter(SharedPrefsKeyValueStore(context.applicationContext)).also {
+                    sharedInstance = it
+                }
+            }
     }
 }

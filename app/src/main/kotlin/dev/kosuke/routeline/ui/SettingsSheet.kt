@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -146,13 +147,19 @@ fun SettingsSheet(
                         onSelect = { p -> onUpdatePreferences { it.copy(routePalette = p) } },
                     )
                     Column {
+                        var sliderLineWidth by remember(preferences.routeLineWidth) {
+                            mutableFloatStateOf(preferences.routeLineWidth.toFloat())
+                        }
                         Text(
-                            text = "${stringResource(R.string.settings_line_width)}: ${(preferences.routeLineWidth * 100).roundToInt()}%",
+                            text = "${stringResource(R.string.settings_line_width)}: ${(sliderLineWidth * 100).roundToInt()}%",
                             style = MaterialTheme.typography.labelLarge,
                         )
                         Slider(
-                            value = preferences.routeLineWidth.toFloat(),
-                            onValueChange = { v -> onUpdatePreferences { it.copy(routeLineWidth = v.toDouble()) } },
+                            value = sliderLineWidth,
+                            onValueChange = { sliderLineWidth = it },
+                            onValueChangeFinished = {
+                                onUpdatePreferences { it.copy(routeLineWidth = sliderLineWidth.toDouble()) }
+                            },
                             valueRange = 0.6f..1.6f,
                         )
                     }
@@ -191,13 +198,19 @@ fun SettingsSheet(
                     )
                     if (preferences.focusStyle == FocusStyle.DIM) {
                         Column {
+                            var sliderFocusFade by remember(preferences.focusFade) {
+                                mutableFloatStateOf(preferences.focusFade.toFloat())
+                            }
                             Text(
-                                text = "${stringResource(R.string.settings_focus_fade)}: ${(preferences.focusFade * 100).roundToInt()}%",
+                                text = "${stringResource(R.string.settings_focus_fade)}: ${(sliderFocusFade * 100).roundToInt()}%",
                                 style = MaterialTheme.typography.labelLarge,
                             )
                             Slider(
-                                value = preferences.focusFade.toFloat(),
-                                onValueChange = { v -> onUpdatePreferences { it.copy(focusFade = v.toDouble()) } },
+                                value = sliderFocusFade,
+                                onValueChange = { sliderFocusFade = it },
+                                onValueChangeFinished = {
+                                    onUpdatePreferences { it.copy(focusFade = sliderFocusFade.toDouble()) }
+                                },
                                 valueRange = 0.02f..0.30f,
                             )
                         }

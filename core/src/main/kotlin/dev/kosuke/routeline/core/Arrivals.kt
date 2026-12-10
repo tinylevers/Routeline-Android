@@ -77,6 +77,7 @@ object Arrivals {
     const val UNCONFIRMED_GRACE_SECONDS: Long = 20L * 60L
     private const val MIN_LOOKBACK_SECONDS: Long = 30L * 60L
     private const val MAX_SEARCH_SPAN_SECONDS: Long = 366L * 86_400L
+    private const val MAX_PLAUSIBLE_DELAY_SECONDS: Double = 3.0 * 3_600.0
 
     private val arrivalOrder = compareBy<Arrival> { it.expected }
         .thenBy { it.scheduled }
@@ -110,28 +111,47 @@ object Arrivals {
         val departures = schedule.scheduledDepartures(stopId, searchFrom, searchUntil)
         if (departures.isEmpty()) return emptyList()
 
-        val predictionsByTrip = HashMap<String, TripPrediction>(predictions.size)
+        val predictionsByTrip = HashMap<String, MutableList<TripPrediction>>(predictions.size)
         for (prediction in predictions) {
             if (prediction.tripId.isNotEmpty()) {
-                predictionsByTrip.putIfAbsent(prediction.tripId, prediction)
+                predictionsByTrip.getOrPut(prediction.tripId) { mutableListOf() }.add(prediction)
             }
         }
 
-        val vehiclesByTrip = HashMap<String, VehicleSample>(vehicles.size)
+        val vehiclesByTrip = HashMap<String, MutableList<VehicleSample>>(vehicles.size)
         for (vehicle in vehicles) {
             if (vehicle.tripId.isNotEmpty()) {
-                vehiclesByTrip.putIfAbsent(vehicle.tripId, vehicle)
+                vehiclesByTrip.getOrPut(vehicle.tripId) { mutableListOf() }.add(vehicle)
             }
         }
 
         val collected = ArrayList<Arrival>(departures.size)
         for (dep in departures) {
-            val prediction = predictionsByTrip[dep.tripId]
+            val depDateStr = dep.serviceDate.value.toString()
+            val prediction = predictionsByTrip[dep.tripId]?.firstOrNull { p ->
+                if (p.startDate.isNotEmpty()) {
+                    p.startDate == depDateStr
+                } else {
+                    val sp = findStopPrediction(p, dep.sequence, stopId)
+                    val predTime = sp?.departure ?: sp?.arrival
+                    if (predTime != null) {
+                        kotlin.math.abs(secondsBetween(dep.time, predTime)) < MAX_PLAUSIBLE_DELAY_SECONDS
+                    } else {
+                        schedule.serviceDate(dep.tripId, now) == dep.serviceDate
+                    }
+                }
+            }
             val cancelled = prediction != null && isCancelledRelationship(prediction.scheduleRelationship)
             val stopPred = findStopPrediction(prediction, dep.sequence, stopId)
             if (stopPred != null && isSkippedStop(stopPred)) continue
 
-            val vehicle = vehiclesByTrip[dep.tripId]
+            val vehicle = vehiclesByTrip[dep.tripId]?.firstOrNull { v ->
+                if (v.startDate.isNotEmpty()) {
+                    v.startDate == depDateStr
+                } else {
+                    schedule.serviceDate(dep.tripId, now) == dep.serviceDate
+                }
+            }
             val predicted = stopPred?.departure ?: stopPred?.arrival
             val status = if (vehicle != null && predicted != null) {
                 Arrival.Status.LIVE

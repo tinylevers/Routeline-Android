@@ -14,7 +14,6 @@ import dev.kosuke.routeline.core.CommuteWatch
 import dev.kosuke.routeline.core.DataKind
 import dev.kosuke.routeline.core.RealtimeClient
 import dev.kosuke.routeline.core.RealtimeFeed
-import dev.kosuke.routeline.core.RouteNetwork
 import dev.kosuke.routeline.core.Schedule
 import dev.kosuke.routeline.core.ServiceStatusBuilder
 import dev.kosuke.routeline.core.WatchEvaluator
@@ -27,11 +26,14 @@ import dev.kosuke.routeline.support.PreferencesStore
 import dev.kosuke.routeline.support.RouteColors
 import dev.kosuke.routeline.support.SharedPrefsKeyValueStore
 import dev.kosuke.routeline.support.TimeText
+import dev.kosuke.routeline.support.TimetableStorageLock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.time.Instant
+import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 /**
@@ -58,29 +60,38 @@ class RouteWatchWorker(
         if (kinds.isEmpty()) return Result.success()
 
         val gtfsZip = File(applicationContext.filesDir, "mmt_gtfs.zip")
-        if (!gtfsZip.isFile || gtfsZip.length() == 0L) {
-            return Result.success()
-        }
-        val schedule = try {
-            Schedule.loadZip(gtfsZip.toPath())
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            return Result.failure()
-        }
-
         val now = Instant.now()
         val hasRules = prefs.watchRules.isNotEmpty()
+        val hasLegacy = prefs.watchedRoutes.isNotEmpty() || prefs.watchedLines.isNotEmpty()
+
+        // Fast pre-check reading only agency.txt (~100 bytes) before loading the full 8 MB GTFS archive.
+        val schedule = TimetableStorageLock.mutex.withLock {
+            if (!gtfsZip.isFile || gtfsZip.length() == 0L) {
+                return@withLock null
+            }
+            val zone = Schedule.readTimeZone(gtfsZip.toPath()) ?: ZoneId.of("America/Chicago")
+            val anyOpenRule = hasRules && prefs.watchRules.any { it.enabled && it.isOpen(now, zone) }
+            if (!anyOpenRule && !hasLegacy) {
+                return@withLock null
+            }
+            try {
+                Schedule.loadZip(gtfsZip.toPath())
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                return Result.failure()
+            }
+        } ?: return Result.success()
+
         val openRules = if (hasRules) {
             prefs.watchRules.filter { it.enabled && it.isOpen(now, schedule.timeZone) }
         } else {
             emptyList()
         }
-        val hasLegacy = prefs.watchedRoutes.isNotEmpty() || prefs.watchedLines.isNotEmpty()
         if (openRules.isEmpty() && !hasLegacy) {
             return Result.success()
         }
 
-        val dataMeter = DataMeter(kvStore)
+        val dataMeter = DataMeter.shared(applicationContext)
         val cm = applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         val isMetered = cm?.isActiveNetworkMetered ?: false
         val client = RealtimeClient(
@@ -110,9 +121,10 @@ class RouteWatchWorker(
         }
 
         val orderedRoutes = schedule.routes.values.sortedWith(compareBy({ it.sortOrder }, { it.id }))
+        val orderedRouteIds = orderedRoutes.map { it.id }
         val routeNames = schedule.routes.mapValues { it.value.shortName }
-        val routeColors = schedule.routes.mapValues {
-            RouteColors.fillHex(it.value, prefs.routePalette, orderedRoutes)
+        val routeColors = schedule.routes.mapValues { (_, r) ->
+            RouteColors.fillHex(r.id, r.colorHex, prefs.routePalette, orderedRouteIds)
         }
         val notifier = WatchNotifier(applicationContext, kvStore)
 
@@ -148,13 +160,14 @@ class RouteWatchWorker(
             )
 
             if (WatchKind.ALERT in kinds && alerts.isNotEmpty()) {
-                val network = RouteNetwork.from(schedule)
                 val openRouteIds = buildSet {
                     for (rule in openRules) {
                         if (rule.routeIds.isNotEmpty()) {
                             addAll(rule.routeIds)
                         } else {
-                            addAll(network.routesByStop[rule.stopId].orEmpty())
+                            schedule.visitsByStop[rule.stopId]?.forEach { visit ->
+                                schedule.trips[visit.tripId]?.routeId?.let { add(it) }
+                            }
                         }
                     }
                 }

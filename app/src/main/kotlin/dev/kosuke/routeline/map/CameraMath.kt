@@ -52,19 +52,31 @@ object CameraMath {
         bottomInset: Double,
         leadingInset: Double = 0.0,
         wide: Boolean = false,
-    ): EdgePadding = if (wide) {
-        EdgePadding(
-            top = TOP_PADDING,
-            left = leadingInset.coerceAtLeast(0.0) + BASE_PADDING,
-            bottom = bottomInset.coerceAtLeast(0.0) + BASE_PADDING,
-            right = BASE_PADDING,
-        )
-    } else {
-        EdgePadding(
-            top = TOP_PADDING,
-            left = BASE_PADDING,
-            bottom = maxOf(MIN_PHONE_BOTTOM_PADDING, bottomInset.coerceAtLeast(0.0) + BASE_PADDING),
-            right = BASE_PADDING,
-        )
+        viewportHeightDp: Double? = null,
+    ): EdgePadding {
+        val raw = if (wide) {
+            EdgePadding(
+                top = TOP_PADDING,
+                left = leadingInset.coerceAtLeast(0.0) + BASE_PADDING,
+                bottom = bottomInset.coerceAtLeast(0.0) + BASE_PADDING,
+                right = BASE_PADDING,
+            )
+        } else {
+            EdgePadding(
+                top = TOP_PADDING,
+                left = BASE_PADDING,
+                bottom = maxOf(MIN_PHONE_BOTTOM_PADDING, bottomInset.coerceAtLeast(0.0) + BASE_PADDING),
+                right = BASE_PADDING,
+            )
+        }
+        if (viewportHeightDp == null || !viewportHeightDp.isFinite() || viewportHeightDp <= 0.0) {
+            return raw
+        }
+        // Keep at least 120dp of vertical interior space on compact/landscape screens so newLatLngBounds never throws.
+        val maxVertical = (viewportHeightDp - 120.0).coerceAtLeast(40.0)
+        val totalVertical = raw.top + raw.bottom
+        if (totalVertical <= maxVertical) return raw
+        val scale = maxVertical / totalVertical
+        return raw.copy(top = raw.top * scale, bottom = raw.bottom * scale)
     }
 }

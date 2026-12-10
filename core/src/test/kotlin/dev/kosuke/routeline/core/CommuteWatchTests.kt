@@ -330,4 +330,20 @@ class CommuteWatchTests {
         val decoded = CommuteWatch.decodeDeliveredJson(encoded)
         assertEquals(first.delivered, decoded)
     }
+
+    @Test
+    fun watchRuleIsOpenAndNextOpeningWorkAcrossMidnight(@TempDir dir: Path) {
+        val schedule = makeFeed(dir)
+        val zone = schedule.timeZone
+        // Late-night Monday rule ending 23:55 -> stays open until Tuesday 00:15 (20 min grace).
+        val lateNight = WatchRule(id = "ln", stopId = "s1", days = listOf(0), startMinute = 23 * 60, endMinute = 23 * 60 + 55)
+        assertTrue(lateNight.isOpen(at(schedule, 0, 10, day = 6), zone))
+        assertFalse(lateNight.isOpen(at(schedule, 0, 16, day = 6), zone))
+
+        // Early-morning Tuesday rule starting 00:10 -> opens Monday 23:40 (30 min look-ahead).
+        val afterMidnight = WatchRule(id = "am", stopId = "s1", days = listOf(1), startMinute = 10, endMinute = 60)
+        assertTrue(afterMidnight.isOpen(at(schedule, 23, 45, day = 5), zone))
+        assertFalse(afterMidnight.isOpen(at(schedule, 23, 39, day = 5), zone))
+        assertEquals(at(schedule, 23, 40, day = 5), afterMidnight.nextOpening(at(schedule, 22, 0, day = 5), zone))
+    }
 }

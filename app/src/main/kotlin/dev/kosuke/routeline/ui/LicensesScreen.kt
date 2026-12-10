@@ -1,5 +1,6 @@
 package dev.kosuke.routeline.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -61,6 +62,10 @@ fun LicensesScreen(
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     var selectedEntry by remember { mutableStateOf<LicenseEntry?>(null) }
+
+    BackHandler(enabled = selectedEntry != null) {
+        selectedEntry = null
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
