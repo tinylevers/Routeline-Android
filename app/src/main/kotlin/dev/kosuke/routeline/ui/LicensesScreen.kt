@@ -105,11 +105,12 @@ fun LicensesScreen(
 
         val entry = selectedEntry
         if (entry != null) {
+            val loadError = stringResource(R.string.licenses_load_error)
             val licenseText = remember(entry.assetPath) {
                 try {
                     context.assets.open(entry.assetPath).bufferedReader(Charsets.UTF_8).use { it.readText() }
                 } catch (_: Exception) {
-                    "Unable to load license text from ${entry.assetPath}"
+                    loadError
                 }
             }
             Column(
@@ -252,7 +253,7 @@ fun LicensesScreen(
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
-                                    text = item.purpose,
+                                    text = stringResource(item.purpose),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

@@ -24,7 +24,10 @@ import dev.kosuke.routeline.core.WatchPlan
 import dev.kosuke.routeline.support.KeyValueStore
 import dev.kosuke.routeline.support.RouteColors
 import dev.kosuke.routeline.support.SharedPrefsKeyValueStore
+import dev.kosuke.routeline.support.Strings
 import dev.kosuke.routeline.support.TimeText
+import dev.kosuke.routeline.support.directionName
+import dev.kosuke.routeline.support.localizedStrings
 import dev.kosuke.routeline.support.prettyHeadsign
 import java.time.Instant
 import kotlin.math.abs
@@ -36,7 +39,7 @@ data class NotificationCopy(
     val body: String,
 )
 
-/** Pure-JVM formatting for [WatchEvent] notifications. */
+/** Formats [WatchEvent] and [WatchNotice] notifications in the app's language. */
 object WatchNotificationText {
     private const val MAX_ALERT_BODY_LENGTH = 160
 
@@ -52,8 +55,9 @@ object WatchNotificationText {
         return if (pattern.isNotBlank()) "$base$pattern" else base
     }
 
-    /** Formats a commute [WatchNotice] in plain English (pure JVM, testable without Android Context). */
+    /** Formats a commute [WatchNotice]. */
     fun forNotice(
+        strings: Strings,
         notice: WatchNotice,
         routeName: String,
         stopName: String,
@@ -63,53 +67,61 @@ object WatchNotificationText {
         val label = routeBadgeLabel(notice, routeName)
         val dest = notice.destination.prettyHeadsign()
         val atStop = stopName.trim().ifEmpty { notice.stopId }
-        val where = listOf(dest, atStop).filter { it.isNotEmpty() }.joinToString(" at ")
+        val where = when {
+            dest.isEmpty() -> atStop
+            atStop.isEmpty() -> dest
+            else -> strings.get(R.string.notif_destination_at_stop, dest, atStop)
+        }
+        val minutes = maxOf(1, abs(notice.minutes))
+        val moved = strings.get(R.string.notif_now_was, where, expectedClock, scheduledClock)
         return when (notice.kind) {
-            WatchNotice.Kind.LATE -> {
-                val mins = maxOf(1, abs(notice.minutes))
-                NotificationCopy(
-                    title = "$label \u00B7 $mins min late",
-                    body = "$where \u00B7 now $expectedClock (was $scheduledClock)",
-                )
-            }
-            WatchNotice.Kind.EARLY -> {
-                val mins = maxOf(1, abs(notice.minutes))
-                NotificationCopy(
-                    title = "$label \u00B7 $mins min early",
-                    body = "$where \u00B7 now $expectedClock (was $scheduledClock)",
-                )
-            }
-            WatchNotice.Kind.CANCELLED -> {
-                NotificationCopy(
-                    title = "$label \u00B7 cancelled",
-                    body = "$scheduledClock $where".trim(),
-                )
-            }
+            WatchNotice.Kind.LATE -> NotificationCopy(
+                title = strings.get(R.string.notif_late_title, label, minutes),
+                body = moved,
+            )
+            WatchNotice.Kind.EARLY -> NotificationCopy(
+                title = strings.get(R.string.notif_early_title, label, minutes),
+                body = moved,
+            )
+            WatchNotice.Kind.CANCELLED -> NotificationCopy(
+                title = strings.get(R.string.notif_cancelled_title, label),
+                body = "$scheduledClock $where".trim(),
+            )
         }
     }
 
-    fun forEvent(event: WatchEvent, routeName: String): NotificationCopy {
+    fun forEvent(strings: Strings, event: WatchEvent, routeName: String): NotificationCopy {
         val safeRoute = routeName.ifBlank { event.routeId }
         return when (event.kind) {
             WatchKind.LATE, WatchKind.EARLY -> {
                 val label = routeBadgeLabel(event, safeRoute)
-                val mins = maxOf(1, (event.seconds / 60.0).roundToInt())
-                val statusWord = if (event.kind == WatchKind.LATE) "late" else "early"
-                val title = "$label \u00B7 $mins min $statusWord"
+                val minutes = maxOf(1, (event.seconds / 60.0).roundToInt())
+                val late = event.kind == WatchKind.LATE
+                val title = strings.get(
+                    if (late) R.string.notif_late_title else R.string.notif_early_title,
+                    label,
+                    minutes,
+                )
 
                 val dest = event.destination.prettyHeadsign()
-                val dir = event.directionName.trim()
-                val busesText = if (event.buses > 1) "${event.buses} buses" else ""
+                val dir = strings.directionName(event.directionName)
+                val busesText = if (event.buses > 1) strings.get(R.string.notif_event_buses, event.buses) else ""
                 val meta = listOf(dir, busesText).filter { it.isNotEmpty() }.joinToString(" \u00B7 ")
                 val body = listOf(dest, meta).filter { it.isNotEmpty() }.joinToString("\n")
-                    .ifEmpty { "Route $label is $mins min $statusWord" }
+                    .ifEmpty {
+                        strings.get(
+                            if (late) R.string.notif_event_body_late else R.string.notif_event_body_early,
+                            label,
+                            minutes,
+                        )
+                    }
                 NotificationCopy(title = title, body = body)
             }
             WatchKind.ALERT -> {
-                val title = event.headline.trim().ifEmpty { "Route $safeRoute alert" }
+                val title = event.headline.trim().ifEmpty { strings.get(R.string.notif_alert_title, safeRoute) }
                 val rawDetail = event.detail.trim()
                 val body = when {
-                    rawDetail.isEmpty() -> "Service alert affecting Route $safeRoute"
+                    rawDetail.isEmpty() -> strings.get(R.string.notif_alert_body, safeRoute)
                     rawDetail.length <= MAX_ALERT_BODY_LENGTH -> rawDetail
                     else -> rawDetail.take(MAX_ALERT_BODY_LENGTH - 1).trimEnd() + "\u2026"
                 }
@@ -195,7 +207,7 @@ class WatchNotifier(
         var posted = 0
         for (event in fresh) {
             val routeName = routeNames[event.routeId] ?: event.routeId
-            val copy = WatchNotificationText.forEvent(event, routeName)
+            val copy = WatchNotificationText.forEvent(appContext.localizedStrings(), event, routeName)
             val fillHex = routeColors[event.routeId] ?: RouteColors.DEFAULT_HEX
 
             val builder = NotificationCompat.Builder(appContext, CHANNEL_WATCH)
@@ -301,6 +313,7 @@ class WatchNotifier(
             val expectedClock = timeText.clock(notice.expected)
             val scheduledClock = timeText.clock(notice.scheduled)
             val copy = WatchNotificationText.forNotice(
+                strings = appContext.localizedStrings(),
                 notice = notice,
                 routeName = routeName,
                 stopName = stopName,

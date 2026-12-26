@@ -47,7 +47,10 @@
   <string name="status_feed_error_age">Feed error \u00B7 %1$ds old</string>
   <string name="status_feed_unavailable">Feed unavailable \u00B7 timetable only</string>
   <string name="status_feed_delayed">Feed delayed \u00B7 %1$ds ago</string>
-  <string name="status_buses_age">%1$d buses \u00B7 %2$ds ago</string>
+  <plurals name="status_buses_age">
+    <item quantity="one">%1$d bus \u00B7 %2$ds ago</item>
+    <item quantity="other">%1$d buses \u00B7 %2$ds ago</item>
+  </plurals>
   <string name="delay_on_time">On time</string>
   <string name="delay_min_late">%1$d min late</string>
   <string name="delay_min_early">%1$d min early</string>
@@ -97,9 +100,15 @@
   <string name="stop_reliability_ontime_pct">%1$d%% on time</string>
   <string name="stop_reliability_late_pct">%1$d%% late</string>
   <string name="stop_reliability_around">around %1$s</string>
-  <string name="stop_reliability_days_recorded">%1$d days recorded</string>
+  <plurals name="stop_reliability_days_recorded">
+    <item quantity="one">%1$d day recorded</item>
+    <item quantity="other">%1$d days recorded</item>
+  </plurals>
   <string name="stop_reliability_footer">Early means more than a minute before the timetable, late more than five minutes after. Ranges under live times show where the bus turned up in 9 of 10 past cases for predictions this far ahead.</string>
-  <string name="stop_reliability_rough_days">Only %1$d days have been recorded so far, so these numbers are rough. They improve as recordings accumulate.</string>
+  <plurals name="stop_reliability_rough_days">
+    <item quantity="one">Only %1$d day has been recorded so far, so these numbers are rough. They improve as recordings accumulate.</item>
+    <item quantity="other">Only %1$d days have been recorded so far, so these numbers are rough. They improve as recordings accumulate.</item>
+  </plurals>
   <string name="stop_reliability_not_enough_history">Not enough history for this time yet.</string>
   <string name="punctuality_two_hour_note">Figures for a stop come in two-hour blocks, so paired hours share the same values.</string>
   <string name="arrival_live">Live</string>
@@ -126,7 +135,10 @@
 
   <!-- Service Info Board -->
   <string name="info_title">Service info</string>
-  <string name="info_buses_on_road">%1$d buses on road</string>
+  <plurals name="info_buses_on_road">
+    <item quantity="one">%1$d bus on road</item>
+    <item quantity="other">%1$d buses on road</item>
+  </plurals>
   <string name="info_tile_alerts">Alerts</string>
   <string name="info_tile_routes_late">Routes late</string>
   <string name="info_tile_buses_early">Buses early</string>
@@ -141,8 +153,14 @@
   <string name="info_no_delays">All measured buses are running near schedule.</string>
   <string name="info_usual_p50">Usual %1$s</string>
   <string name="info_cancellations">Cancellations &amp; skipped stops</string>
-  <string name="info_cancelled_count">%1$d cancelled trips</string>
-  <string name="info_skipped_count">%1$d skipped stops</string>
+  <plurals name="info_cancelled_count">
+    <item quantity="one">%1$d cancelled trip</item>
+    <item quantity="other">%1$d cancelled trips</item>
+  </plurals>
+  <plurals name="info_skipped_count">
+    <item quantity="one">%1$d skipped stop</item>
+    <item quantity="other">%1$d skipped stops</item>
+  </plurals>
   <string name="info_silent_trips">Not reporting a position</string>
   <string name="info_no_silent_trips">All scheduled trips in progress are reporting positions.</string>
 
@@ -159,7 +177,10 @@
   <string name="routes_watch_toggle">Toggle route watch</string>
   <string name="routes_favorite_toggle">Toggle favorite route</string>
   <string name="routes_visible_toggle">Toggle route map visibility</string>
-  <string name="routes_buses_count">%1$d buses</string>
+  <plurals name="routes_buses_count">
+    <item quantity="one">%1$d bus</item>
+    <item quantity="other">%1$d buses</item>
+  </plurals>
   <string name="routes_late_count">%1$d late</string>
   <string name="routes_ok_count">%1$d OK</string>
   <string name="routes_early_count">%1$d early</string>
@@ -197,7 +218,10 @@
   <string name="plan_later">Later</string>
   <string name="plan_no_results">No transit journeys found. Try increasing max walk distance or changing time.</string>
   <string name="plan_transfers_none">Direct</string>
-  <string name="plan_transfers_count">%1$d transfer(s)</string>
+  <plurals name="plan_transfers_count">
+    <item quantity="one">%1$d transfer</item>
+    <item quantity="other">%1$d transfers</item>
+  </plurals>
   <string name="plan_walk_summary">%1$s walk</string>
   <string name="plan_sort_arrival">Arrival</string>
   <string name="plan_sort_departure">Departure</string>
@@ -224,7 +248,10 @@
   <string name="journey_reminder_set">Reminder set</string>
   <string name="journey_reminder_too_late">Too close to departure to schedule reminder</string>
   <string name="journey_walk_leg">Walk %1$s (%2$s)</string>
-  <string name="journey_ride_stops">%1$d stop(s)</string>
+  <plurals name="journey_ride_stops">
+    <item quantity="one">%1$d stop</item>
+    <item quantity="other">%1$d stops</item>
+  </plurals>
   <string name="journey_stopover_stay">Stay %1$s</string>
 
   <!-- Punctuality Detail -->
@@ -236,13 +263,19 @@
   <string name="punctuality_early">Early</string>
   <string name="punctuality_on_time">On time</string>
   <string name="punctuality_late">Late</string>
-  <string name="punctuality_arrivals_count">%1$d arrivals</string>
+  <plurals name="punctuality_arrivals_count">
+    <item quantity="one">%1$d arrival</item>
+    <item quantity="other">%1$d arrivals</item>
+  </plurals>
   <string name="punctuality_hourly_chart">Hourly on-time breakdown</string>
   <string name="punctuality_spread_chart">Typical arrival spread (10th–90th percentile)</string>
   <string name="punctuality_inspect_hour">%1$02d:00 \u00B7 p10 %2$s / p50 %3$s / p90 %4$s (%5$d)</string>
   <string name="punctuality_tap_hour_hint">Tap a bar to inspect percentiles</string>
   <string name="punctuality_footer_thresholds">Early &lt; \u22121 min \u00B7 On time \u22121 to +5 min \u00B7 Late &gt; +5 min</string>
-  <string name="punctuality_footer_days">Recorded %1$s \u2013 %2$s (%3$d days)</string>
+  <plurals name="punctuality_footer_days">
+    <item quantity="one">Recorded %1$s \u2013 %2$s (%3$d day)</item>
+    <item quantity="other">Recorded %1$s \u2013 %2$s (%3$d days)</item>
+  </plurals>
   <string name="punctuality_rough_estimate">Rough estimate \u00B7 fewer than 7 recorded days</string>
   <string name="punctuality_no_data">No historical punctuality data for this selection.</string>
 
@@ -251,7 +284,7 @@
   <string name="notif_channel_watch_desc">Delays, early departures, and service alerts for watched routes</string>
   <string name="notif_channel_reminders_name">Departure Reminders</string>
   <string name="notif_channel_reminders_desc">Local reminders before a planned trip departure</string>
-  <string name="reminder_notif_title">Bus departs in %1$d min</string>
+  <string name="reminder_notif_title">Leave in %1$d min</string>
 
   <!-- Settings & Licenses -->
   <string name="settings_title">Settings</string>
@@ -463,4 +496,42 @@
   <string name="location_off_body">Turn on location to show where you are and find stops near you.</string>
   <string name="plan_location_unavailable">Your location is not available. Choose a starting stop or turn on location.</string>
   <string name="plan_turn_on_location">Turn on location</string>
+  <!-- Notifications, shared text, and labels -->
+  <string name="notif_late_title">%1$s \u00B7 %2$d min late</string>
+  <string name="notif_early_title">%1$s \u00B7 %2$d min early</string>
+  <string name="notif_cancelled_title">%1$s \u00B7 cancelled</string>
+  <string name="notif_destination_at_stop">%1$s at %2$s</string>
+  <string name="notif_now_was">%1$s \u00B7 now %2$s (was %3$s)</string>
+  <string name="notif_event_buses">%1$d buses</string>
+  <string name="notif_event_body_late">Route %1$s is %2$d min late</string>
+  <string name="notif_event_body_early">Route %1$s is %2$d min early</string>
+  <string name="notif_alert_title">Route %1$s alert</string>
+  <string name="notif_alert_body">Service alert affecting Route %1$s</string>
+  <string name="share_walk">Walk %1$s (%2$s) to %3$s</string>
+  <string name="share_ride">Route %1$s: %2$s (%3$s) \u2192 %4$s (%5$s)</string>
+  <string name="share_ride_to">Route %1$s to %2$s: %3$s (%4$s) \u2192 %5$s (%6$s)</string>
+  <string name="share_stopover">Stopover at %1$s: %2$s (%3$s)</string>
+  <string name="reminder_departs">Route %1$s departs %2$s at %3$s</string>
+  <string name="reminder_departs_to">Route %1$s (%2$s) departs %3$s at %4$s</string>
+  <string name="reminder_leave_for">Leave for %1$s at %2$s</string>
+  <string name="reminder_destination">destination</string>
+  <string name="state_selected">Selected</string>
+  <string name="state_not_selected">Not selected</string>
+  <string name="dock_bus_number">Bus %1$s</string>
+  <string name="licenses_load_error">This licence text could not be opened.</string>
+  <string name="licence_purpose_routeline">Madison live bus map, timetable, and trip planner</string>
+  <string name="licence_purpose_maplibre_native">Offline vector &amp; PMTiles map rendering engine</string>
+  <string name="licence_purpose_maplibre_java">Geographic data types and geometry for the map</string>
+  <string name="licence_purpose_maplibre_gestures">Map pan, zoom, and rotate gestures</string>
+  <string name="licence_purpose_gson">JSON parsing used by the MapLibre libraries</string>
+  <string name="licence_purpose_timber">Logging used by MapLibre Native</string>
+  <string name="licence_purpose_kotlin">Language runtime, coroutines, and JSON serialization</string>
+  <string name="licence_purpose_annotations">Small artifacts pulled in by other libraries</string>
+  <string name="licence_purpose_protobuf">Binary GTFS-Realtime feed decoding</string>
+  <string name="licence_purpose_gtfs_realtime">Transit vehicle positions, trip updates, and alerts schema</string>
+  <string name="licence_purpose_okhttp">HTTPS transit feed client and conditional timetable updates</string>
+  <string name="licence_purpose_okio">Buffered I/O layer used by OkHttp</string>
+  <string name="licence_purpose_androidx_compose">Adaptive Material 3 UI, background route watch, and per-app locales</string>
+  <string name="licence_purpose_noto_sans">Offline map label glyph fonts</string>
+  <string name="licence_purpose_protomaps_basemaps">Light &amp; dark map style specifications and PMTiles schema</string>
 </resources>

@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -171,7 +172,7 @@ fun InfoScreen(
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(
-                            text = stringResource(R.string.info_buses_on_road, busesOnRoad),
+                            text = pluralStringResource(R.plurals.info_buses_on_road, busesOnRoad, busesOnRoad),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
@@ -398,13 +399,17 @@ fun InfoScreen(
                                 .padding(12.dp),
                         ) {
                             Text(
-                                text = stringResource(R.string.info_cancelled_count, serviceStatus.cancelledTrips.size),
+                                text = pluralStringResource(
+                                R.plurals.info_cancelled_count,
+                                serviceStatus.cancelledTrips.size,
+                                serviceStatus.cancelledTrips.size,
+                            ),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             if (serviceStatus.skippedStops > 0) {
                                 Text(
-                                    text = stringResource(R.string.info_skipped_count, serviceStatus.skippedStops),
+                                    text = pluralStringResource(R.plurals.info_skipped_count, serviceStatus.skippedStops, serviceStatus.skippedStops),
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }
@@ -636,7 +641,7 @@ private fun DelayRouteRow(
     onClick: () -> Unit,
 ) {
     val avgSec = row.averageDelay?.roundToInt()
-    val delayText = localizedDelay(avgSec) ?: stringResource(R.string.routes_buses_count, row.buses)
+    val delayText = localizedDelay(avgSec) ?: pluralStringResource(R.plurals.routes_buses_count, row.buses, row.buses)
     val usualMatch = punctuality.match(row.routeId, stop = null, at = now, zoneId = zoneId)
     val usualText = usualMatch?.let { localizedDelay(it.cell.p50) }
 

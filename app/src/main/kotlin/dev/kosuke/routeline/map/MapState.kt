@@ -28,7 +28,7 @@ data class IdleMark(
     val vehicleId: String,
     val coordinate: Coordinate,
     val nextRouteShortName: String? = null,
-    val minutesUntilDeparture: Int? = null,
+    val departureClock: String? = null,
 )
 
 /** Polyline segment drawn for a planned multi-leg journey. */

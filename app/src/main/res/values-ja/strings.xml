@@ -47,7 +47,9 @@
   <string name="status_feed_error_age">配信エラー \u00B7 %1$d秒前</string>
   <string name="status_feed_unavailable">配信取得不可 \u00B7 時刻表のみ</string>
   <string name="status_feed_delayed">配信遅延 \u00B7 %1$d秒前</string>
-  <string name="status_buses_age">運行中 %1$d台 \u00B7 %2$d秒前</string>
+  <plurals name="status_buses_age">
+    <item quantity="other">運行中 %1$d台 \u00B7 %2$d秒前</item>
+  </plurals>
   <string name="delay_on_time">定刻</string>
   <string name="delay_min_late">%1$d分遅れ</string>
   <string name="delay_min_early">%1$d分早発</string>
@@ -97,9 +99,13 @@
   <string name="stop_reliability_ontime_pct">定刻 %1$d%%</string>
   <string name="stop_reliability_late_pct">遅延 %1$d%%</string>
   <string name="stop_reliability_around">%1$s頃</string>
-  <string name="stop_reliability_days_recorded">%1$d日間集計</string>
+  <plurals name="stop_reliability_days_recorded">
+    <item quantity="other">%1$d日間集計</item>
+  </plurals>
   <string name="stop_reliability_footer">早発は時刻表より1分以上早い到着，遅延は5分以上遅い到着を指します．リアルタイム時刻の下の範囲は，同じ予測時間での過去10回中9回の到着幅を示します．</string>
-  <string name="stop_reliability_rough_days">記録日数がまだ%1$d日間のため概算値です．記録が増えるにつれて精度が上がります．</string>
+  <plurals name="stop_reliability_rough_days">
+    <item quantity="other">記録日数がまだ%1$d日間のため概算値です．記録が増えるにつれて精度が上がります．</item>
+  </plurals>
   <string name="stop_reliability_not_enough_history">この時間帯の履歴データはまだ十分ではありません．</string>
   <string name="punctuality_two_hour_note">停留所別の集計は2時間単位のため，隣り合う時間帯は同じ値になります．</string>
   <string name="arrival_live">リアルタイム</string>
@@ -126,7 +132,9 @@
 
   <!-- Service Info Board -->
   <string name="info_title">運行状況</string>
-  <string name="info_buses_on_road">運行中のバス %1$d台</string>
+  <plurals name="info_buses_on_road">
+    <item quantity="other">運行中のバス %1$d台</item>
+  </plurals>
   <string name="info_tile_alerts">運行情報</string>
   <string name="info_tile_routes_late">遅延路線</string>
   <string name="info_tile_buses_early">早発バス</string>
@@ -141,8 +149,12 @@
   <string name="info_no_delays">計測されたすべてのバスはほぼ定刻通りに運行中です．</string>
   <string name="info_usual_p50">普段 %1$s</string>
   <string name="info_cancellations">運休・通過停留所</string>
-  <string name="info_cancelled_count">運休便 %1$d件</string>
-  <string name="info_skipped_count">通過停留所 %1$d件</string>
+  <plurals name="info_cancelled_count">
+    <item quantity="other">運休便 %1$d件</item>
+  </plurals>
+  <plurals name="info_skipped_count">
+    <item quantity="other">通過停留所 %1$d件</item>
+  </plurals>
   <string name="info_silent_trips">位置情報未送信の便</string>
   <string name="info_no_silent_trips">運行時間帯のすべての便が位置情報を送信しています．</string>
 
@@ -159,7 +171,9 @@
   <string name="routes_watch_toggle">運行通知の切替</string>
   <string name="routes_favorite_toggle">お気に入り路線の切替</string>
   <string name="routes_visible_toggle">地図表示の切替</string>
-  <string name="routes_buses_count">%1$d台</string>
+  <plurals name="routes_buses_count">
+    <item quantity="other">%1$d台</item>
+  </plurals>
   <string name="routes_late_count">遅延 %1$d</string>
   <string name="routes_ok_count">定刻 %1$d</string>
   <string name="routes_early_count">早発 %1$d</string>
@@ -197,7 +211,9 @@
   <string name="plan_later">後の便</string>
   <string name="plan_no_results">該当する経路が見つかりません．最大徒歩距離や時刻を変更してください．</string>
   <string name="plan_transfers_none">直通</string>
-  <string name="plan_transfers_count">乗換 %1$d回</string>
+  <plurals name="plan_transfers_count">
+    <item quantity="other">乗換 %1$d回</item>
+  </plurals>
   <string name="plan_walk_summary">徒歩 %1$s</string>
   <string name="plan_sort_arrival">到着順</string>
   <string name="plan_sort_departure">出発順</string>
@@ -224,7 +240,9 @@
   <string name="journey_reminder_set">リマインダー設定済</string>
   <string name="journey_reminder_too_late">出発時刻が近すぎるため通知を設定できません</string>
   <string name="journey_walk_leg">徒歩 %1$s (%2$s)</string>
-  <string name="journey_ride_stops">%1$d区間</string>
+  <plurals name="journey_ride_stops">
+    <item quantity="other">%1$d区間</item>
+  </plurals>
   <string name="journey_stopover_stay">滞在 %1$s</string>
 
   <!-- Punctuality Detail -->
@@ -236,13 +254,17 @@
   <string name="punctuality_early">早発</string>
   <string name="punctuality_on_time">定刻</string>
   <string name="punctuality_late">遅延</string>
-  <string name="punctuality_arrivals_count">%1$d回計測</string>
+  <plurals name="punctuality_arrivals_count">
+    <item quantity="other">%1$d回計測</item>
+  </plurals>
   <string name="punctuality_hourly_chart">時間帯別の定時率</string>
   <string name="punctuality_spread_chart" formatted="false">到着時間のばらつき (10%〜90%点)</string>
   <string name="punctuality_inspect_hour">%1$02d時台 \u00B7 p10 %2$s / p50 %3$s / p90 %4$s (%5$d件)</string>
   <string name="punctuality_tap_hour_hint">バーをタップして詳細を表示</string>
   <string name="punctuality_footer_thresholds">早発 &lt; \u22121分 \u00B7 定刻 \u22121〜+5分 \u00B7 遅延 &gt; +5分</string>
-  <string name="punctuality_footer_days">集計期間 %1$s 〜 %2$s (%3$d日間)</string>
+  <plurals name="punctuality_footer_days">
+    <item quantity="other">集計期間 %1$s 〜 %2$s (%3$d日間)</item>
+  </plurals>
   <string name="punctuality_rough_estimate">概算値 \u00B7 集計日数が7日未満です</string>
   <string name="punctuality_no_data">この条件の定時性データはありません．</string>
 
@@ -251,7 +273,7 @@
   <string name="notif_channel_watch_desc">登録路線の遅延・早発・迂回情報をお知らせします</string>
   <string name="notif_channel_reminders_name">出発リマインダー</string>
   <string name="notif_channel_reminders_desc">検索した経路の出発前通知</string>
-  <string name="reminder_notif_title">あと%1$d分でバスが出発します</string>
+  <string name="reminder_notif_title">あと%1$d分で出発</string>
 
   <!-- Settings & Licenses -->
   <string name="settings_title">設定</string>
@@ -463,4 +485,42 @@
   <string name="location_off_body">位置情報をオンにすると，現在地を表示して近くのバス停を探せます．</string>
   <string name="plan_location_unavailable">現在地を取得できません．出発のバス停を選ぶか，位置情報をオンにしてください．</string>
   <string name="plan_turn_on_location">位置情報をオンにする</string>
+  <!-- Notifications, shared text, and labels -->
+  <string name="notif_late_title">%1$s \u00B7 %2$d分遅れ</string>
+  <string name="notif_early_title">%1$s \u00B7 %2$d分早い</string>
+  <string name="notif_cancelled_title">%1$s \u00B7 運休</string>
+  <string name="notif_destination_at_stop">%1$s行き（%2$s）</string>
+  <string name="notif_now_was">%1$s \u00B7 %2$s（時刻表は%3$s）</string>
+  <string name="notif_event_buses">%1$d台</string>
+  <string name="notif_event_body_late">路線%1$sは%2$d分遅れです</string>
+  <string name="notif_event_body_early">路線%1$sは%2$d分早く走っています</string>
+  <string name="notif_alert_title">路線%1$sのお知らせ</string>
+  <string name="notif_alert_body">路線%1$sに影響する運行情報があります</string>
+  <string name="share_walk">%3$sまで徒歩%1$s（%2$s）</string>
+  <string name="share_ride">路線%1$s: %2$s（%3$s）\u2192 %4$s（%5$s）</string>
+  <string name="share_ride_to">路線%1$s %2$s行き: %3$s（%4$s）\u2192 %5$s（%6$s）</string>
+  <string name="share_stopover">%1$sに滞在: %2$s（%3$s）</string>
+  <string name="reminder_departs">路線%1$sは%3$sに%2$sを発車します</string>
+  <string name="reminder_departs_to">路線%1$s（%2$s行き）は%4$sに%3$sを発車します</string>
+  <string name="reminder_leave_for">%2$sに%1$sへ出発します</string>
+  <string name="reminder_destination">目的地</string>
+  <string name="state_selected">選択中</string>
+  <string name="state_not_selected">未選択</string>
+  <string name="dock_bus_number">バス %1$s</string>
+  <string name="licenses_load_error">ライセンス文を開けませんでした．</string>
+  <string name="licence_purpose_routeline">マディソンのバスのライブ地図，時刻表，乗換案内</string>
+  <string name="licence_purpose_maplibre_native">オフラインのベクター地図（PMTiles）の描画</string>
+  <string name="licence_purpose_maplibre_java">地図の地理データ型と図形計算</string>
+  <string name="licence_purpose_maplibre_gestures">地図の移動，拡大，回転の操作</string>
+  <string name="licence_purpose_gson">MapLibre が使う JSON の読み取り</string>
+  <string name="licence_purpose_timber">MapLibre Native が使うログ出力</string>
+  <string name="licence_purpose_kotlin">言語ランタイム，コルーチン，JSON の直列化</string>
+  <string name="licence_purpose_annotations">他のライブラリに含まれる小さな部品</string>
+  <string name="licence_purpose_protobuf">GTFS-Realtime のバイナリ配信の復号</string>
+  <string name="licence_purpose_gtfs_realtime">車両位置，運行情報，お知らせのデータ形式</string>
+  <string name="licence_purpose_okhttp">運行データの HTTPS 通信と時刻表の条件付き更新</string>
+  <string name="licence_purpose_okio">OkHttp が使う入出力処理</string>
+  <string name="licence_purpose_androidx_compose">画面表示，バックグラウンドの路線ウォッチ，アプリ別の言語設定</string>
+  <string name="licence_purpose_noto_sans">オフライン地図の文字表示用フォント</string>
+  <string name="licence_purpose_protomaps_basemaps">ライトとダークの地図スタイルと PMTiles の形式</string>
 </resources>

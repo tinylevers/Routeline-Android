@@ -12,6 +12,7 @@ import dev.kosuke.routeline.R
 import dev.kosuke.routeline.core.Journey
 import dev.kosuke.routeline.plan.JourneySummaryFormatter
 import dev.kosuke.routeline.support.TimeText
+import dev.kosuke.routeline.support.localizedStrings
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
@@ -67,7 +68,12 @@ object DepartureReminderScheduler {
 
         val localized = ContextCompat.getContextForLanguage(context.applicationContext)
         val title = localized.getString(R.string.reminder_notif_title, leadMinutes)
-        val body = JourneySummaryFormatter.reminderText(journey, timeText, routeName)
+        val body = JourneySummaryFormatter.reminderText(
+            journey,
+            timeText,
+            routeName,
+            context.localizedStrings(),
+        )
 
         val input = Data.Builder()
             .putString(DepartureReminderWorker.KEY_JOURNEY_ID, journey.id)

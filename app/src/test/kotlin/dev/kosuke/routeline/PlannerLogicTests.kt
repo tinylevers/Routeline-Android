@@ -157,11 +157,25 @@ class PlannerLogicTests {
             to = "UW Hospital",
             timeText = timeText,
             routeName = { it },
+            strings = resourceStrings(),
         )
         assertTrue(lines.first().contains("Capitol Square") && lines.first().contains("UW Hospital"))
         assertTrue(lines.any { it.contains("Route A") })
-        val reminder = JourneySummaryFormatter.reminderText(fastDirectWalky, timeText) { it }
+        val reminder = JourneySummaryFormatter.reminderText(fastDirectWalky, timeText, { it }, resourceStrings())
         assertTrue(reminder.contains("Route A"))
+
+        val japanese = resourceStrings("values-ja")
+        val japaneseLines = JourneySummaryFormatter.lines(
+            journey = fastDirectWalky,
+            from = "Capitol Square",
+            to = "UW Hospital",
+            timeText = timeText,
+            routeName = { it },
+            strings = japanese,
+        )
+        assertTrue(japaneseLines.any { it.startsWith("路線A") })
+        assertTrue(japaneseLines.none { "Walk " in it || "Route " in it })
+        assertTrue(JourneySummaryFormatter.reminderText(fastDirectWalky, timeText, { it }, japanese).startsWith("路線A"))
     }
 
     @Test

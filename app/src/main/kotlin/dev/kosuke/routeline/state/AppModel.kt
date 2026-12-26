@@ -1399,18 +1399,21 @@ class AppModel(
             }
             val idleList = ArrayList<IdleMark>()
             if (schedule != null) {
+                val idleClock = TimeText(
+                    zoneId = schedule.timeZone,
+                    clockFormat = state.preferences.clockFormat,
+                    isSystem24Hour = DateFormat.is24HourFormat(appContext),
+                )
                 for (v in unassignedVehicles) {
                     val next = nextTrips[v.id]
                     val routeShort = next?.routeId?.let { schedule.routes[it]?.shortName ?: it }
-                    val minsUntil = next?.let {
-                        ((it.departure.epochSecond - now.epochSecond) / 60L).toInt().coerceAtLeast(0)
-                    }
+                    val departureClock = next?.let { idleClock.clock(it.departure) }
                     idleList.add(
                         IdleMark(
                             vehicleId = v.id,
                             coordinate = Coordinate(v.latitude, v.longitude),
                             nextRouteShortName = routeShort,
-                            minutesUntilDeparture = minsUntil,
+                            departureClock = departureClock,
                         ),
                     )
                 }

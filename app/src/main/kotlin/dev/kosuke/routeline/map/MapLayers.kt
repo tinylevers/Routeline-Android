@@ -1243,9 +1243,7 @@ class MapLayers(
                     Feature.fromGeometry(pt).apply {
                         addStringProperty("id", idle.vehicleId)
                         addStringProperty("label", idle.nextRouteShortName ?: "!")
-                        idle.minutesUntilDeparture?.let { mins ->
-                            addStringProperty("tag", "in ${mins}m")
-                        }
+                        idle.departureClock?.let { addStringProperty("tag", it) }
                     }
                 }
             }

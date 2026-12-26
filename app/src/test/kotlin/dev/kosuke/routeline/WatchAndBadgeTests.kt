@@ -16,6 +16,9 @@ import org.junit.jupiter.api.Test
 import java.time.Instant
 
 class WatchAndBadgeTests {
+    private val english = resourceStrings()
+    private val japanese = resourceStrings("values-ja")
+
     @Test
     fun lateAndEarlyWatchMessagesIncludePatternDestinationAndDirection() {
         val late = WatchEvent(
@@ -29,7 +32,7 @@ class WatchAndBadgeTests {
             headsign = "2-EPIC CAMPUS",
             directionName = "Eastbound",
         )
-        val lateCopy = WatchNotificationText.forEvent(late, routeName = "D")
+        val lateCopy = WatchNotificationText.forEvent(english, late, routeName = "D")
         assertEquals("D2 · 10 min late", lateCopy.title)
         assertEquals("Epic Campus\nEastbound", lateCopy.body)
 
@@ -44,7 +47,7 @@ class WatchAndBadgeTests {
             headsign = "1-UW HOSPITAL",
             directionName = "Westbound",
         )
-        val earlyCopy = WatchNotificationText.forEvent(early, routeName = "D")
+        val earlyCopy = WatchNotificationText.forEvent(english, early, routeName = "D")
         assertEquals("D1 · 3 min early", earlyCopy.title)
         assertEquals("UW Hospital\nWestbound · 3 buses", earlyCopy.body)
         assertNotEquals(lateCopy.title, earlyCopy.title)
@@ -62,7 +65,7 @@ class WatchAndBadgeTests {
             headline = "A - State detour",
             detail = longDetail,
         )
-        val copy = WatchNotificationText.forEvent(alert, routeName = "A")
+        val copy = WatchNotificationText.forEvent(english, alert, routeName = "A")
         assertEquals("A - State detour", copy.title)
         assertTrue(copy.body.length <= 160)
 
@@ -75,7 +78,7 @@ class WatchAndBadgeTests {
             headline = "",
             detail = "",
         )
-        val emptyCopy = WatchNotificationText.forEvent(emptyAlert, routeName = "J")
+        val emptyCopy = WatchNotificationText.forEvent(english, emptyAlert, routeName = "J")
         assertTrue(emptyCopy.title.contains("J"))
         assertTrue(emptyCopy.body.contains("J"))
     }
@@ -128,6 +131,7 @@ class WatchAndBadgeTests {
             minutes = 7,
         )
         val lateCopy = WatchNotificationText.forNotice(
+            strings = english,
             notice = late,
             routeName = "D",
             stopName = "Langdon & Park",
@@ -139,6 +143,7 @@ class WatchAndBadgeTests {
 
         val early = late.copy(kind = WatchNotice.Kind.EARLY, minutes = -3)
         val earlyCopy = WatchNotificationText.forNotice(
+            strings = english,
             notice = early,
             routeName = "D",
             stopName = "Langdon & Park",
@@ -150,6 +155,7 @@ class WatchAndBadgeTests {
 
         val cancelled = late.copy(kind = WatchNotice.Kind.CANCELLED, minutes = 0)
         val cancelCopy = WatchNotificationText.forNotice(
+            strings = english,
             notice = cancelled,
             routeName = "D",
             stopName = "Langdon & Park",
@@ -158,5 +164,39 @@ class WatchAndBadgeTests {
         )
         assertEquals("D2 · cancelled", cancelCopy.title)
         assertEquals("8:00 AM Epic Campus at Langdon & Park", cancelCopy.body)
+
+        val japaneseCopy = WatchNotificationText.forNotice(
+            strings = japanese,
+            notice = late,
+            routeName = "D",
+            stopName = "Langdon & Park",
+            expectedClock = "8:07 AM",
+            scheduledClock = "8:00 AM",
+        )
+        assertEquals("D2 · 7分遅れ", japaneseCopy.title)
+        assertEquals("Epic Campus行き（Langdon & Park） · 8:07 AM（時刻表は8:00 AM）", japaneseCopy.body)
+    }
+
+    @Test
+    fun japaneseRouteMessagesContainNoEnglishTemplates() {
+        val early = WatchEvent(
+            kind = WatchKind.EARLY,
+            routeId = "D",
+            buses = 3,
+            seconds = 200,
+            alertId = "",
+            headline = "",
+            detail = "",
+            headsign = "1-UW HOSPITAL",
+            directionName = "Westbound",
+        )
+        val copy = WatchNotificationText.forEvent(japanese, early, routeName = "D")
+        assertEquals("D1 · 3分早い", copy.title)
+        assertEquals("UW Hospital\n西行き · 3台", copy.body)
+
+        val alert = early.copy(kind = WatchKind.ALERT, alertId = "a", headsign = "")
+        val alertCopy = WatchNotificationText.forEvent(japanese, alert, routeName = "J")
+        assertEquals("路線Jのお知らせ", alertCopy.title)
+        assertEquals("路線Jに影響する運行情報があります", alertCopy.body)
     }
 }

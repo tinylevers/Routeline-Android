@@ -37,6 +37,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -240,7 +241,7 @@ fun PunctualityDetailSheet(
                             SummaryPctCell(stringResource(R.string.punctuality_late), latePct, COLOR_LATE)
                         }
                         Text(
-                            text = stringResource(R.string.punctuality_arrivals_count, totals.n),
+                            text = pluralStringResource(R.plurals.punctuality_arrivals_count, totals.n, totals.n),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -473,8 +474,9 @@ fun PunctualityDetailSheet(
                 )
                 if (punctuality.firstDay.isNotBlank() && punctuality.lastDay.isNotBlank()) {
                     Text(
-                        text = stringResource(
-                            R.string.punctuality_footer_days,
+                        text = pluralStringResource(
+                            R.plurals.punctuality_footer_days,
+                            punctuality.days,
                             punctuality.firstDay,
                             punctuality.lastDay,
                             punctuality.days,

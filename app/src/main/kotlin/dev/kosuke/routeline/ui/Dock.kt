@@ -181,7 +181,7 @@ fun BusChip(
                 )
             }
             Text(
-                text = headsign?.takeIf { it.isNotBlank() }?.prettyHeadsign() ?: "Bus #$vehicleId",
+                text = headsign?.takeIf { it.isNotBlank() }?.prettyHeadsign() ?: stringResource(R.string.dock_bus_number, vehicleId),
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

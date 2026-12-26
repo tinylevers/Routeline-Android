@@ -74,6 +74,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -790,7 +791,7 @@ private fun JourneyResultCard(
             val transferText = if (journey.transfers == 0) {
                 stringResource(R.string.plan_transfers_none)
             } else {
-                stringResource(R.string.plan_transfers_count, journey.transfers)
+                pluralStringResource(R.plurals.plan_transfers_count, journey.transfers, journey.transfers)
             }
             Text(
                 text = "$transferText \u00B7 ${stringResource(R.string.plan_walk_summary, TimeText.distance(journey.walkingMeters))}",

@@ -38,6 +38,22 @@ class LanguageAndLicenseTests {
     }
 
     @Test
+    fun everyEnglishStringHasAJapaneseOneWithTheSamePlaceholders() {
+        val english = resourceTexts("values")
+        val japanese = resourceTexts("values-ja")
+        val placeholder = Regex("""%(\d+\$)?[sd]""")
+        assertEquals(english.keys, japanese.keys)
+        for ((name, text) in english) {
+            assertEquals(
+                placeholder.findAll(text).map { it.value }.toSortedSet(),
+                placeholder.findAll(japanese.getValue(name)).map { it.value }.toSortedSet(),
+                name,
+            )
+            assertTrue(japanese.getValue(name).none { it == '、' || it == '。' }, name)
+        }
+    }
+
+    @Test
     fun preferencesSanitizesWatchAndPlannerBounds() {
         val store = PreferencesStore(InMemoryKeyValueStore())
         store.update {

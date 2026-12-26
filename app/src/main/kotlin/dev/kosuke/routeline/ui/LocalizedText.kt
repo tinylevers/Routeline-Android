@@ -1,6 +1,7 @@
 package dev.kosuke.routeline.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.kosuke.routeline.R
 import dev.kosuke.routeline.core.Arrival
@@ -47,7 +48,7 @@ internal fun localizedStatusPillText(
     if (late) {
         return stringResource(R.string.status_feed_delayed, age)
     }
-    return stringResource(R.string.status_buses_age, buses, age)
+    return pluralStringResource(R.plurals.status_buses_age, buses, buses, age)
 }
 
 /** Localized schedule adherence text (`On time`, `3 min late`, `2 min early`). */

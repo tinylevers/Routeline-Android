@@ -446,6 +446,8 @@ private fun WatchRuleEditorDialog(
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val selectedLabel = stringResource(R.string.state_selected)
+    val notSelectedLabel = stringResource(R.string.state_not_selected)
     var stopId by remember(initialRule.id) { mutableStateOf(initialRule.stopId) }
     var selectedRoutes by remember(initialRule.id) { mutableStateOf(initialRule.routeIds.toSet()) }
     var selectedDays by remember(initialRule.id) { mutableStateOf(initialRule.days.toSet()) }
@@ -604,7 +606,7 @@ private fun WatchRuleEditorDialog(
                                         .clip(CircleShape)
                                         .semantics {
                                             contentDescription = fullDayName
-                                            stateDescription = if (active) "Selected" else "Not selected"
+                                            stateDescription = if (active) selectedLabel else notSelectedLabel
                                         }
                                         .clickable(role = Role.Checkbox) {
                                             selectedDays = if (active) {

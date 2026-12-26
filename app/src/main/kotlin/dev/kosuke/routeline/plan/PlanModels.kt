@@ -4,13 +4,18 @@ import android.content.Context
 import android.location.Address
 import android.location.Geocoder
 import android.os.Build
+import dev.kosuke.routeline.R
 import dev.kosuke.routeline.core.Coordinate
 import dev.kosuke.routeline.core.Journey
 import dev.kosuke.routeline.core.JourneyLeg
 import dev.kosuke.routeline.core.PlanPoint
 import dev.kosuke.routeline.support.JourneySort
+import dev.kosuke.routeline.support.Strings
 import dev.kosuke.routeline.support.TimeText
+import dev.kosuke.routeline.support.duration
 import dev.kosuke.routeline.support.prettyHeadsign
+import kotlin.coroutines.resume
+import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -18,8 +23,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import java.util.UUID
-import kotlin.coroutines.resume
-import kotlin.math.abs
 
 /** Origin or destination selection in the trip planner. */
 sealed class PlaceChoice {
@@ -131,11 +134,12 @@ object JourneySummaryFormatter {
         to: String,
         timeText: TimeText,
         routeName: (String) -> String,
+        strings: Strings,
         stopName: (PlanPoint) -> String = { it.name },
     ): List<String> {
         val output = mutableListOf<String>()
         val headerRange = timeText.clockRange(journey.departure, journey.arrival)
-        val totalDuration = TimeText.duration(journey.durationSeconds)
+        val totalDuration = strings.duration(journey.durationSeconds)
         output.add("$from \u2192 $to \u00B7 $headerRange ($totalDuration)")
 
         val stopoversByLeg = journey.stopovers.groupBy { it.afterLeg }
@@ -144,29 +148,39 @@ object JourneySummaryFormatter {
                 is JourneyLeg.Walk -> {
                     val walk = leg.leg
                     val dist = TimeText.distance(walk.meters)
-                    val dur = TimeText.duration(
+                    val dur = strings.duration(
                         (walk.end.epochSecond - walk.start.epochSecond).toDouble().coerceAtLeast(60.0),
                     )
-                    output.add("Walk $dist ($dur) to ${stopName(walk.to)}")
+                    output.add(strings.get(R.string.share_walk, dist, dur, stopName(walk.to)))
                 }
                 is JourneyLeg.Ride -> {
                     val ride = leg.leg
                     val rName = routeName(ride.routeId).ifBlank { ride.routeId }
                     val headsign = ride.headsign.prettyHeadsign()
-                    val destPart = if (headsign.isNotBlank()) " to $headsign" else ""
                     val depTime = timeText.clock(ride.depart)
                     val arrTime = timeText.clock(ride.arrive)
+                    val from = stopName(ride.fromStop)
+                    val to = stopName(ride.toStop)
                     output.add(
-                        "Route $rName$destPart: ${stopName(ride.fromStop)} ($depTime) \u2192 ${stopName(ride.toStop)} ($arrTime)",
+                        if (headsign.isBlank()) {
+                            strings.get(R.string.share_ride, rName, from, depTime, to, arrTime)
+                        } else {
+                            strings.get(R.string.share_ride_to, rName, headsign, from, depTime, to, arrTime)
+                        },
                     )
                 }
             }
 
             val stays = stopoversByLeg[index].orEmpty()
             for (stay in stays) {
-                val stayDur = TimeText.duration(stay.durationSeconds)
+                val stayDur = strings.duration(stay.durationSeconds)
                 output.add(
-                    "Stopover at ${stopName(stay.place)}: ${timeText.clockRange(stay.arrive, stay.leave)} ($stayDur)",
+                    strings.get(
+                        R.string.share_stopover,
+                        stopName(stay.place),
+                        timeText.clockRange(stay.arrive, stay.leave),
+                        stayDur,
+                    ),
                 )
             }
         }
@@ -178,17 +192,23 @@ object JourneySummaryFormatter {
         journey: Journey,
         timeText: TimeText,
         routeName: (String) -> String,
+        strings: Strings,
     ): String {
         val firstRide = journey.rides.firstOrNull()
         if (firstRide != null) {
             val rName = routeName(firstRide.routeId).ifBlank { firstRide.routeId }
             val dest = firstRide.headsign.prettyHeadsign()
-            val destPart = if (dest.isNotBlank()) " ($dest)" else ""
-            return "Route $rName$destPart departs ${firstRide.fromStop.name} at ${timeText.clock(firstRide.depart)}"
+            val stop = firstRide.fromStop.name
+            val time = timeText.clock(firstRide.depart)
+            return if (dest.isBlank()) {
+                strings.get(R.string.reminder_departs, rName, stop, time)
+            } else {
+                strings.get(R.string.reminder_departs_to, rName, dest, stop, time)
+            }
         }
         val lastWalk = journey.legs.lastOrNull() as? JourneyLeg.Walk
-        val targetName = lastWalk?.leg?.to?.name ?: "destination"
-        return "Leave for $targetName at ${timeText.clock(journey.departure)}"
+        val targetName = lastWalk?.leg?.to?.name ?: strings.get(R.string.reminder_destination)
+        return strings.get(R.string.reminder_leave_for, targetName, timeText.clock(journey.departure))
     }
 }
 

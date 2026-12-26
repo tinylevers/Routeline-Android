@@ -57,6 +57,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -487,7 +488,7 @@ fun StopSheet(
                         )
                         if (punctuality.days in 1..6) {
                             Text(
-                                text = stringResource(R.string.stop_reliability_rough_days, punctuality.days),
+                                text = pluralStringResource(R.plurals.stop_reliability_rough_days, punctuality.days, punctuality.days),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = RELIABILITY_COLOR_LATE,
                             )
@@ -854,8 +855,8 @@ private fun StopReliabilityRow(
         PunctualityTable.Scope.STOP -> stringResource(R.string.punctuality_this_stop)
         PunctualityTable.Scope.ROUTE -> stringResource(R.string.punctuality_whole_route)
     }
-    val arrivalsText = stringResource(R.string.punctuality_arrivals_count, cell.n)
-    val daysText = stringResource(R.string.stop_reliability_days_recorded, recordedDays)
+    val arrivalsText = pluralStringResource(R.plurals.punctuality_arrivals_count, cell.n, cell.n)
+    val daysText = pluralStringResource(R.plurals.stop_reliability_days_recorded, recordedDays, recordedDays)
     val summaryLine = "$dayLabel $aroundText \u00B7 $scopeText \u00B7 $arrivalsText \u00B7 $daysText"
 
     Surface(

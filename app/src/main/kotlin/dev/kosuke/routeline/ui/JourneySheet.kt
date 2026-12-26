@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +61,7 @@ import dev.kosuke.routeline.map.MapOverlay
 import dev.kosuke.routeline.plan.JourneySummaryFormatter
 import dev.kosuke.routeline.support.RoutePalette
 import dev.kosuke.routeline.support.TimeText
+import dev.kosuke.routeline.support.localizedStrings
 import dev.kosuke.routeline.support.prettyHeadsign
 
 /**
@@ -162,6 +164,7 @@ fun JourneySheet(
                         to = toLabel,
                         timeText = timeText,
                         routeName = { rId -> overlay?.routes?.get(rId)?.shortName ?: rId },
+                        strings = context.localizedStrings(),
                     ).joinToString("\n")
                     val sendIntent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
@@ -380,7 +383,7 @@ private fun RideLegRow(
             }
 
             Text(
-                text = "${stringResource(R.string.journey_ride_stops, ride.stopCount)} \u00B7 ${localizedDuration((ride.arrive.epochSecond - ride.depart.epochSecond).toDouble())}",
+                text = "${pluralStringResource(R.plurals.journey_ride_stops, ride.stopCount, ride.stopCount)} \u00B7 ${localizedDuration((ride.arrive.epochSecond - ride.depart.epochSecond).toDouble())}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 74.dp),
