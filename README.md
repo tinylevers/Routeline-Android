@@ -16,6 +16,19 @@ Routeline is an independent project. It is not made, endorsed, or supported by t
 
 Requires JDK 21 and the Android SDK (`ANDROID_HOME`).
 
+A fresh clone does not include the offline basemap tiles (`madison.pmtiles`), seed timetable (`mmt_gtfs.zip`), or punctuality statistics (`punctuality.json`) — these derived files are excluded from Git. Without them the app still builds and runs, falling back to a plain map style and downloading the timetable from Madison Metro on first launch.
+
+To bundle the offline Madison basemap (OpenStreetMap data via Protomaps, requires the `pmtiles` CLI) and optional seed timetable before building:
+
+```bash
+mkdir -p app/src/main/assets/maps app/src/main/assets/seed
+pmtiles extract "https://build.protomaps.com/20261003.pmtiles" \
+  app/src/main/assets/maps/madison.pmtiles \
+  --bbox="-89.62,42.93,-89.20,43.20" --maxzoom=15
+curl -fsSL "https://transitdata.cityofmadison.com/GTFS/mmt_gtfs.zip" \
+  -o app/src/main/assets/seed/mmt_gtfs.zip
+```
+
 ```bash
 ./gradlew :core:test              # Pure Kotlin/JVM GTFS, planner, bundling & realtime tests
 ./gradlew :app:testDebugUnitTest  # Android app unit tests
