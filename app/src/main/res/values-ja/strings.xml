@@ -518,7 +518,7 @@
   <string name="licence_purpose_protomaps_basemaps">ライトとダークの地図スタイルと PMTiles の形式</string>
   <!-- Buses and notification permission -->
   <string name="bus_gone_title">このバスは位置を送信していません</string>
-  <string name="notifications_off_title">通知がオフになっています</string>
+  <string name="notifications_off_title">通知がオフです</string>
   <string name="notifications_off_body">通知を受け取るには，端末の設定で Routeline の通知を許可してください．</string>
   <string name="notifications_off_warning">通知がオフのため，お知らせは届きません．</string>
 </resources>
