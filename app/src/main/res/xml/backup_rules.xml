@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and earlier. Only settings and saved items: the map and timetable files are large enough to
+     exceed the backup quota, which would stop anything from being backed up, and are recreated anyway. -->
+<full-backup-content>
+    <include domain="sharedpref" path="." />
+</full-backup-content>

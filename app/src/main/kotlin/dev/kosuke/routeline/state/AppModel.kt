@@ -469,6 +469,8 @@ class AppModel(
             val gtfsZip = activeTimetableFile
             val schedule = timetableMutex.withLock {
                 val extractedSeed = ensureSeedGtfsExtracted(gtfsZip)
+                // Download headers restored from a backup describe a newer file than the bundled one.
+                if (extractedSeed) transport.forgetTimetableHeaders(kvStore)
                 val loaded = try {
                     if (gtfsZip.isFile && gtfsZip.length() > 0L) {
                         Schedule.loadZip(gtfsZip.toPath())
