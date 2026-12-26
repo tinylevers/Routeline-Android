@@ -18,11 +18,11 @@ Requires JDK 21 and the Android SDK (`ANDROID_HOME`).
 
 A fresh clone does not include the offline basemap tiles (`madison.pmtiles`), seed timetable (`mmt_gtfs.zip`), or punctuality statistics (`punctuality.json`) — these derived files are excluded from Git. Without them the app still builds and runs, falling back to a plain map style and downloading the timetable from Madison Metro on first launch.
 
-To bundle the offline Madison basemap (OpenStreetMap data via Protomaps, requires the `pmtiles` CLI) and optional seed timetable before building:
+To bundle the offline Madison basemap (OpenStreetMap data via Protomaps, requires the `pmtiles` CLI) and optional seed timetable before building, replace `<YYYYMMDD>` with the date of a recent daily build from https://maps.protomaps.com/builds/ (older builds are removed):
 
 ```bash
 mkdir -p app/src/main/assets/maps app/src/main/assets/seed
-pmtiles extract "https://build.protomaps.com/20261003.pmtiles" \
+pmtiles extract "https://build.protomaps.com/<YYYYMMDD>.pmtiles" \
   app/src/main/assets/maps/madison.pmtiles \
   --bbox="-89.62,42.93,-89.20,43.20" --maxzoom=15
 curl -fsSL "https://transitdata.cityofmadison.com/GTFS/mmt_gtfs.zip" \

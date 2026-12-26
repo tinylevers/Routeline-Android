@@ -25,4 +25,4 @@ Offline map tiles (OpenStreetMap via Protomaps) are stored locally in the app, s
 
 ## Questions
 
-Visit the [Support page](https://tinylevers.pages.dev/routeline/support/) or open an issue in the repository.
+Open an issue at [tinylevers/Routeline-Android](https://github.com/tinylevers/Routeline-Android/issues).
