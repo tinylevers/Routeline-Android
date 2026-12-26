@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -65,6 +66,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.kosuke.routeline.R
 import dev.kosuke.routeline.core.Compass
 import dev.kosuke.routeline.core.WatchRule
@@ -99,6 +102,13 @@ fun MyBusesScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    var notificationsEnabled by remember { mutableStateOf(true) }
+    // Checked again on every return, because the rider may have just changed it in system settings.
+    LifecycleResumeEffect(Unit) {
+        notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        onPauseOrDispose {}
+    }
     var editingRule by remember { mutableStateOf<WatchRule?>(null) }
     var isNewRule by remember { mutableStateOf(false) }
 
@@ -174,6 +184,16 @@ fun MyBusesScreen(
                                     }
                                 },
                             )
+                        }
+                        if (preferences.watchEnabled && !notificationsEnabled) {
+                            Text(
+                                text = stringResource(R.string.notifications_off_warning),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            TextButton(onClick = { openNotificationSettings(context) }) {
+                                Text(stringResource(R.string.location_denied_settings))
+                            }
                         }
                     }
                 }

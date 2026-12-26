@@ -1,6 +1,8 @@
 package dev.kosuke.routeline
 
+import android.graphics.Color
 import android.os.Bundle
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -21,6 +23,12 @@ import dev.kosuke.routeline.ui.theme.RoutelineTheme
  * Main launcher activity hosting Routeline's offline MapLibre map and live transit sheets.
  */
 class MainActivity : AppCompatActivity() {
+    private companion object {
+        // The scrims AndroidX uses behind a three-button navigation bar.
+        val NAV_LIGHT_SCRIM = Color.argb(0xe6, 0xff, 0xff, 0xff)
+        val NAV_DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -41,6 +49,13 @@ class MainActivity : AppCompatActivity() {
                 AppearanceMode.DARK -> true
                 AppearanceMode.LIGHT -> false
                 AppearanceMode.SYSTEM -> systemDark
+            }
+            // The bar icons have to contrast with the app's theme, which may differ from the phone's.
+            LaunchedEffect(darkTheme) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme },
+                    navigationBarStyle = SystemBarStyle.auto(NAV_LIGHT_SCRIM, NAV_DARK_SCRIM) { darkTheme },
+                )
             }
             RoutelineTheme(darkTheme = darkTheme) {
                 RootScreen(model = appViewModel.model)

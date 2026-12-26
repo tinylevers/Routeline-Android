@@ -59,12 +59,12 @@ object DepartureReminderScheduler {
         routeName: (String) -> String,
         leadMinutes: Int,
         now: Instant = Instant.now(),
-    ): Boolean {
+    ): Instant? {
         val delayMs = ReminderSchedulePolicy.fireDelayMillis(
             departure = journey.departure,
             leadMinutes = leadMinutes,
             now = now,
-        ) ?: return false
+        ) ?: return null
 
         val localized = ContextCompat.getContextForLanguage(context.applicationContext)
         val title = localized.getString(R.string.reminder_notif_title, leadMinutes)
@@ -91,7 +91,7 @@ object DepartureReminderScheduler {
             ExistingWorkPolicy.REPLACE,
             request,
         )
-        return true
+        return now.plusMillis(delayMs)
     }
 
     fun cancel(context: Context, journeyId: String) {

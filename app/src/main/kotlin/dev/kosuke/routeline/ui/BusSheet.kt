@@ -96,14 +96,16 @@ fun BusSheet(
     val routeId = (trip?.routeId ?: vehicle?.routeId).orEmpty()
     val headsign = trip?.headsign.orEmpty()
     val patternNum = BusMetadata.pattern(headsign)
-    val isIdle = vehicle == null || vehicle.tripId.isBlank()
+    // The bus can drop out of the feed while its sheet is open.
+    val isGone = vehicle == null
+    val isIdle = isGone || vehicle?.tripId.isNullOrBlank()
     val finiteDelay = delaySeconds?.takeIf { it.isFinite() }
     val delayText = localizedDelay(finiteDelay?.roundToInt())
 
     val listState = rememberLazyListState()
     val prefixItems = (if (isOffRoute) 1 else 0) +
         alerts.size +
-        (if (isIdle) 1 else 0) +
+        (if (isIdle && !isGone) 1 else 0) +
         (if (nextTrip != null) 1 else 0) +
         (if (tripStops.isNotEmpty()) 1 else 0)
     LaunchedEffect(vehicle?.tripId, tripStops.size, prefixItems) {
@@ -149,7 +151,9 @@ fun BusSheet(
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (isIdle) {
+                    text = if (isGone) {
+                        stringResource(R.string.bus_gone_title)
+                    } else if (isIdle) {
                         stringResource(R.string.bus_idle_title)
                     } else {
                         headsign.formatDestinationHeadsign(patternNum != null)
@@ -266,7 +270,7 @@ fun BusSheet(
                 }
             }
 
-            if (isIdle) {
+            if (isIdle && !isGone) {
                 item(key = "idle-notice") {
                     Text(
                         text = stringResource(R.string.bus_idle_notice),

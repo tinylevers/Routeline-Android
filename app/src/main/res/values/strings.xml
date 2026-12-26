@@ -534,4 +534,9 @@
   <string name="licence_purpose_androidx_compose">Adaptive Material 3 UI, background route watch, and per-app locales</string>
   <string name="licence_purpose_noto_sans">Offline map label glyph fonts</string>
   <string name="licence_purpose_protomaps_basemaps">Light &amp; dark map style specifications and PMTiles schema</string>
+  <!-- Buses and notification permission -->
+  <string name="bus_gone_title">This bus is no longer reporting</string>
+  <string name="notifications_off_title">Notifications are off</string>
+  <string name="notifications_off_body">Allow notifications for Routeline in the phone\u2019s settings to get these messages.</string>
+  <string name="notifications_off_warning">Notifications are off, so no alerts will arrive.</string>
 </resources>

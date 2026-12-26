@@ -84,6 +84,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -195,18 +196,24 @@ fun RootScreen(
     }
 
     var pendingNotifAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var showNotificationsOff by remember { mutableStateOf(false) }
+    fun runIfNotificationsOn(action: () -> Unit) {
+        if (NotificationManagerCompat.from(context).areNotificationsEnabled()) action() else showNotificationsOff = true
+    }
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) {
-            pendingNotifAction?.invoke()
+            pendingNotifAction?.let(::runIfNotificationsOn)
+        } else {
+            showNotificationsOff = true
         }
         pendingNotifAction = null
     }
 
     fun ensureNotificationPermission(onReady: () -> Unit) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            onReady()
+            runIfNotificationsOn(onReady)
             return
         }
         val granted = ContextCompat.checkSelfPermission(
@@ -214,7 +221,7 @@ fun RootScreen(
             Manifest.permission.POST_NOTIFICATIONS,
         ) == PackageManager.PERMISSION_GRANTED
         if (granted) {
-            onReady()
+            runIfNotificationsOn(onReady)
         } else {
             pendingNotifAction = onReady
             notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -1157,6 +1164,29 @@ fun RootScreen(
             },
             dismissButton = {
                 TextButton(onClick = model::dismissLocationServicesOff) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    if (showNotificationsOff) {
+        AlertDialog(
+            onDismissRequest = { showNotificationsOff = false },
+            title = { Text(stringResource(R.string.notifications_off_title)) },
+            text = { Text(stringResource(R.string.notifications_off_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showNotificationsOff = false
+                        openNotificationSettings(context)
+                    },
+                ) {
+                    Text(stringResource(R.string.location_denied_settings))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNotificationsOff = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },

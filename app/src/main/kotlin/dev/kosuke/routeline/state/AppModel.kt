@@ -92,6 +92,7 @@ import dev.kosuke.routeline.support.TimetableStorageLock
 import dev.kosuke.routeline.support.safeSecondsBetween
 import dev.kosuke.routeline.ui.AppMode
 import dev.kosuke.routeline.watch.DepartureReminderScheduler
+import dev.kosuke.routeline.watch.ReminderLedger
 import dev.kosuke.routeline.watch.RouteWatchScheduler
 import dev.kosuke.routeline.watch.WatchNotifier
 import kotlinx.coroutines.CancellationException
@@ -287,6 +288,7 @@ class AppModel(
     private val publishLag = PublishLag()
     private val cameraReqCounter = AtomicLong(1L)
 
+    private val reminderLedger = ReminderLedger(kvStore)
     private val locationController = LocationController(appContext)
     private var pendingLocateUntilMs: Long = 0L
     private var nearbyOrigin: Coordinate? = null
@@ -734,8 +736,10 @@ class AppModel(
             TimetableRole.ACTIVE -> return
         }
 
+        val previousPin = _uiState.value.pinnedTimetable
+        val hadActive = activeFile.isFile && activeFile.length() > 0L
         moveFileAtomic(targetFile, swapTimetableFile)
-        if (activeFile.isFile && activeFile.length() > 0L) {
+        if (hadActive) {
             moveFileAtomic(activeFile, oldActiveDest)
         }
         moveFileAtomic(swapTimetableFile, activeFile)
@@ -753,7 +757,16 @@ class AppModel(
             )
         }
 
-        reloadScheduleFromZip(activeFile)
+        if (!reloadScheduleFromZip(activeFile)) {
+            // Put the working timetable back and drop the archive that cannot be read, so that the
+            // automatic switch does not try it again on every position update.
+            activeFile.delete()
+            if (hadActive) moveFileAtomic(oldActiveDest, activeFile)
+            kvStore.putString(PINNED_TIMETABLE_KEY, previousPin)
+            _uiState.update {
+                it.copy(pinnedTimetable = previousPin, timetableUpdateResult = TimetableUpdateResult.FAILED)
+            }
+        }
         loadTimetableIndicesUnlocked()
     }
 
@@ -854,59 +867,65 @@ class AppModel(
         val replaceNow = currentSchedule == null ||
             (!respectPin && shouldReplaceByDate && (preferImmediate || !activeFitsNow || newFitsNow))
 
-        transport.saveTimetableHeaders(kvStore, downloaded.etag, downloaded.lastModified)
-
-        return if (replaceNow) {
-            if (activeTimetableFile.isFile && activeTimetableFile.length() > 0L) {
-                activeTimetableFile.copyTo(prevTimetableFile, overwrite = true)
-            }
-            moveFileAtomic(downloaded.tempFile, activeTimetableFile)
-            kvStore.putString(PINNED_TIMETABLE_KEY, null)
-            mismatchStreak = 0
-            adoptStreak = 0
-            dismissedMismatch = false
-            _uiState.update {
-                it.copy(
-                    pinnedTimetable = null,
-                    timetableMismatch = null,
-                )
-            }
-            reloadScheduleFromZip(activeTimetableFile)
-            loadTimetableIndicesUnlocked()
-            TimetableUpdateResult.UPDATED
-        } else {
+        if (!replaceNow) {
             // Stage as NEXT without disrupting today's live buses or stop boards.
+            transport.saveTimetableHeaders(kvStore, downloaded.etag, downloaded.lastModified)
             moveFileAtomic(downloaded.tempFile, nextTimetableFile)
             loadTimetableIndicesUnlocked()
-            TimetableUpdateResult.STAGED_NEXT
+            return TimetableUpdateResult.STAGED_NEXT
         }
+
+        val hadActive = activeTimetableFile.isFile && activeTimetableFile.length() > 0L
+        if (hadActive) {
+            activeTimetableFile.copyTo(prevTimetableFile, overwrite = true)
+        }
+        moveFileAtomic(downloaded.tempFile, activeTimetableFile)
+        if (!reloadScheduleFromZip(activeTimetableFile)) {
+            if (hadActive) moveFileAtomic(prevTimetableFile, activeTimetableFile) else activeTimetableFile.delete()
+            loadTimetableIndicesUnlocked()
+            // Without the cache headers the file is fetched again, at the next daily check.
+            transport.markTimetableChecked(kvStore)
+            return TimetableUpdateResult.FAILED
+        }
+        transport.saveTimetableHeaders(kvStore, downloaded.etag, downloaded.lastModified)
+        kvStore.putString(PINNED_TIMETABLE_KEY, null)
+        mismatchStreak = 0
+        adoptStreak = 0
+        dismissedMismatch = false
+        _uiState.update {
+            it.copy(
+                pinnedTimetable = null,
+                timetableMismatch = null,
+            )
+        }
+        loadTimetableIndicesUnlocked()
+        return TimetableUpdateResult.UPDATED
     }
 
-    private suspend fun reloadScheduleFromZip(gtfsZip: File) {
+    /** Loads [gtfsZip] as the current timetable. On failure the one on screen stays and this returns false. */
+    private suspend fun reloadScheduleFromZip(gtfsZip: File): Boolean {
         // Release old planner & schedule references before loading the replacement archive so two
         // full GTFS schedules are never resident in heap simultaneously; keep a recovery fallback.
         val previousSchedule = _uiState.value.schedule
         cachedPlanner = null
         _uiState.update { it.copy(schedule = null) }
 
-        val updatedSchedule = try {
-            Schedule.loadZip(gtfsZip.toPath())
+        val loaded = try {
+            val schedule = Schedule.loadZip(gtfsZip.toPath())
+            val builtData = MapOverlayData.fromSchedule(schedule, RouteNetwork.from(schedule))
+            overlayStore.save(builtData)
+            schedule to MapOverlay(builtData)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             null
         }
-        if (updatedSchedule == null) {
+        if (loaded == null) {
             // Restore previous schedule if replacement failed to load so the app never stays blank.
-            if (previousSchedule != null) {
-                _uiState.update { it.copy(schedule = previousSchedule) }
-            }
-            return
+            _uiState.update { it.copy(schedule = previousSchedule) }
+            return false
         }
 
-        val network = RouteNetwork.from(updatedSchedule)
-        val builtData = MapOverlayData.fromSchedule(updatedSchedule, network)
-        overlayStore.save(builtData)
-        val newOverlay = MapOverlay(builtData)
+        val (updatedSchedule, newOverlay) = loaded
         _uiState.update {
             it.copy(
                 schedule = updatedSchedule,
@@ -915,6 +934,7 @@ class AppModel(
         }
         refreshNearbyStops()
         recomputeDerivedRealtime()
+        return true
     }
 
     fun refreshTimetableNow() {
@@ -991,6 +1011,13 @@ class AppModel(
 
     fun onForeground() {
         locationController.start()
+        _uiState.update { it.copy(scheduledReminderIds = reminderLedger.pending(Instant.now())) }
+        // The app can stay alive for days, so a launch is not the only time to look for a new timetable.
+        // The download itself is limited to once a day.
+        val loaded = _uiState.value.schedule
+        if (loaded != null) {
+            scope.launch(Dispatchers.Default) { checkTimetableUpdate(activeTimetableFile, loaded) }
+        }
         backgroundPauseJob?.cancel()
         backgroundPauseJob = null
         if (isPausedInBackground) {
@@ -1227,6 +1254,13 @@ class AppModel(
                 ),
                 now = now,
             )
+            return@withContext
+        }
+
+        // Without current predictions there is nothing to compare against. Leave the posted notices alone,
+        // or they would be removed here and announced again a moment later.
+        val predictedAt = state.lastPredictionSuccessAt
+        if (predictedAt == null || predictedAt.isBefore(now.minusSeconds(MAX_PREDICTION_AGE_SECONDS))) {
             return@withContext
         }
 
@@ -2473,21 +2507,23 @@ class AppModel(
         val active = journey.id in _uiState.value.scheduledReminderIds
         if (active) {
             DepartureReminderScheduler.cancel(appContext, journey.id)
+            reminderLedger.remove(journey.id)
             _uiState.update { it.copy(scheduledReminderIds = it.scheduledReminderIds - journey.id) }
             return false
         }
         val overlay = _uiState.value.overlay
-        val ok = DepartureReminderScheduler.schedule(
+        val fireAt = DepartureReminderScheduler.schedule(
             context = appContext,
             journey = journey,
             timeText = timeText,
             routeName = { rId -> overlay?.routes?.get(rId)?.shortName ?: rId },
             leadMinutes = _uiState.value.preferences.reminderLeadMinutes,
         )
-        if (ok) {
+        if (fireAt != null) {
+            reminderLedger.add(journey.id, fireAt)
             _uiState.update { it.copy(scheduledReminderIds = it.scheduledReminderIds + journey.id) }
         }
-        return ok
+        return fireAt != null
     }
 
     fun refreshNearbyStops() {
@@ -2670,6 +2706,7 @@ class AppModel(
     private companion object {
         const val PINNED_TIMETABLE_KEY = "timetable_pinned_v1"
         const val LINK_CHECK_INTERVAL_MS = 15_000L
+        private const val MAX_PREDICTION_AGE_SECONDS = 180L
         private const val PENDING_LOCATE_MS = 15_000L
         private const val NEARBY_REFRESH_METERS = 100.0
         private const val BACKGROUND_PAUSE_GRACE_MS = 1_500L
