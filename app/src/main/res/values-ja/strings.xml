@@ -70,11 +70,11 @@
   <string name="live_summary_on_time">定刻</string>
   <string name="live_summary_late">遅延 (&gt;5分)</string>
   <string name="live_summary_early">早発 (&gt;2分)</string>
-  <string name="live_summary_dashed_ring_note">バスアイコン周囲の破線リングは、GPS更新間のルート上に沿った推定位置を示します。</string>
-  <string name="live_summary_offline_note">オフラインです。オフライン地図と時刻表の予定時刻を表示しています。</string>
+  <string name="live_summary_dashed_ring_note">バスアイコン周囲の破線リングは，GPS更新間のルート上に沿った推定位置を示します．</string>
+  <string name="live_summary_offline_note">オフラインです．オフライン地図と時刻表の予定時刻を表示しています．</string>
   <string name="live_summary_refresh_now">今すぐ更新</string>
   <string name="focus_all_directions">すべての方向</string>
-  <string name="focus_detour_dashed_note">破線のルートは運行情報または迂回があることを示します。</string>
+  <string name="focus_detour_dashed_note">破線のルートは運行情報または迂回があることを示します．</string>
   <string name="focus_late_buses_count">遅延バス (%1$d)</string>
   <string name="focus_early_buses_count">早発バス (%1$d)</string>
   <string name="route_chooser_title">路線を選択</string>
@@ -98,10 +98,10 @@
   <string name="stop_reliability_late_pct">遅延 %1$d%%</string>
   <string name="stop_reliability_around">%1$s頃</string>
   <string name="stop_reliability_days_recorded">%1$d日間集計</string>
-  <string name="stop_reliability_footer">早発は時刻表より1分以上早い到着、遅延は5分以上遅い到着を指します。リアルタイム時刻の下の範囲は、同じ予測時間での過去10回中9回の到着幅を示します。</string>
-  <string name="stop_reliability_rough_days">記録日数がまだ%1$d日間のため概算値です。記録が増えるにつれて精度が上がります。</string>
-  <string name="stop_reliability_not_enough_history">この時間帯の履歴データはまだ十分ではありません。</string>
-  <string name="punctuality_two_hour_note">停留所別の集計は2時間単位のため、隣り合う時間帯は同じ値になります。</string>
+  <string name="stop_reliability_footer">早発は時刻表より1分以上早い到着，遅延は5分以上遅い到着を指します．リアルタイム時刻の下の範囲は，同じ予測時間での過去10回中9回の到着幅を示します．</string>
+  <string name="stop_reliability_rough_days">記録日数がまだ%1$d日間のため概算値です．記録が増えるにつれて精度が上がります．</string>
+  <string name="stop_reliability_not_enough_history">この時間帯の履歴データはまだ十分ではありません．</string>
+  <string name="punctuality_two_hour_note">停留所別の集計は2時間単位のため，隣り合う時間帯は同じ値になります．</string>
   <string name="arrival_live">リアルタイム</string>
   <string name="arrival_scheduled">時刻表</string>
   <string name="arrival_cancelled">運休</string>
@@ -113,7 +113,7 @@
   <!-- Bus & Trip Sheet -->
   <string name="bus_id_format">車両 #%1$s</string>
   <string name="bus_idle_title">待機・回送バス</string>
-  <string name="bus_idle_notice">現在運行中の便には割り当てられていません。</string>
+  <string name="bus_idle_notice">現在運行中の便には割り当てられていません．</string>
   <string name="bus_off_route_notice">通常ルート外 \u00B7 迂回運行の可能性があります</string>
   <string name="bus_next_trip_title">次の担当便</string>
   <string name="bus_stops_heading">停車停留所</string>
@@ -131,20 +131,20 @@
   <string name="info_tile_routes_late">遅延路線</string>
   <string name="info_tile_buses_early">早発バス</string>
   <string name="info_my_stops">お気に入り停留所</string>
-  <string name="info_my_stops_empty">停留所に星を付けると次の発車時刻がここに表示されます。</string>
+  <string name="info_my_stops_empty">停留所に星を付けると次の発車時刻がここに表示されます．</string>
   <string name="info_detours_alerts">迂回・運行情報</string>
   <string name="info_upcoming_alerts">今後の運行情報</string>
-  <string name="info_no_alerts">現在、迂回や運行情報はありません。</string>
+  <string name="info_no_alerts">現在，迂回や運行情報はありません．</string>
   <string name="info_show_on_map">地図で表示</string>
   <string name="info_open_link">詳細を見る</string>
   <string name="info_delays_now">現在の遅延</string>
-  <string name="info_no_delays">計測されたすべてのバスはほぼ定刻通りに運行中です。</string>
+  <string name="info_no_delays">計測されたすべてのバスはほぼ定刻通りに運行中です．</string>
   <string name="info_usual_p50">普段 %1$s</string>
   <string name="info_cancellations">運休・通過停留所</string>
   <string name="info_cancelled_count">運休便 %1$d件</string>
   <string name="info_skipped_count">通過停留所 %1$d件</string>
   <string name="info_silent_trips">位置情報未送信の便</string>
-  <string name="info_no_silent_trips">運行時間帯のすべての便が位置情報を送信しています。</string>
+  <string name="info_no_silent_trips">運行時間帯のすべての便が位置情報を送信しています．</string>
 
   <!-- Routes Sheet & Search Sheet -->
   <string name="routes_title">路線一覧</string>
@@ -165,7 +165,7 @@
   <string name="routes_early_count">早発 %1$d</string>
   <string name="routes_scheduled_active">運行予定</string>
   <string name="search_title">停留所・路線を探す</string>
-  <string name="search_hint">停留所名、番号、または路線名</string>
+  <string name="search_hint">停留所名，番号，または路線名</string>
   <string name="search_favorites">お気に入り</string>
   <string name="search_recent_stops">最近の停留所</string>
   <string name="search_nearby_stops">近くの停留所</string>
@@ -195,7 +195,7 @@
   <string name="plan_search_button">経路を検索</string>
   <string name="plan_earlier">前の便</string>
   <string name="plan_later">後の便</string>
-  <string name="plan_no_results">該当する経路が見つかりません。最大徒歩距離や時刻を変更してください。</string>
+  <string name="plan_no_results">該当する経路が見つかりません．最大徒歩距離や時刻を変更してください．</string>
   <string name="plan_transfers_none">直通</string>
   <string name="plan_transfers_count">乗換 %1$d回</string>
   <string name="plan_walk_summary">徒歩 %1$s</string>
@@ -244,7 +244,7 @@
   <string name="punctuality_footer_thresholds">早発 &lt; \u22121分 \u00B7 定刻 \u22121〜+5分 \u00B7 遅延 &gt; +5分</string>
   <string name="punctuality_footer_days">集計期間 %1$s 〜 %2$s (%3$d日間)</string>
   <string name="punctuality_rough_estimate">概算値 \u00B7 集計日数が7日未満です</string>
-  <string name="punctuality_no_data">この条件の定時性データはありません。</string>
+  <string name="punctuality_no_data">この条件の定時性データはありません．</string>
 
   <!-- Watch & Reminders Notifications -->
   <string name="notif_channel_watch_name">路線ウォッチ通知</string>
@@ -344,22 +344,22 @@
   <string name="settings_version">バージョン</string>
   <string name="settings_reset">設定をリセット</string>
   <string name="settings_reset_confirm_title">設定をリセットしますか？</string>
-  <string name="settings_reset_confirm_body">お気に入りの停留所・路線、保存した場所・経路、登録路線は保持したまま、表示・地図・通信・乗換案内設定を初期値に戻します。</string>
+  <string name="settings_reset_confirm_body">お気に入りの停留所・路線，保存した場所・経路，登録路線は保持したまま，表示・地図・通信・乗換案内設定を初期値に戻します．</string>
 
   <!-- Credits & Licences -->
   <string name="licenses_title">クレジット＆ライセンス</string>
   <string name="licenses_data_credits">データ＆地図クレジット</string>
   <string name="licenses_osm_title">OpenStreetMap &amp; Protomaps</string>
-  <string name="licenses_osm_body">オフライン地図データ © OpenStreetMap contributors (ODbL 1.0)。Protomaps PMTilesおよびスタイルを利用しています。</string>
+  <string name="licenses_osm_body">オフライン地図データ © OpenStreetMap contributors (ODbL 1.0)．Protomaps PMTilesおよびスタイルを利用しています．</string>
   <string name="licenses_mmt_title">マディソン市 Metro Transit</string>
-  <string name="licenses_mmt_body">時刻表および GTFS-Realtime リアルタイムバス位置・予測・運行情報データはマディソン市 Metro Transit により提供されています。</string>
+  <string name="licenses_mmt_body">時刻表および GTFS-Realtime リアルタイムバス位置・予測・運行情報データはマディソン市 Metro Transit により提供されています．</string>
   <string name="licenses_software">オープンソースソフトウェア＆フォント</string>
-  <string name="licenses_gpl_warranty">Routeline は GNU General Public License v3.0 に基づき無保証で配布されるフリーソフトウェアです。</string>
+  <string name="licenses_gpl_warranty">Routeline は GNU General Public License v3.0 に基づき無保証で配布されるフリーソフトウェアです．</string>
 
   <!-- Data & Polling Settings -->
   <string name="data_settings_title">モバイルデータ・更新設定</string>
   <string name="data_positions_always_live">バス位置: 常にリアルタイム</string>
-  <string name="data_positions_always_live_desc">バスの位置情報はデータ節約設定に関わらず常にリアルタイムで更新されます。</string>
+  <string name="data_positions_always_live_desc">バスの位置情報はデータ節約設定に関わらず常にリアルタイムで更新されます．</string>
   <string name="data_save_mobile_data">モバイルデータを節約</string>
   <string name="data_save_mobile_data_desc">モバイル通信時に到着予測の更新間隔を自動で抑えます</string>
   <string name="data_predictions_wifi">Wi-Fi時の到着予測更新</string>
@@ -385,7 +385,7 @@
   <string name="my_buses_section_title">マイバス</string>
   <string name="my_buses_notify_title">マイバスの運行を通知</string>
   <string name="my_buses_notify_desc">登録した停留所・路線・曜日・時間帯の便だけを通知します</string>
-  <string name="my_buses_empty">まだマイバスが登録されていません。よく乗る停留所と時間帯を追加すると、その便が遅延・早発・運休したときだけお知らせします。</string>
+  <string name="my_buses_empty">まだマイバスが登録されていません．よく乗る停留所と時間帯を追加すると，その便が遅延・早発・運休したときだけお知らせします．</string>
   <string name="my_buses_add">マイバスを追加</string>
   <string name="my_buses_edit">マイバスを編集</string>
   <string name="my_buses_tell_me_when">通知する条件</string>
@@ -426,23 +426,23 @@
   <string name="timetables_switching_auto">自動</string>
   <string name="timetables_switching_manual">手動で選択中</string>
   <string name="timetables_choose_auto">自動選択に戻す</string>
-  <string name="timetables_switching_hint">新しいシーズンの時刻表が事前公開された場合、Routeline は待機させ、リアルタイムのバスが新時刻表に切り替わったタイミングで自動的に適用します。</string>
+  <string name="timetables_switching_hint">新しいシーズンの時刻表が事前公開された場合，Routeline は待機させ，リアルタイムのバスが新時刻表に切り替わったタイミングで自動的に適用します．</string>
   <string name="timetables_check_new">新しい時刻表を確認</string>
-  <string name="timetables_result_updated">時刻表を更新しました。</string>
-  <string name="timetables_result_staged">新しい時刻表を保存しました。開始日に自動で切り替わります。</string>
-  <string name="timetables_result_up_to_date">時刻表は最新です。</string>
-  <string name="timetables_result_failed">現在、時刻表を確認できませんでした。</string>
+  <string name="timetables_result_updated">時刻表を更新しました．</string>
+  <string name="timetables_result_staged">新しい時刻表を保存しました．開始日に自動で切り替わります．</string>
+  <string name="timetables_result_up_to_date">時刻表は最新です．</string>
+  <string name="timetables_result_failed">現在，時刻表を確認できませんでした．</string>
   <string name="timetables_stored_count">%1$d 件保存済み</string>
   <string name="timetables_not_in_active">現在の時刻表に含まれない項目</string>
   <string name="timetables_missing_favorites">見つからないお気に入り停留所: %1$d 件</string>
   <string name="timetables_missing_my_buses">見つからないマイバス停留所: %1$d 件</string>
   <string name="timetables_missing_saved_trips">廃止・変更停留所を含む保存済み経路: %1$d 件</string>
-  <string name="timetables_missing_note">ダイヤ改正により停留所が移動・廃止されることがあります。元の時刻表に戻せばそのまま利用できます。</string>
+  <string name="timetables_missing_note">ダイヤ改正により停留所が移動・廃止されることがあります．元の時刻表に戻せばそのまま利用できます．</string>
   <string name="timetable_chip_switch">時刻表を切り替え</string>
   <string name="timetable_chip_outdated">時刻表が古い可能性があります</string>
   <string name="timetable_mismatch_title">運行中のバスと時刻表が一致しません</string>
-  <string name="timetable_mismatch_body_switch">使用中の時刻表に一致するバスは %2$d 台中 %1$d 台のみです。保存済みの時刻表（%3$s）が一致しています。</string>
-  <string name="timetable_mismatch_body_update">使用中の時刻表に一致するバスは %2$d 台中 %1$d 台のみです。Metro Transit が新しい時刻表を公開した可能性があります。</string>
+  <string name="timetable_mismatch_body_switch">使用中の時刻表に一致するバスは %2$d 台中 %1$d 台のみです．保存済みの時刻表（%3$s）が一致しています．</string>
+  <string name="timetable_mismatch_body_update">使用中の時刻表に一致するバスは %2$d 台中 %1$d 台のみです．Metro Transit が新しい時刻表を公開した可能性があります．</string>
   <string name="timetable_mismatch_switch">時刻表を切り替え</string>
   <string name="timetable_mismatch_update">時刻表を更新</string>
   <string name="timetable_mismatch_keep">このまま維持</string>
@@ -456,6 +456,6 @@
   <string name="about_osm_copyright">OpenStreetMap の著作権</string>
   <string name="loading_routes_stops">路線と停留所を読み込み中…</string>
   <string name="location_denied_title">位置情報へのアクセスがオフです</string>
-  <string name="location_denied_body">現在地への移動や近くの停留所を検索するため、設定アプリから位置情報の利用を許可してください。</string>
+  <string name="location_denied_body">現在地への移動や近くの停留所を検索するため，設定アプリから位置情報の利用を許可してください．</string>
   <string name="location_denied_settings">設定を開く</string>
 </resources>
