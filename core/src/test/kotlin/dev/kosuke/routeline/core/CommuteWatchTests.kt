@@ -10,6 +10,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 class CommuteWatchTests {
     private val morning = WatchRule(
@@ -130,6 +131,18 @@ class CommuteWatchTests {
         assertEquals(at(schedule, 7, 0), morning.nextOpening(at(schedule, 5, 0), zone))
         assertNull(WatchRule(stopId = "s1", days = emptyList(), enabled = true).nextOpening(at(schedule, 5, 0), zone))
         assertNull(morning.copy(enabled = false).nextOpening(at(schedule, 5, 0), zone))
+    }
+
+    @Test
+    fun nextOpeningKeepsItsClockTimeAcrossDaylightSavingChanges() {
+        val zone = ZoneId.of("America/Chicago")
+        val everyDay = WatchRule(stopId = "s1", days = (0..6).toList(), startMinute = 7 * 60 + 30, endMinute = 9 * 60)
+        fun local(month: Int, day: Int, hour: Int) =
+            LocalDateTime.of(2027, month, day, hour, 0).atZone(zone).toInstant()
+
+        // Clocks go forward on 2027-03-14 and back on 2027-11-07.
+        assertEquals(local(3, 14, 7), everyDay.nextOpening(local(3, 13, 20), zone))
+        assertEquals(local(11, 7, 7), everyDay.nextOpening(local(11, 6, 20), zone))
     }
 
     // --- What is worth telling ---

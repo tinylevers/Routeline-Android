@@ -64,7 +64,8 @@ data class WatchRule(
             val day = baseDate.plusDays(offset)
             val weekday = day.dayOfWeek.value - 1
             if (weekday !in days) continue
-            val moment = day.atStartOfDay(zoneId).plusMinutes(openingMinutes.toLong()).toInstant()
+            // Counted on the clock face, so a daylight saving change that morning does not shift it by an hour.
+            val moment = day.atStartOfDay().plusMinutes(openingMinutes.toLong()).atZone(zoneId).toInstant()
             if (moment.isAfter(after)) return moment
         }
         return null
