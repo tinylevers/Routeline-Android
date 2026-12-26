@@ -1,0 +1,2 @@
+# False positive: the name under which pending reminders are saved, not a credential.
+88fb41461a1fd4fc33e6a1bc8dffb0886b31dac7:app/src/main/kotlin/dev/kosuke/routeline/watch/ReminderLedger.kt:generic-api-key:37

@@ -20,7 +20,7 @@ class ReminderLedger(private val store: KeyValueStore) {
         return ahead.keys
     }
 
-    private fun read(): Map<String, Long> = store.getString(KEY).orEmpty()
+    private fun read(): Map<String, Long> = store.getString(ENTRY).orEmpty()
         .lineSequence()
         .mapNotNull { line ->
             val fireAt = line.substringAfterLast('\t', "").toLongOrNull() ?: return@mapNotNull null
@@ -30,10 +30,10 @@ class ReminderLedger(private val store: KeyValueStore) {
 
     private fun write(entries: Map<String, Long>) {
         val text = entries.entries.joinToString("\n") { "${it.key}\t${it.value}" }
-        store.putString(KEY, text.ifEmpty { null })
+        store.putString(ENTRY, text.ifEmpty { null })
     }
 
     private companion object {
-        const val KEY = "departure_reminders_v1"
+        const val ENTRY = "departure_reminders_v1"
     }
 }
