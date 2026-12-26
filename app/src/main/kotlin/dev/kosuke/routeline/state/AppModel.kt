@@ -515,8 +515,6 @@ class AppModel(
                 }
                 refreshNearbyStops()
                 recomputeDerivedRealtime()
-            } else {
-                _uiState.update { it.copy(isLoadingSchedule = false) }
             }
 
             RouteWatchScheduler.sync(appContext, preferencesStore.values)
@@ -526,6 +524,8 @@ class AppModel(
 
             // 4. Conditional background timetable update check
             checkTimetableUpdate(gtfsZip, schedule)
+            // With no usable timetable on the phone, the first download is still part of loading.
+            _uiState.update { it.copy(isLoadingSchedule = false) }
         }
     }
 
@@ -1019,9 +1019,10 @@ class AppModel(
         _uiState.update { it.copy(scheduledReminderIds = reminderLedger.pending(Instant.now())) }
         // The app can stay alive for days, so a launch is not the only time to look for a new timetable.
         // The download itself is limited to once a day.
-        val loaded = _uiState.value.schedule
-        if (loaded != null) {
-            scope.launch(Dispatchers.Default) { checkTimetableUpdate(activeTimetableFile, loaded) }
+        // This also retries a first download that failed.
+        val state = _uiState.value
+        if (!state.isLoadingSchedule) {
+            scope.launch(Dispatchers.Default) { checkTimetableUpdate(activeTimetableFile, state.schedule) }
         }
         backgroundPauseJob?.cancel()
         backgroundPauseJob = null
