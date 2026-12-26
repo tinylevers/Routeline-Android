@@ -168,7 +168,6 @@
   <string name="routes_next_trip_at">次の便 %1$s</string>
   <string name="routes_service_ended">本日の運行は終了しました</string>
   <string name="routes_usual_ontime">定時率 %1$d%%</string>
-  <string name="routes_watch_toggle">運行通知の切替</string>
   <string name="routes_favorite_toggle">お気に入り路線の切替</string>
   <string name="routes_visible_toggle">地図表示の切替</string>
   <plurals name="routes_buses_count">
@@ -335,9 +334,6 @@
   <string name="settings_lang_ja">日本語</string>
 
   <string name="settings_sec_notifications">通知</string>
-  <string name="settings_watch_enabled">路線ウォッチ通知</string>
-  <string name="settings_watch_desc">登録した路線の遅延・早発・迂回をバックグラウンドで確認します</string>
-  <string name="settings_watched_routes">登録路線 (%1$d)</string>
   <string name="settings_watch_late">遅延を通知</string>
   <string name="settings_watch_early">早発を通知</string>
   <string name="settings_watch_alerts">迂回・運行情報を通知</string>
@@ -357,19 +353,15 @@
   <string name="settings_saved_places">保存した場所</string>
 
   <string name="settings_sec_timetable">時刻表データ</string>
-  <string name="settings_timetable_info">バージョン %1$s \u00B7 %2$s 〜 %3$s</string>
-  <string name="settings_timetable_refresh">時刻表を今すぐ更新</string>
   <string name="settings_timetable_refreshing">時刻表を更新中…</string>
 
   <string name="settings_sec_about">このアプリについて</string>
-  <string name="settings_licenses">クレジット＆ライセンス</string>
   <string name="settings_version">バージョン</string>
   <string name="settings_reset">設定をリセット</string>
   <string name="settings_reset_confirm_title">設定をリセットしますか？</string>
   <string name="settings_reset_confirm_body">お気に入りの停留所・路線，保存した場所・経路，登録路線は保持したまま，表示・地図・通信・乗換案内設定を初期値に戻します．</string>
 
   <!-- Credits & Licences -->
-  <string name="licenses_title">クレジット＆ライセンス</string>
   <string name="licenses_data_credits">データ＆地図クレジット</string>
   <string name="licenses_osm_title">OpenStreetMap &amp; Protomaps</string>
   <string name="licenses_osm_body">オフライン地図データ © OpenStreetMap contributors (ODbL 1.0)．Protomaps PMTilesおよびスタイルを利用しています．</string>
