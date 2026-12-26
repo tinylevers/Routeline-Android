@@ -65,6 +65,12 @@ class AndroidNetworkMonitor(context: Context) {
         override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
             refreshState()
         }
+
+        // A network that comes back while the app is in the background can be reported as blocked for it,
+        // and lifting that block is the only event that follows.
+        override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
+            refreshState()
+        }
     }
 
     init {

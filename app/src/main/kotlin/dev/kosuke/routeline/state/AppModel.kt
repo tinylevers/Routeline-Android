@@ -1015,6 +1015,7 @@ class AppModel(
     }
 
     fun onForeground() {
+        networkMonitor.refreshState()
         locationController.start()
         _uiState.update { it.copy(scheduledReminderIds = reminderLedger.pending(Instant.now())) }
         // The app can stay alive for days, so a launch is not the only time to look for a new timetable.
