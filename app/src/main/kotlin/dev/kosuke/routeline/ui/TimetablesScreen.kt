@@ -223,11 +223,14 @@ fun TimetablesScreen(
                                 TimetableUpdateResult.STAGED_NEXT -> R.string.timetables_result_staged
                                 TimetableUpdateResult.UP_TO_DATE -> R.string.timetables_result_up_to_date
                                 TimetableUpdateResult.FAILED -> R.string.timetables_result_failed
+                                TimetableUpdateResult.UNREADABLE -> R.string.timetables_result_unreadable
                             }
                             Text(
                                 text = stringResource(msgRes),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (updateResult == TimetableUpdateResult.FAILED) {
+                                color = if (updateResult == TimetableUpdateResult.FAILED ||
+                                    updateResult == TimetableUpdateResult.UNREADABLE
+                                ) {
                                     MaterialTheme.colorScheme.error
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant

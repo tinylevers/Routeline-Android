@@ -456,6 +456,7 @@
   <string name="timetables_result_updated">Timetable updated.</string>
   <string name="timetables_result_staged">New timetable saved; it will take over when it starts.</string>
   <string name="timetables_result_up_to_date">Your timetable is already up to date.</string>
+  <string name="timetables_result_unreadable">That timetable could not be opened, so the current one stays in use.</string>
   <string name="timetables_result_failed">Couldn\u2019t check for a new timetable right now.</string>
   <string name="timetables_stored_count">%1$d saved</string>
   <string name="timetables_not_in_active">Not in this timetable</string>

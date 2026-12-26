@@ -14,8 +14,6 @@ import dev.kosuke.routeline.support.Strings
 import dev.kosuke.routeline.support.TimeText
 import dev.kosuke.routeline.support.duration
 import dev.kosuke.routeline.support.prettyHeadsign
-import kotlin.coroutines.resume
-import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -23,6 +21,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import java.util.UUID
+import kotlin.coroutines.resume
+import kotlin.math.abs
 
 /** Origin or destination selection in the trip planner. */
 sealed class PlaceChoice {

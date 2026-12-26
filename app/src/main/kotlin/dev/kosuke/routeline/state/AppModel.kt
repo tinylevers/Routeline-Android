@@ -186,6 +186,9 @@ enum class TimetableUpdateResult {
     STAGED_NEXT,
     UP_TO_DATE,
     FAILED,
+
+    /** A timetable is here but cannot be opened, so the previous one stays in use. */
+    UNREADABLE,
 }
 
 /** In-memory camera viewport preserved across Activity configuration changes (e.g. rotation). */
@@ -766,7 +769,7 @@ class AppModel(
             if (hadActive) moveFileAtomic(oldActiveDest, activeFile)
             kvStore.putString(PINNED_TIMETABLE_KEY, previousPin)
             _uiState.update {
-                it.copy(pinnedTimetable = previousPin, timetableUpdateResult = TimetableUpdateResult.FAILED)
+                it.copy(pinnedTimetable = previousPin, timetableUpdateResult = TimetableUpdateResult.UNREADABLE)
             }
         }
         loadTimetableIndicesUnlocked()
@@ -887,7 +890,7 @@ class AppModel(
             loadTimetableIndicesUnlocked()
             // Without the cache headers the file is fetched again, at the next daily check.
             transport.markTimetableChecked(kvStore)
-            return TimetableUpdateResult.FAILED
+            return TimetableUpdateResult.UNREADABLE
         }
         transport.saveTimetableHeaders(kvStore, downloaded.etag, downloaded.lastModified)
         kvStore.putString(PINNED_TIMETABLE_KEY, null)
@@ -2708,10 +2711,10 @@ class AppModel(
     private companion object {
         const val PINNED_TIMETABLE_KEY = "timetable_pinned_v1"
         const val LINK_CHECK_INTERVAL_MS = 15_000L
-        private const val MAX_PREDICTION_AGE_SECONDS = 180L
-        private const val PENDING_LOCATE_MS = 15_000L
-        private const val NEARBY_REFRESH_METERS = 100.0
-        private const val BACKGROUND_PAUSE_GRACE_MS = 1_500L
+        const val MAX_PREDICTION_AGE_SECONDS = 180L
+        const val PENDING_LOCATE_MS = 15_000L
+        const val NEARBY_REFRESH_METERS = 100.0
+        const val BACKGROUND_PAUSE_GRACE_MS = 1_500L
     }
 }
 
