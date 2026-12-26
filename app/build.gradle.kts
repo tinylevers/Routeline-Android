@@ -14,8 +14,8 @@ android {
         applicationId = "dev.kosuke.routeline"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.0"
+        versionCode = 3
+        versionName = "1.0.1"
     }
 
     buildTypes {
