@@ -285,6 +285,7 @@ fun MapContainer(
                 holder.layers = layers
                 layers.updateStyleAndFocus(currentState)
                 layers.updateStops(currentState)
+                layers.updateUserLocation(currentState)
                 val nowSec = SystemClock.elapsedRealtime() / 1_000.0
                 val liveState = if (currentState.buses.isNotEmpty()) {
                     val liveBuses = busAnimator.positions(nowSec).list
@@ -312,6 +313,7 @@ fun MapContainer(
         val layers = holder.layers ?: return@LaunchedEffect
         layers.updateStyleAndFocus(mapState)
         layers.updateStops(mapState)
+        layers.updateUserLocation(mapState)
         val nowSec = SystemClock.elapsedRealtime() / 1_000.0
         val liveState = if (mapState.buses.isNotEmpty()) {
             val liveBuses = busAnimator.positions(nowSec).list

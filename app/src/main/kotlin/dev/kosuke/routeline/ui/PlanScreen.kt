@@ -124,6 +124,7 @@ fun PlanScreen(
     targetInstant: Instant,
     journeys: List<Journey>,
     hasSearched: Boolean,
+    needsLocation: Boolean,
     isPlanning: Boolean,
     isSavedTrip: Boolean,
     overlay: MapOverlay?,
@@ -151,6 +152,7 @@ fun PlanScreen(
     onRemovePlace: (String) -> Unit,
     onUpdatePreferences: ((Preferences) -> Preferences) -> Unit,
     onRequestLocationPermission: () -> Unit,
+    onTurnOnLocation: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -366,6 +368,26 @@ fun PlanScreen(
                             .padding(vertical = 16.dp),
                     ) {
                         CircularProgressIndicator()
+                    }
+                }
+            }
+
+            if (needsLocation && to != null && !isPlanning) {
+                item(key = "plan-needs-location") {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Text(
+                                text = stringResource(R.string.plan_location_unavailable),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            TextButton(onClick = onTurnOnLocation) {
+                                Text(stringResource(R.string.plan_turn_on_location))
+                            }
+                        }
                     }
                 }
             }

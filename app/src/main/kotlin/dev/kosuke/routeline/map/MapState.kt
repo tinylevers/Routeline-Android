@@ -69,6 +69,7 @@ data class MapState(
     val journeyLines: List<JourneyLine> = emptyList(),
     val journeyPins: List<JourneyPin> = emptyList(),
     val nowSeconds: Double = 0.0,
+    val userLocation: Coordinate? = null,
 )
 
 /** Resolved visibility, opacity, line width scale, and ARGB colors for a single route layer. */

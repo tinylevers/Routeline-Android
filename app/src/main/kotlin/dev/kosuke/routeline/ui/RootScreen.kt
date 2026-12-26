@@ -176,6 +176,7 @@ fun RootScreen(
         val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (granted) {
+            model.startLocation()
             model.refreshNearbyStops()
             val latest = model.uiState.value
             val usesMyLocation = latest.planFrom is PlaceChoice.MyLocation ||
@@ -186,7 +187,7 @@ fun RootScreen(
                     model.runPlanSearch()
                 }
             } else {
-                model.locateMe(context)
+                model.locateMe()
             }
         } else {
             model.reportLocationDenied()
@@ -239,6 +240,10 @@ fun RootScreen(
         }
     }
 
+    fun turnOnLocation() {
+        if (model.hasLocationPermission()) model.startLocation() else requestLocationPermissionIfMissing()
+    }
+
     val selectedStopId = (uiState.activeSheet as? ActiveSheet.Stop)?.stopId ?: uiState.dockedStopId
     val selectedVehicleId = (uiState.activeSheet as? ActiveSheet.Bus)?.vehicleId ?: uiState.dockedVehicleId
 
@@ -266,6 +271,7 @@ fun RootScreen(
         uiState.idleBuses,
         journeyLines,
         journeyPins,
+        uiState.userLocation,
     ) {
         MapState(
             overlay = uiState.overlay,
@@ -279,6 +285,7 @@ fun RootScreen(
             idleBuses = uiState.idleBuses,
             journeyLines = journeyLines,
             journeyPins = journeyPins,
+            userLocation = uiState.userLocation,
         )
     }
 
@@ -473,6 +480,7 @@ fun RootScreen(
                                 onHaptic = ::performHaptic,
                                 onEnsureNotificationPermission = ::ensureNotificationPermission,
                                 onRequestLocationPermission = ::requestLocationPermissionIfMissing,
+                                onTurnOnLocation = ::turnOnLocation,
                             )
                             uiState.appMode == AppMode.INFO -> InfoScreen(
                                 statusPillText = localizedStatusText,
@@ -523,6 +531,7 @@ fun RootScreen(
                                 isDark = isDark,
                                 showCloseButton = false,
                                 onRequestLocationPermission = ::requestLocationPermissionIfMissing,
+                                onTurnOnLocation = ::turnOnLocation,
                             )
                         }
                     }
@@ -661,7 +670,7 @@ fun RootScreen(
 
                 SmallFloatingActionButton(
                     onClick = {
-                        if (!model.locateMe(context)) {
+                        if (!model.locateMe()) {
                             locationPermissionLauncher.launch(
                                 arrayOf(
                                     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -771,6 +780,7 @@ fun RootScreen(
                                 isDark = isDark,
                                 showCloseButton = true,
                                 onRequestLocationPermission = ::requestLocationPermissionIfMissing,
+                                onTurnOnLocation = ::turnOnLocation,
                             )
                             AppMode.MAP -> Unit
                         }
@@ -845,6 +855,7 @@ fun RootScreen(
                             onHaptic = ::performHaptic,
                             onEnsureNotificationPermission = ::ensureNotificationPermission,
                             onRequestLocationPermission = ::requestLocationPermissionIfMissing,
+                            onTurnOnLocation = ::turnOnLocation,
                         )
                     }
                 }
@@ -1129,6 +1140,29 @@ fun RootScreen(
         )
     }
 
+    if (uiState.locationServicesOff) {
+        AlertDialog(
+            onDismissRequest = model::dismissLocationServicesOff,
+            title = { Text(stringResource(R.string.location_off_title)) },
+            text = { Text(stringResource(R.string.location_off_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        model.dismissLocationServicesOff()
+                        runCatching { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+                    },
+                ) {
+                    Text(stringResource(R.string.location_denied_settings))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = model::dismissLocationServicesOff) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
     // Dialogs
     if (uiState.showLiveSummary) {
         LiveSummaryCard(
@@ -1162,6 +1196,7 @@ private fun PlanScreenHost(
     isDark: Boolean,
     showCloseButton: Boolean,
     onRequestLocationPermission: () -> Unit,
+    onTurnOnLocation: () -> Unit,
 ) {
     val isSaved = remember(
         uiState.planFrom,
@@ -1181,6 +1216,7 @@ private fun PlanScreenHost(
         targetInstant = uiState.planTargetInstant,
         journeys = uiState.planJourneys,
         hasSearched = uiState.planHasSearched,
+        needsLocation = uiState.planNeedsLocation,
         isPlanning = uiState.isPlanning,
         isSavedTrip = isSaved,
         overlay = uiState.overlay,
@@ -1211,6 +1247,7 @@ private fun PlanScreenHost(
         onRemovePlace = model.preferencesStore::removePlace,
         onUpdatePreferences = model.preferencesStore::update,
         onRequestLocationPermission = onRequestLocationPermission,
+        onTurnOnLocation = onTurnOnLocation,
         onClose = { model.setAppMode(AppMode.MAP) },
     )
 }
@@ -1226,6 +1263,7 @@ private fun ActiveSheetContent(
     onHaptic: () -> Unit,
     onEnsureNotificationPermission: (onGranted: () -> Unit) -> Unit,
     onRequestLocationPermission: () -> Unit,
+    onTurnOnLocation: () -> Unit,
 ) {
     when (activeSheet) {
         is ActiveSheet.Stop -> {

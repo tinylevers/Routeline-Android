@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.graphics.PointF
 import android.graphics.RectF
 import androidx.core.graphics.createBitmap
+import dev.kosuke.routeline.core.Coordinate
 import dev.kosuke.routeline.core.Schedule
 import dev.kosuke.routeline.support.MapTheme
 import dev.kosuke.routeline.support.RouteColors
@@ -109,10 +110,12 @@ class MapLayers(
     private var hadOffRoute = false
     private var hadStale = false
     private var hadSelectedBus = false
+    private var shownUserLocation: Coordinate? = null
 
     init {
         registerBitmaps()
         setupSourcesAndLayers()
+        addUserLocationLayers()
     }
 
     private fun registerBitmaps() {
@@ -690,6 +693,37 @@ class MapLayers(
             )
         }
         return features
+    }
+
+    /** The rider's own position, drawn above everything else. */
+    private fun addUserLocationLayers() {
+        style.addSource(GeoJsonSource(SRC_USER, FeatureCollection.fromFeatures(emptyArray())))
+        style.addLayer(
+            CircleLayer(LAYER_USER_HALO, SRC_USER).withProperties(
+                PropertyFactory.circleRadius(16f),
+                PropertyFactory.circleColor(USER_COLOR),
+                PropertyFactory.circleOpacity(0.2f),
+            ),
+        )
+        style.addLayer(
+            CircleLayer(LAYER_USER_DOT, SRC_USER).withProperties(
+                PropertyFactory.circleRadius(7f),
+                PropertyFactory.circleColor(USER_COLOR),
+                PropertyFactory.circleStrokeColor("#FFFFFF"),
+                PropertyFactory.circleStrokeWidth(2.5f),
+            ),
+        )
+    }
+
+    fun updateUserLocation(state: MapState) {
+        val here = state.userLocation
+        if (here == shownUserLocation) return
+        val source = style.getSourceAs<GeoJsonSource>(SRC_USER) ?: return
+        val point = here?.let { safePoint(it.longitude, it.latitude) }
+        source.setGeoJson(
+            FeatureCollection.fromFeatures(listOfNotNull(point?.let { Feature.fromGeometry(it) })),
+        )
+        shownUserLocation = here
     }
 
     fun updateStyleAndFocus(state: MapState) {
@@ -1365,6 +1399,11 @@ class MapLayers(
     }
 
     private companion object {
+        const val SRC_USER = "user-location-src"
+        const val LAYER_USER_HALO = "user-location-halo"
+        const val LAYER_USER_DOT = "user-location-dot"
+        const val USER_COLOR = "#2563EB"
+
         const val SRC_ROUTE_ARROWS = "route-arrows-src"
         const val LAYER_ROUTE_ARROWS = "route-arrows"
 

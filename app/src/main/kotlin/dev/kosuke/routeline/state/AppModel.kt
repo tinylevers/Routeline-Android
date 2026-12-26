@@ -3,9 +3,6 @@ package dev.kosuke.routeline.state
 import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Context
-import android.content.pm.PackageManager
-import android.location.Location
-import android.location.LocationManager
 import android.os.SystemClock
 import android.text.format.DateFormat
 import android.util.Log
@@ -69,7 +66,6 @@ import dev.kosuke.routeline.map.IdleMark
 import dev.kosuke.routeline.map.JourneyLine
 import dev.kosuke.routeline.map.JourneyPin
 import dev.kosuke.routeline.map.JourneyPinKind
-import dev.kosuke.routeline.map.MapDefaults
 import dev.kosuke.routeline.map.MapFocus
 import dev.kosuke.routeline.map.MapOverlay
 import dev.kosuke.routeline.map.MapOverlayData
@@ -82,6 +78,7 @@ import dev.kosuke.routeline.plan.PlanVia
 import dev.kosuke.routeline.support.AndroidNetworkMonitor
 import dev.kosuke.routeline.support.DataMeter
 import dev.kosuke.routeline.support.LiveStatusText
+import dev.kosuke.routeline.support.LocationController
 import dev.kosuke.routeline.support.NetworkStatusClassifier
 import dev.kosuke.routeline.support.OkHttpTransport
 import dev.kosuke.routeline.support.Preferences
@@ -243,6 +240,8 @@ data class AppUiState(
     val showMyBuses: Boolean = false,
     val showTimetables: Boolean = false,
     val locationDenied: Boolean = false,
+    val locationServicesOff: Boolean = false,
+    val userLocation: Coordinate? = null,
     val storedTimetables: List<StoredTimetable> = emptyList(),
     val timetableMismatch: TimetableMismatch? = null,
     val pinnedTimetable: String? = null,
@@ -256,7 +255,7 @@ data class AppUiState(
     val planJourneys: List<Journey> = emptyList(),
     val planHasSearched: Boolean = false,
     val isPlanning: Boolean = false,
-    val planError: String? = null,
+    val planNeedsLocation: Boolean = false,
     val isRefreshingTimetable: Boolean = false,
     val scheduledReminderIds: Set<String> = emptySet(),
     val nearbyStopIds: List<String> = emptyList(),
@@ -287,6 +286,10 @@ class AppModel(
     private val transport = OkHttpTransport()
     private val publishLag = PublishLag()
     private val cameraReqCounter = AtomicLong(1L)
+
+    private val locationController = LocationController(appContext)
+    private var pendingLocateUntilMs: Long = 0L
+    private var nearbyOrigin: Coordinate? = null
 
     private val realtimeClient = RealtimeClient(
         transport = transport,
@@ -348,8 +351,32 @@ class AppModel(
 
     init {
         observeStores()
+        observeLocation()
         loadInitialData()
         startPollingLoops()
+    }
+
+    private fun observeLocation() {
+        scope.launch {
+            locationController.fix.collect { fix ->
+                onLocationFix(fix?.let { Coordinate(it.latitude, it.longitude) })
+            }
+        }
+    }
+
+    /** Updates the map dot and finishes whatever was waiting for a position. */
+    private fun onLocationFix(here: Coordinate?) {
+        _uiState.update { it.copy(userLocation = here) }
+        if (here == null) return
+        if (SystemClock.elapsedRealtime() < pendingLocateUntilMs) {
+            pendingLocateUntilMs = 0L
+            flyToUser(here)
+        }
+        if (_uiState.value.planNeedsLocation) runPlanSearch()
+        val previous = nearbyOrigin
+        if (previous == null || Geometry.distance(previous, here) > NEARBY_REFRESH_METERS) {
+            refreshNearbyStops()
+        }
     }
 
     private fun observeStores() {
@@ -944,6 +971,7 @@ class AppModel(
     }
 
     fun onBackground() {
+        locationController.stop()
         if (!preferencesStore.values.pauseLiveInBackground || isPausedInBackground) return
         // Short grace period so configuration changes (screen rotation) do not tear down and
         // immediately burst-restart all live polling loops.
@@ -962,6 +990,7 @@ class AppModel(
     }
 
     fun onForeground() {
+        locationController.start()
         backgroundPauseJob?.cancel()
         backgroundPauseJob = null
         if (isPausedInBackground) {
@@ -1858,6 +1887,14 @@ class AppModel(
         }
     }
 
+    fun reportLocationServicesOff() {
+        _uiState.update { it.copy(locationServicesOff = true) }
+    }
+
+    fun dismissLocationServicesOff() {
+        _uiState.update { it.copy(locationServicesOff = false) }
+    }
+
     fun reportLocationDenied() {
         _uiState.update { it.copy(locationDenied = true) }
     }
@@ -1981,12 +2018,12 @@ class AppModel(
     // --- Trip Planner Operations ---
 
     fun setPlanFrom(choice: PlaceChoice) {
-        _uiState.update { it.copy(planFrom = choice, planError = null) }
+        _uiState.update { it.copy(planFrom = choice, planNeedsLocation = false) }
         if (_uiState.value.planTo != null) runPlanSearch()
     }
 
     fun setPlanTo(choice: PlaceChoice?) {
-        _uiState.update { it.copy(planTo = choice, planError = null) }
+        _uiState.update { it.copy(planTo = choice, planNeedsLocation = false) }
         if (choice != null) runPlanSearch()
     }
 
@@ -1998,7 +2035,7 @@ class AppModel(
                 planFrom = to,
                 planTo = current.planFrom,
                 planVias = current.planVias.reversed(),
-                planError = null,
+                planNeedsLocation = false,
             )
         }
         runPlanSearch()
@@ -2015,7 +2052,7 @@ class AppModel(
         _uiState.update { cur ->
             cur.copy(
                 planVias = cur.planVias.map { if (it.id == viaId) it.copy(place = place) else it },
-                planError = null,
+                planNeedsLocation = false,
             )
         }
         if (_uiState.value.planTo != null && place != null) {
@@ -2068,7 +2105,7 @@ class AppModel(
                 appMode = AppMode.PLAN,
                 droppedPin = null,
                 showSearchSheet = false,
-                planError = null,
+                planNeedsLocation = false,
             ).withSyncedShownJourney()
         }
         runPlanSearch()
@@ -2082,7 +2119,7 @@ class AppModel(
                 appMode = AppMode.PLAN,
                 droppedPin = null,
                 showSearchSheet = false,
-                planError = null,
+                planNeedsLocation = false,
             ).withSyncedShownJourney()
         }
         if (_uiState.value.planTo != null) {
@@ -2103,26 +2140,21 @@ class AppModel(
                 planTargetInstant = Instant.now(),
                 appMode = AppMode.PLAN,
                 activeSheet = null,
-                planError = null,
+                planNeedsLocation = false,
             ).withSyncedShownJourney()
         }
         runPlanSearch()
     }
 
-    private fun resolvePlacePoint(choice: PlaceChoice): PlanPoint {
-        return when (choice) {
-            is PlaceChoice.Point -> choice.point
-            is PlaceChoice.MyLocation -> {
-                val coord = bestKnownLocation() ?: Coordinate(
-                    MapDefaults.MADISON_LATITUDE,
-                    MapDefaults.MADISON_LONGITUDE,
-                )
-                PlanPoint(
-                    name = appContext.getString(R.string.plan_my_location),
-                    coordinate = coord,
-                    stopId = null,
-                )
-            }
+    /** `null` when the choice is the rider's position and none is known. */
+    private fun resolvePlacePoint(choice: PlaceChoice): PlanPoint? = when (choice) {
+        is PlaceChoice.Point -> choice.point
+        is PlaceChoice.MyLocation -> currentLocation()?.let {
+            PlanPoint(
+                name = ContextCompat.getContextForLanguage(appContext).getString(R.string.plan_my_location),
+                coordinate = it,
+                stopId = null,
+            )
         }
     }
 
@@ -2147,7 +2179,24 @@ class AppModel(
         val fromPoint = resolvePlacePoint(state.planFrom)
         val toPoint = resolvePlacePoint(toChoice)
         val resolvedVias = state.planVias.mapNotNull { v ->
-            v.place?.let { ViaStop(point = resolvePlacePoint(it), dwellSeconds = v.dwellMinutes * 60.0) }
+            v.place?.let { resolvePlacePoint(it) }
+                ?.let { ViaStop(point = it, dwellSeconds = v.dwellMinutes * 60.0) }
+        }
+        val viaUnresolved = resolvedVias.size != state.planVias.count { it.place != null }
+        if (fromPoint == null || toPoint == null || viaUnresolved) {
+            planJob?.cancel()
+            planGeneration.incrementAndGet()
+            _uiState.update {
+                it.copy(
+                    planJourneys = emptyList(),
+                    planHasSearched = false,
+                    isPlanning = false,
+                    planNeedsLocation = true,
+                )
+            }
+            // A position that arrives later reruns this search.
+            locationController.start()
+            return
         }
         val anchor = if (state.planTimeMode == PlanTimeMode.LEAVE_NOW) Instant.now() else state.planTargetInstant
         val options = buildPlanOptions(prefs)
@@ -2156,7 +2205,7 @@ class AppModel(
 
         planJob?.cancel()
         val gen = planGeneration.incrementAndGet()
-        _uiState.update { it.copy(isPlanning = true, planError = null) }
+        _uiState.update { it.copy(isPlanning = true, planNeedsLocation = false) }
         planJob = scope.launch(Dispatchers.Default) {
             try {
                 val results = if (resolvedVias.isEmpty()) {
@@ -2210,8 +2259,8 @@ class AppModel(
         val schedule = state.schedule ?: return
         val planner = cachedPlanner ?: TripPlanner(schedule).also { cachedPlanner = it }
         val earliestArrival = state.planJourneys.minOfOrNull { it.arrival } ?: return
-        val fromPoint = resolvePlacePoint(state.planFrom)
-        val toPoint = resolvePlacePoint(toChoice)
+        val fromPoint = resolvePlacePoint(state.planFrom) ?: return
+        val toPoint = resolvePlacePoint(toChoice) ?: return
         val options = buildPlanOptions(state.preferences)
 
         planJob?.cancel()
@@ -2251,8 +2300,8 @@ class AppModel(
         val schedule = state.schedule ?: return
         val planner = cachedPlanner ?: TripPlanner(schedule).also { cachedPlanner = it }
         val latestDepart = state.planJourneys.maxOfOrNull { it.departure } ?: return
-        val fromPoint = resolvePlacePoint(state.planFrom)
-        val toPoint = resolvePlacePoint(toChoice)
+        val fromPoint = resolvePlacePoint(state.planFrom) ?: return
+        val toPoint = resolvePlacePoint(toChoice) ?: return
         val options = buildPlanOptions(state.preferences)
 
         planJob?.cancel()
@@ -2440,7 +2489,12 @@ class AppModel(
 
     fun refreshNearbyStops() {
         val overlay = _uiState.value.overlay ?: return
-        val origin = bestKnownLocation() ?: Coordinate(MapDefaults.MADISON_LATITUDE, MapDefaults.MADISON_LONGITUDE)
+        val origin = currentLocation()
+        nearbyOrigin = origin
+        if (origin == null) {
+            _uiState.update { it.copy(nearbyStopIds = emptyList()) }
+            return
+        }
         val nearest = overlay.data.stops
             .asSequence()
             .map { it.id to Geometry.distance(origin, Coordinate(it.latitude, it.longitude)) }
@@ -2540,68 +2594,47 @@ class AppModel(
         )
     }
 
-    @SuppressLint("MissingPermission")
-    fun bestKnownLocation(context: Context = appContext): Coordinate? {
-        val hasFine = ContextCompat.checkSelfPermission(
-            context,
-            android.Manifest.permission.ACCESS_FINE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        val hasCoarse = ContextCompat.checkSelfPermission(
-            context,
-            android.Manifest.permission.ACCESS_COARSE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (!hasFine && !hasCoarse) return null
+    /** The rider's position, or `null` when it is unknown. Never a substitute such as the city centre. */
+    fun currentLocation(): Coordinate? =
+        locationController.fix.value?.let { Coordinate(it.latitude, it.longitude) }
 
-        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
-        val providers = listOf(
-            LocationManager.GPS_PROVIDER,
-            LocationManager.NETWORK_PROVIDER,
-            LocationManager.PASSIVE_PROVIDER,
-        )
-        var bestLocation: Location? = null
-        for (provider in providers) {
-            val loc = try {
-                lm.getLastKnownLocation(provider)
-            } catch (_: Exception) {
-                null
-            } ?: continue
-            if (bestLocation == null || loc.time > bestLocation.time) {
-                bestLocation = loc
-            }
-        }
-        return bestLocation?.let { Coordinate(it.latitude, it.longitude) }
+    fun hasLocationPermission(): Boolean = locationController.hasPermission()
+
+    /** Starts updates once permission is there, and says so when location is off for the whole device. */
+    fun startLocation() {
+        if (!locationController.hasPermission()) return
+        if (!locationController.isEnabled()) reportLocationServicesOff()
+        locationController.start()
     }
 
     /**
-     * Centers the map camera on the user's current location using standard Android [LocationManager]
-     * (zero Google Play Services dependencies).
+     * Centres the map on the rider, as soon as a position is known. Returns `false` when the location permission
+     * is still missing.
      */
-    @SuppressLint("MissingPermission")
-    fun locateMe(context: Context): Boolean {
-        val hasFine = ContextCompat.checkSelfPermission(
-            context,
-            android.Manifest.permission.ACCESS_FINE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        val hasCoarse = ContextCompat.checkSelfPermission(
-            context,
-            android.Manifest.permission.ACCESS_COARSE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (!hasFine && !hasCoarse) return false
+    fun locateMe(): Boolean {
+        if (!locationController.hasPermission()) return false
+        startLocation()
+        val here = currentLocation()
+        if (here != null) {
+            flyToUser(here)
+        } else if (locationController.isEnabled()) {
+            pendingLocateUntilMs = SystemClock.elapsedRealtime() + PENDING_LOCATE_MS
+        }
+        return true
+    }
 
-        val target = bestKnownLocation(context)
-            ?: Coordinate(MapDefaults.MADISON_LATITUDE, MapDefaults.MADISON_LONGITUDE)
+    private fun flyToUser(here: Coordinate) {
         val sheetOpen = _uiState.value.activeSheet != null
         _uiState.update {
             it.copy(
                 cameraRequest = CameraRequest.FlyTo(
                     id = cameraReqCounter.getAndIncrement(),
-                    coordinate = target,
+                    coordinate = here,
                     zoom = 15.2,
                     bottomInsetDp = if (sheetOpen) 340.0 else 0.0,
                 ),
             )
         }
-        return true
     }
 
     fun buildMapPreferences(isDark: Boolean): MapPreferences {
@@ -2634,7 +2667,9 @@ class AppModel(
     private companion object {
         const val PINNED_TIMETABLE_KEY = "timetable_pinned_v1"
         const val LINK_CHECK_INTERVAL_MS = 15_000L
-        const val BACKGROUND_PAUSE_GRACE_MS = 1_500L
+        private const val PENDING_LOCATE_MS = 15_000L
+        private const val NEARBY_REFRESH_METERS = 100.0
+        private const val BACKGROUND_PAUSE_GRACE_MS = 1_500L
     }
 }
 

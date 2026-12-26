@@ -458,4 +458,9 @@
   <string name="location_denied_title">位置情報へのアクセスがオフです</string>
   <string name="location_denied_body">現在地への移動や近くの停留所を検索するため，設定アプリから位置情報の利用を許可してください．</string>
   <string name="location_denied_settings">設定を開く</string>
+  <!-- Location -->
+  <string name="location_off_title">端末の位置情報がオフです</string>
+  <string name="location_off_body">位置情報をオンにすると，現在地を表示して近くのバス停を探せます．</string>
+  <string name="plan_location_unavailable">現在地を取得できません．出発のバス停を選ぶか，位置情報をオンにしてください．</string>
+  <string name="plan_turn_on_location">位置情報をオンにする</string>
 </resources>

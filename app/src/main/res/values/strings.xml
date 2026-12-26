@@ -458,4 +458,9 @@
   <string name="location_denied_title">Location access is off</string>
   <string name="location_denied_body">Allow location access in Settings so Routeline can center the map on you and find nearby stops.</string>
   <string name="location_denied_settings">Open Settings</string>
+  <!-- Location -->
+  <string name="location_off_title">Location is off on this device</string>
+  <string name="location_off_body">Turn on location to show where you are and find stops near you.</string>
+  <string name="plan_location_unavailable">Your location is not available. Choose a starting stop or turn on location.</string>
+  <string name="plan_turn_on_location">Turn on location</string>
 </resources>
