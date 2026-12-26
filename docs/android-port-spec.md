@@ -1,6 +1,6 @@
 # Routeline Android Port Specification
 
-This document defines the phased roadmap for porting iOS `Routeline` (`../../iOS/Routeline/`, label `K-0048`) to native Android (`Kotlin + Jetpack Compose + MapLibre Native`) inside `Routeline-Android`.
+This document defines the phased roadmap for porting iOS `Routeline` ([tinylevers/Routeline](https://github.com/tinylevers/Routeline)) to native Android (`Kotlin + Jetpack Compose + MapLibre Native`) inside `Routeline-Android`.
 
 ## Milestones
 
@@ -11,7 +11,7 @@ This document defines the phased roadmap for porting iOS `Routeline` (`../../iOS
 - Record exact Gradle dependency versions & licences in `THIRD_PARTY.md`.
 
 ### R1-1: Static GTFS, Realtime Decoding & Network Core (`:core`)
-Port from `../../iOS/Routeline/Sources/RoutelineCore/`:
+Port from [`Sources/RoutelineCore/`](https://github.com/tinylevers/Routeline/tree/main/Sources/RoutelineCore):
 - `static/`: `CSV.kt`, `Models.kt` (`Route`, `Stop`, `Trip`, `StopTime`, `ServiceDate`, `Compass`), `Schedule.kt` (reads static GTFS zip via JVM `java.util.zip` or folder, service calendar with DST handling in `America/Chicago`, trips in progress)
 - `realtime/`: `RealtimeModels.kt`, `RealtimeDecoder.kt`, `PublishLag.kt`, `RealtimeClient.kt` (injectable `HttpTransport` interface + `Date` header clock skew & response-byte transfer callback)
 - `Geometry.kt` (haversine/planar distances, nearest point on polyline, bus-to-route deviation)
