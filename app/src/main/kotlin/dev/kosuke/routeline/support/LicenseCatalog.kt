@@ -54,6 +54,14 @@ object LicenseCatalog {
             assetPath = "licenses/apache-2.0.txt",
         ),
         LicenseEntry(
+            id = "okio",
+            name = "Okio",
+            purpose = "Buffered I/O layer used by OkHttp",
+            licence = "Apache License 2.0",
+            copyright = "Copyright 2013 Square, Inc.",
+            assetPath = "licenses/apache-2.0.txt",
+        ),
+        LicenseEntry(
             id = "androidx-compose",
             name = "AndroidX, WorkManager & Jetpack Compose",
             purpose = "Adaptive Material 3 UI, background route watch, and per-app locales",
