@@ -325,11 +325,11 @@
   <string name="settings_lang_ja">日本語</string>
 
   <string name="settings_sec_notifications">通知</string>
-  <string name="settings_watch_late">遅延を通知</string>
-  <string name="settings_watch_early">早発を通知</string>
-  <string name="settings_watch_alerts">迂回・運行情報を通知</string>
-  <string name="settings_watch_late_min">遅延のしきい値</string>
-  <string name="settings_watch_early_min">早発のしきい値</string>
+  <string name="settings_watch_late">バスが遅れているとき</string>
+  <string name="settings_watch_early">バスが早く走っているとき</string>
+  <string name="settings_watch_alerts">迂回などの警報が出たとき</string>
+  <string name="settings_watch_late_min">遅れの基準</string>
+  <string name="settings_watch_early_min">早着の基準</string>
 
   <string name="settings_sec_planner">経路検索</string>
   <string name="settings_walk_speed">歩く速さ</string>
@@ -390,15 +390,14 @@
   <string name="my_buses_section_title">自分の便</string>
   <string name="my_buses_notify_title">自分の便の通知</string>
   <string name="my_buses_notify_desc">登録した停留所・路線・曜日・時間帯の便だけを通知します</string>
-  <string name="my_buses_empty">まだマイバスが登録されていません．よく乗る停留所と時間帯を追加すると，その便が遅延・早発・運休したときだけお知らせします．</string>
+  <string name="my_buses_empty">まだ便がありません．便は，停留所と，乗る路線・曜日・時間帯の組です．</string>
   <string name="my_buses_add">便を追加</string>
   <string name="my_buses_edit">便を編集</string>
   <string name="my_buses_tell_me_when">通知する条件</string>
-  <string name="my_buses_stop_label">乗車する停留所</string>
+  <string name="my_buses_stop_label">停留所</string>
   <string name="my_buses_pick_stop">停留所を選択</string>
   <string name="my_buses_missing_stop">現在の時刻表にない停留所</string>
-  <string name="my_buses_routes_label">この停留所の路線</string>
-  <string name="my_buses_any_route">すべての路線</string>
+  <string name="my_buses_routes_label">路線</string>
   <string name="my_buses_days_label">曜日</string>
   <string name="my_buses_days_weekdays">平日</string>
   <string name="my_buses_days_weekends">土日</string>
@@ -406,7 +405,7 @@
   <string name="my_buses_hours_label">時間帯</string>
   <string name="my_buses_from">出発</string>
   <string name="my_buses_to">到着</string>
-  <string name="my_buses_hours_invalid">終了時刻は開始時刻より後にしてください</string>
+  <string name="my_buses_hours_invalid">終了は開始より後にしてください．</string>
   <string name="my_buses_summary_off">オフ</string>
   <string name="my_buses_summary_none">未登録</string>
   <string name="my_buses_summary_count">%1$d 件有効</string>
@@ -642,4 +641,8 @@
   <string name="dock_show_again">詳細をもう一度表示します</string>
   <string name="route_chooser_no_buses">現在0台</string>
   <string name="bus_not_on_trip">運行外のバス</string>
+  <string name="my_buses_cancelled_note">運休は，つねに通知します．</string>
+  <string name="my_buses_routes_note">何も選ばなければ，すべての路線が対象です．</string>
+  <string name="my_buses_days_none">曜日なし</string>
+  <string name="my_buses_delete">この便を削除</string>
 </resources>

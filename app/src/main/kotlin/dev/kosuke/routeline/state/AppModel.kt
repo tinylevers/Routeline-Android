@@ -1716,7 +1716,7 @@ class AppModel(
         recomputeFleetCounts()
     }
 
-    fun minimizeSheet() {
+    fun minimizeSheet(isWide: Boolean = false) {
         _uiState.update { cur ->
             val next = when (val sheet = cur.activeSheet) {
                 is ActiveSheet.Stop -> cur.copy(
@@ -1734,6 +1734,8 @@ class AppModel(
                         activeSheet = null,
                         dockedJourney = docked,
                         shownJourney = docked,
+                        // A phone's planner covers the whole map, so go to where the dock is.
+                        appMode = if (isWide) cur.appMode else AppMode.MAP,
                     )
                 }
                 is ActiveSheet.Punctuality -> cur.copy(activeSheet = null)

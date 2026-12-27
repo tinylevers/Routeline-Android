@@ -57,6 +57,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -79,7 +83,6 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.TextStyle
-import java.util.Locale
 import java.util.UUID
 
 /**
@@ -90,7 +93,6 @@ import java.util.UUID
 fun MyBusesScreen(
     preferences: Preferences,
     overlay: MapOverlay?,
-    nearbyStopIds: List<String>,
     timeText: TimeText,
     isDark: Boolean,
     onUpdatePreferences: ((Preferences) -> Preferences) -> Unit,
@@ -157,7 +159,17 @@ fun MyBusesScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .toggleable(value = preferences.watchEnabled, role = Role.Switch) { enable ->
+                                    if (enable) {
+                                        onEnsureNotificationPermission {
+                                            onUpdatePreferences { it.copy(watchEnabled = true) }
+                                        }
+                                    } else {
+                                        onUpdatePreferences { it.copy(watchEnabled = false) }
+                                    }
+                                },
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
@@ -172,18 +184,7 @@ fun MyBusesScreen(
                                 )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
-                            Switch(
-                                checked = preferences.watchEnabled,
-                                onCheckedChange = { enable ->
-                                    if (enable) {
-                                        onEnsureNotificationPermission {
-                                            onUpdatePreferences { it.copy(watchEnabled = true) }
-                                        }
-                                    } else {
-                                        onUpdatePreferences { it.copy(watchEnabled = false) }
-                                    }
-                                },
-                            )
+                            Switch(checked = preferences.watchEnabled, onCheckedChange = null)
                         }
                         if (preferences.watchEnabled && !notificationsEnabled) {
                             Text(
@@ -198,6 +199,8 @@ fun MyBusesScreen(
                     }
                 }
             }
+
+            if (!preferences.watchEnabled) return@LazyColumn
 
             item(key = "sec-my-buses") {
                 Text(
@@ -247,12 +250,7 @@ fun MyBusesScreen(
                 OutlinedButton(
                     onClick = {
                         isNewRule = true
-                        editingRule = WatchRule(
-                            id = UUID.randomUUID().toString(),
-                            stopId = preferences.favoriteStops.firstOrNull()
-                                ?: nearbyStopIds.firstOrNull()
-                                ?: overlay?.data?.stops?.firstOrNull()?.id.orEmpty(),
-                        )
+                        editingRule = WatchRule(id = UUID.randomUUID().toString(), stopId = "")
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -284,19 +282,8 @@ fun MyBusesScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.padding(14.dp),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.settings_watch_late),
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Switch(
-                                checked = preferences.watchLate,
-                                onCheckedChange = { c -> onUpdatePreferences { it.copy(watchLate = c) } },
-                            )
+                        SettingSwitchRow(stringResource(R.string.settings_watch_late), preferences.watchLate) { on ->
+                            onUpdatePreferences { it.copy(watchLate = on) }
                         }
                         if (preferences.watchLate) {
                             WatchMinutesChips(
@@ -306,19 +293,8 @@ fun MyBusesScreen(
                                 onSelect = { m -> onUpdatePreferences { it.copy(watchLateMinutes = m) } },
                             )
                         }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.settings_watch_early),
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Switch(
-                                checked = preferences.watchEarly,
-                                onCheckedChange = { c -> onUpdatePreferences { it.copy(watchEarly = c) } },
-                            )
+                        SettingSwitchRow(stringResource(R.string.settings_watch_early), preferences.watchEarly) { on ->
+                            onUpdatePreferences { it.copy(watchEarly = on) }
                         }
                         if (preferences.watchEarly) {
                             WatchMinutesChips(
@@ -328,20 +304,14 @@ fun MyBusesScreen(
                                 onSelect = { m -> onUpdatePreferences { it.copy(watchEarlyMinutes = m) } },
                             )
                         }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.settings_watch_alerts),
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Switch(
-                                checked = preferences.watchAlerts,
-                                onCheckedChange = { c -> onUpdatePreferences { it.copy(watchAlerts = c) } },
-                            )
+                        SettingSwitchRow(stringResource(R.string.settings_watch_alerts), preferences.watchAlerts) { on ->
+                            onUpdatePreferences { it.copy(watchAlerts = on) }
                         }
+                        Text(
+                            text = stringResource(R.string.my_buses_cancelled_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -355,16 +325,10 @@ fun MyBusesScreen(
             isNew = isNewRule,
             overlay = overlay,
             preferences = preferences,
-            nearbyStopIds = nearbyStopIds,
             timeText = timeText,
             isDark = isDark,
             onSave = { updated ->
                 onSaveRule(updated)
-                if (!preferences.watchEnabled) {
-                    onEnsureNotificationPermission {
-                        onUpdatePreferences { it.copy(watchEnabled = true) }
-                    }
-                }
                 editingRule = null
             },
             onDelete = {
@@ -389,7 +353,7 @@ private fun MyBusRuleCard(
 ) {
     val stop = overlay?.stops?.get(rule.stopId)
     val stopTitle = stop?.name ?: stringResource(R.string.my_buses_missing_stop)
-    val sideLabel = stop?.facing?.let { Compass.direction(it)?.boundLabel }?.let { localizedDirectionName(it) }
+    val routes = rule.routeIds.ifEmpty { routesAt(overlay, rule.stopId).map { it.id } }
     val daysSummary = formatRuleDays(rule.days)
     val hoursSummary = "${formatMinuteOfDay(rule.startMinute, timeText)} \u2013 ${formatMinuteOfDay(rule.endMinute, timeText)}"
 
@@ -410,30 +374,26 @@ private fun MyBusRuleCard(
                 modifier = Modifier.weight(1f),
             ) {
                 Text(
-                    text = if (sideLabel != null) "$stopTitle \u00B7 $sideLabel" else stopTitle,
+                    text = stopTitle,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                StopSide(stop, showsCode = false)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    if (rule.routeIds.isEmpty()) {
+                    for (routeId in routes.take(MAX_ROUTE_BADGES)) {
+                        RouteBadge(routeId = routeId, overlay = overlay, palette = preferences.routePalette, compact = true)
+                    }
+                    if (routes.size > MAX_ROUTE_BADGES) {
                         Text(
-                            text = stringResource(R.string.my_buses_any_route),
+                            text = "+${routes.size - MAX_ROUTE_BADGES}",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    } else {
-                        for (routeId in rule.routeIds) {
-                            RouteBadge(
-                                routeId = routeId,
-                                overlay = overlay,
-                                palette = preferences.routePalette,
-                            )
-                        }
                     }
                 }
                 Text(
@@ -446,6 +406,7 @@ private fun MyBusRuleCard(
             Switch(
                 checked = rule.enabled,
                 onCheckedChange = { onToggle() },
+                modifier = Modifier.semantics { contentDescription = stopTitle },
             )
         }
     }
@@ -458,7 +419,6 @@ private fun WatchRuleEditorDialog(
     isNew: Boolean,
     overlay: MapOverlay?,
     preferences: Preferences,
-    nearbyStopIds: List<String>,
     timeText: TimeText,
     isDark: Boolean,
     onSave: (WatchRule) -> Unit,
@@ -477,11 +437,9 @@ private fun WatchRuleEditorDialog(
     var pickingEndTime by remember { mutableStateOf(false) }
 
     val selectedStop = overlay?.stops?.get(stopId)
-    val routesAtStop = remember(stopId, overlay) {
-        val ids = overlay?.network?.routesByStop?.get(stopId).orEmpty().toSet()
-        overlay?.orderedRoutes?.filter { it.id in ids }.orEmpty()
-    }
+    val routesAtStop = remember(stopId, overlay) { routesAt(overlay, stopId) }
 
+    val locale = LocalConfiguration.current.locales[0]
     val dayLabels = listOf(
         stringResource(R.string.weekday_mon_short),
         stringResource(R.string.weekday_tue_short),
@@ -541,15 +499,7 @@ private fun WatchRuleEditorDialog(
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = FontWeight.Medium,
                                     )
-                                    val side = selectedStop?.facing?.let { Compass.direction(it)?.boundLabel }
-                                        ?.let { localizedDirectionName(it) }
-                                    if (side != null) {
-                                        Text(
-                                            text = side,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
+                                    StopSide(selectedStop, showsCode = true)
                                 }
                                 Icon(Icons.Default.ChevronRight, contentDescription = null)
                             }
@@ -557,41 +507,47 @@ private fun WatchRuleEditorDialog(
                     }
 
                     // Routes at stop
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = stringResource(R.string.my_buses_routes_label),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            FilterChip(
-                                selected = selectedRoutes.isEmpty(),
-                                onClick = { selectedRoutes = emptySet() },
-                                label = { Text(stringResource(R.string.my_buses_any_route)) },
+                    if (stopId.isNotEmpty()) {
+                        Column {
+                            Text(
+                                text = stringResource(R.string.my_buses_routes_label),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                             for (route in routesAtStop) {
                                 val chosen = route.id in selectedRoutes
-                                FilterChip(
-                                    selected = chosen,
-                                    onClick = {
-                                        selectedRoutes = if (chosen) {
-                                            selectedRoutes - route.id
-                                        } else {
-                                            selectedRoutes + route.id
-                                        }
-                                    },
-                                    label = {
-                                        RouteBadge(
-                                            routeId = route.id,
-                                            overlay = overlay,
-                                            palette = preferences.routePalette,
-                                        )
-                                    },
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .toggleable(value = chosen, role = Role.Checkbox) { on ->
+                                            val next = if (on) selectedRoutes + route.id else selectedRoutes - route.id
+                                            // All of them is the same as none chosen.
+                                            selectedRoutes = if (next.containsAll(routesAtStop.map { it.id })) emptySet() else next
+                                        },
+                                ) {
+                                    RouteBadge(routeId = route.id, overlay = overlay, palette = preferences.routePalette)
+                                    Text(
+                                        text = route.longName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Icon(
+                                        imageVector = if (chosen) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                        contentDescription = null,
+                                        tint = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                    )
+                                }
                             }
+                            Text(
+                                text = stringResource(R.string.my_buses_routes_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
 
@@ -608,8 +564,8 @@ private fun WatchRuleEditorDialog(
                         ) {
                             for (dayIdx in 0..6) {
                                 val active = dayIdx in selectedDays
-                                val fullDayName = remember(dayIdx) {
-                                    DayOfWeek.of(dayIdx + 1).getDisplayName(TextStyle.FULL, Locale.getDefault())
+                                val fullDayName = remember(dayIdx, locale) {
+                                    DayOfWeek.of(dayIdx + 1).getDisplayName(TextStyle.FULL, locale)
                                 }
                                 Surface(
                                     shape = CircleShape,
@@ -691,7 +647,7 @@ private fun WatchRuleEditorDialog(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = stringResource(R.string.action_delete),
+                                text = stringResource(R.string.my_buses_delete),
                                 color = MaterialTheme.colorScheme.error,
                             )
                         }
@@ -733,7 +689,6 @@ private fun WatchRuleEditorDialog(
         WatchStopPickerDialog(
             overlay = overlay,
             preferences = preferences,
-            nearbyStopIds = nearbyStopIds,
             isDark = isDark,
             onSelectStop = { chosenStopId ->
                 if (chosenStopId != stopId) {
@@ -820,23 +775,22 @@ private fun WatchRuleEditorDialog(
 private fun WatchStopPickerDialog(
     overlay: MapOverlay?,
     preferences: Preferences,
-    nearbyStopIds: List<String>,
     isDark: Boolean,
     onSelectStop: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
     val allStops = overlay?.data?.stops.orEmpty()
-    val filteredStops = remember(query, allStops, preferences.favoriteStops, nearbyStopIds) {
-        val q = query.trim().lowercase()
+    val filteredStops = remember(query, allStops, preferences.favoriteStops, preferences.recentStops) {
+        val q = query.trim()
         if (q.isEmpty()) {
-            val favs = preferences.favoriteStops.mapNotNull { overlay?.stops?.get(it) }
-            val nearby = nearbyStopIds.filter { it !in preferences.favoriteStops }.mapNotNull { overlay?.stops?.get(it) }
-            (favs + nearby).ifEmpty { allStops.take(40) }
+            (preferences.favoriteStops + preferences.recentStops).distinct()
+                .mapNotNull { overlay?.stops?.get(it) }
+                .take(8)
         } else {
             allStops.filter { s ->
-                s.name.lowercase().contains(q) || s.code.lowercase().contains(q)
-            }.take(50)
+                s.name.contains(q, ignoreCase = true) || s.code.startsWith(q, ignoreCase = true)
+            }.sortedWith(compareBy({ it.name }, { it.code })).take(20)
         }
     }
 
@@ -871,7 +825,7 @@ private fun WatchStopPickerDialog(
                     items(filteredStops, key = { it.id }) { stop ->
                         val side = stop.facing?.let { Compass.direction(it)?.boundLabel }
                             ?.let { localizedDirectionName(it) }
-                        val routes = overlay?.network?.routesByStop?.get(stop.id).orEmpty().take(6)
+                        val routes = routesAt(overlay, stop.id).map { it.id }.take(4)
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             tonalElevation = 1.dp,
@@ -973,24 +927,51 @@ private fun WatchMinutesChips(
 @Composable
 private fun formatRuleDays(days: List<Int>): String {
     val set = days.toSet()
-    return when (set) {
-        setOf(0, 1, 2, 3, 4) -> stringResource(R.string.my_buses_days_weekdays)
-        setOf(5, 6) -> stringResource(R.string.my_buses_days_weekends)
-        setOf(0, 1, 2, 3, 4, 5, 6) -> stringResource(R.string.my_buses_days_everyday)
-        else -> {
-            val labels = listOf(
-                stringResource(R.string.weekday_mon_short),
-                stringResource(R.string.weekday_tue_short),
-                stringResource(R.string.weekday_wed_short),
-                stringResource(R.string.weekday_thu_short),
-                stringResource(R.string.weekday_fri_short),
-                stringResource(R.string.weekday_sat_short),
-                stringResource(R.string.weekday_sun_short),
-            )
-            days.sorted().mapNotNull { labels.getOrNull(it) }.joinToString(", ")
+    val locale = LocalConfiguration.current.locales[0]
+    return when {
+        set == setOf(0, 1, 2, 3, 4) -> stringResource(R.string.my_buses_days_weekdays)
+        set == setOf(5, 6) -> stringResource(R.string.my_buses_days_weekends)
+        set.size == 7 -> stringResource(R.string.my_buses_days_everyday)
+        set.isEmpty() -> stringResource(R.string.my_buses_days_none)
+        else -> set.sorted().joinToString(", ") { DayOfWeek.of(it + 1).getDisplayName(TextStyle.SHORT, locale) }
+    }
+}
+
+/** The routes calling at a stop, in the order the app lists routes. */
+private fun routesAt(overlay: MapOverlay?, stopId: String): List<MapOverlayData.RouteInfo> {
+    val ids = overlay?.network?.routesByStop?.get(stopId).orEmpty().toSet()
+    return overlay?.orderedRoutes?.filter { it.id in ids }.orEmpty()
+}
+
+/** Which way a stop's buses go, which tells apart two stops of one name across a street. */
+@Composable
+private fun StopSide(stop: MapOverlayData.StopInfo?, showsCode: Boolean) {
+    val direction = stop?.facing?.let { Compass.direction(it)?.boundLabel }
+    val code = stop?.code?.takeIf { showsCode && it.isNotBlank() }
+    if (direction == null && code == null) return
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (direction != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    directionArrow(direction),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    text = localizedDirectionName(direction),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (code != null) {
+            Text(code, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
+
+private const val MAX_ROUTE_BADGES = 6
 
 private fun formatMinuteOfDay(minuteOfDay: Int, timeText: TimeText): String {
     val clamped = minuteOfDay.coerceIn(0, 23 * 60 + 59)

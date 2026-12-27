@@ -466,7 +466,7 @@ fun RootScreen(
                         hasDetailSheet = uiState.activeSheet != null,
                         onPutAwayDetail = {
                             performHaptic()
-                            model.minimizeSheet()
+                            model.minimizeSheet(isWide = true)
                         },
                         modifier = Modifier
                             .align(Alignment.TopStart)
@@ -940,7 +940,6 @@ fun RootScreen(
                     MyBusesScreen(
                         preferences = uiState.preferences,
                         overlay = uiState.overlay,
-                        nearbyStopIds = uiState.nearbyStopIds,
                         timeText = timeText,
                         isDark = isDark,
                         onUpdatePreferences = model.preferencesStore::update,
@@ -1532,7 +1531,7 @@ private fun ActiveSheetContent(
                 onSelectStop = { stopId -> model.selectStop(stopId, fly = true) },
                 onMinimize = {
                     onHaptic()
-                    model.minimizeSheet()
+                    model.minimizeSheet(isWide)
                 },
                 onClose = model::closeSheet,
             )

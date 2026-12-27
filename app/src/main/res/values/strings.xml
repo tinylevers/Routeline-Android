@@ -335,11 +335,11 @@
   <string name="settings_lang_ja">日本語</string>
 
   <string name="settings_sec_notifications">Notifications</string>
-  <string name="settings_watch_late">Alert when late</string>
-  <string name="settings_watch_early">Alert when early</string>
-  <string name="settings_watch_alerts">Service detours &amp; alerts</string>
-  <string name="settings_watch_late_min">Late threshold</string>
-  <string name="settings_watch_early_min">Early threshold</string>
+  <string name="settings_watch_late">A bus is running late</string>
+  <string name="settings_watch_early">A bus is running early</string>
+  <string name="settings_watch_alerts">A detour or other alert</string>
+  <string name="settings_watch_late_min">Late after</string>
+  <string name="settings_watch_early_min">Early after</string>
 
   <string name="settings_sec_planner">Trip planner</string>
   <string name="settings_walk_speed">Walking speed</string>
@@ -400,15 +400,14 @@
   <string name="my_buses_section_title">My buses</string>
   <string name="my_buses_notify_title">Notify me about my buses</string>
   <string name="my_buses_notify_desc">Alerts only for the stops, routes, days, and hours you ride</string>
-  <string name="my_buses_empty">No buses added yet. Add a stop and the hours you catch your bus to get notified only when your bus is late, early, or cancelled.</string>
+  <string name="my_buses_empty">No buses yet. A bus is a stop with the routes, days and hours you take it.</string>
   <string name="my_buses_add">Add a bus</string>
   <string name="my_buses_edit">Edit bus</string>
   <string name="my_buses_tell_me_when">Tell me when</string>
-  <string name="my_buses_stop_label">Boarding stop</string>
+  <string name="my_buses_stop_label">Stop</string>
   <string name="my_buses_pick_stop">Choose a stop</string>
   <string name="my_buses_missing_stop">Stop not in this timetable</string>
-  <string name="my_buses_routes_label">Routes at this stop</string>
-  <string name="my_buses_any_route">Any route</string>
+  <string name="my_buses_routes_label">Routes</string>
   <string name="my_buses_days_label">Days</string>
   <string name="my_buses_days_weekdays">Weekdays</string>
   <string name="my_buses_days_weekends">Weekends</string>
@@ -416,7 +415,7 @@
   <string name="my_buses_hours_label">Hours</string>
   <string name="my_buses_from">From</string>
   <string name="my_buses_to">To</string>
-  <string name="my_buses_hours_invalid">End time must be after start time</string>
+  <string name="my_buses_hours_invalid">The end has to be after the start.</string>
   <string name="my_buses_summary_off">Off</string>
   <string name="my_buses_summary_none">No buses added</string>
   <string name="my_buses_summary_count">%1$d active</string>
@@ -655,4 +654,8 @@
   <string name="dock_show_again">Shows the details again</string>
   <string name="route_chooser_no_buses">0 buses now</string>
   <string name="bus_not_on_trip">Not on a trip</string>
+  <string name="my_buses_cancelled_note">A cancelled bus is always told.</string>
+  <string name="my_buses_routes_note">With none chosen, every route counts.</string>
+  <string name="my_buses_days_none">No days</string>
+  <string name="my_buses_delete">Delete this bus</string>
 </resources>
