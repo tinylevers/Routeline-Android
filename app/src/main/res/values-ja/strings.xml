@@ -41,6 +41,7 @@
 
   <!-- Live Summary & Status -->
   <string name="status_connecting">接続中\u2026</string>
+  <string name="outside_map">現在地はマディソンの地図の範囲外です</string>
   <string name="status_no_buses">運行中のバスはありません</string>
   <string name="status_feed_error">市のデータが応答なし</string>
   <string name="status_offline_age">オフライン \u00B7 位置は%1$d秒前</string>

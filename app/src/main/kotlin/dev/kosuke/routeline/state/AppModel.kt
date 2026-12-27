@@ -10,6 +10,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.kosuke.routeline.R
+import dev.kosuke.routeline.core.MapCoverage
 import dev.kosuke.routeline.core.Arrival
 import dev.kosuke.routeline.core.Arrivals
 import dev.kosuke.routeline.core.BusNextTrip
@@ -254,6 +255,8 @@ data class AppUiState(
     val showMyBuses: Boolean = false,
     val showTimetables: Boolean = false,
     val locationDenied: Boolean = false,
+    /** "My location" was asked for far from the city; shown for a few seconds. */
+    val outsideMapNotice: Boolean = false,
     val locationServicesOff: Boolean = false,
     val userLocation: Coordinate? = null,
     val storedTimetables: List<StoredTimetable> = emptyList(),
@@ -2652,7 +2655,20 @@ class AppModel(
         return true
     }
 
+    private var outsideMapJob: Job? = null
+
     private fun flyToUser(here: Coordinate) {
+        // Far from the city the map has nothing to show: say so and stay, instead of moving into blank grey.
+        outsideMapJob?.cancel()
+        if (!MapCoverage.contains(here)) {
+            _uiState.update { it.copy(outsideMapNotice = true) }
+            outsideMapJob = scope.launch {
+                delay(OUTSIDE_MAP_NOTICE_MS)
+                _uiState.update { it.copy(outsideMapNotice = false) }
+            }
+            return
+        }
+        _uiState.update { it.copy(outsideMapNotice = false) }
         val sheetOpen = _uiState.value.activeSheet != null
         _uiState.update {
             it.copy(
@@ -2701,6 +2717,7 @@ class AppModel(
         const val LINK_CHECK_INTERVAL_MS = 15_000L
         const val MAX_PREDICTION_AGE_SECONDS = 180L
         const val PENDING_LOCATE_MS = 15_000L
+        const val OUTSIDE_MAP_NOTICE_MS = 5_000L
         const val NEARBY_REFRESH_METERS = 100.0
         const val BACKGROUND_PAUSE_GRACE_MS = 1_500L
     }

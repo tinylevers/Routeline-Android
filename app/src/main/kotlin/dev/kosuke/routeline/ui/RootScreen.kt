@@ -37,6 +37,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.material.icons.filled.LocationOff
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
@@ -567,6 +570,10 @@ fun RootScreen(
                         hasAnswered = uiState.lastVehicleSuccessAt != null,
                         onClick = { model.setShowLiveSummary(true) },
                     )
+                }
+
+                if (uiState.outsideMapNotice) {
+                    OutsideMapChip()
                 }
 
                 if (uiState.isLoadingSchedule && uiState.overlay == null) {
@@ -1715,6 +1722,32 @@ private fun LoadingChip(modifier: Modifier = Modifier) {
                 text = stringResource(R.string.loading_routes_stops),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Medium,
+            )
+        }
+    }
+}
+
+/** Said when the rider's position is not on the map. */
+@Composable
+private fun OutsideMapChip(modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        tonalElevation = 6.dp,
+        shadowElevation = 4.dp,
+        // Read out when it appears: nothing else happens to show that the button did anything.
+        modifier = modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+        ) {
+            Icon(Icons.Default.LocationOff, contentDescription = null, modifier = Modifier.size(16.dp))
+            Text(
+                text = stringResource(R.string.outside_map),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
             )
         }
     }

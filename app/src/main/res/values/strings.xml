@@ -41,6 +41,7 @@
 
   <!-- Live Summary & Status -->
   <string name="status_connecting">Connecting\u2026</string>
+  <string name="outside_map">You are outside the area of the Madison map</string>
   <string name="status_no_buses">No buses running</string>
   <string name="status_feed_error">City feed not answering</string>
   <string name="status_offline_age">Offline \u00B7 positions %1$d s old</string>
