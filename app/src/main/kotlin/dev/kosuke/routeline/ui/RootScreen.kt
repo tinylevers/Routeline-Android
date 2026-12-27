@@ -96,6 +96,7 @@ import dev.kosuke.routeline.core.Arrival
 import dev.kosuke.routeline.core.Coordinate
 import dev.kosuke.routeline.core.FleetCounts
 import dev.kosuke.routeline.core.PlanPoint
+import dev.kosuke.routeline.map.FocusReturn
 import dev.kosuke.routeline.map.BusHighlight
 import dev.kosuke.routeline.map.MapContainer
 import dev.kosuke.routeline.map.MapDefaults
@@ -345,6 +346,7 @@ fun RootScreen(
             uiState.showRoutesSheet ||
             uiState.showSearchSheet ||
             uiState.activeSheet != null ||
+            uiState.focus.isActive ||
             uiState.appMode != AppMode.MAP,
     ) {
         when {
@@ -366,6 +368,8 @@ fun RootScreen(
                 }
             }
             uiState.activeSheet != null -> model.closeSheet()
+            uiState.appMode == AppMode.MAP && uiState.focus.returnTo != null -> model.returnFromFocus()
+            uiState.appMode == AppMode.MAP && uiState.focus.isActive -> model.clearFocus()
             uiState.appMode != AppMode.MAP -> model.setAppMode(AppMode.MAP)
         }
     }
@@ -493,7 +497,6 @@ fun RootScreen(
                                 onTurnOnLocation = ::turnOnLocation,
                             )
                             uiState.appMode == AppMode.INFO -> InfoScreen(
-                                statusPillText = localizedStatusText,
                                 serviceStatus = uiState.serviceStatus,
                                 alerts = uiState.alerts,
                                 schedule = uiState.schedule,
@@ -502,36 +505,16 @@ fun RootScreen(
                                 predictions = uiState.predictions,
                                 vehicles = uiState.vehicles,
                                 preferences = uiState.preferences,
+                                updatedAt = uiState.lastVehicleSuccessAt,
                                 now = uiState.now,
                                 timeText = timeText,
-                                isDark = isDark,
                                 showCloseButton = false,
                                 onRefreshNow = model::refreshNow,
-                                onFocusLateBuses = { model.focusLateBuses(closeModeToMap = false) },
-                                onFocusEarlyBuses = { model.focusEarlyBuses(closeModeToMap = false) },
-                                onFocusRouteDelays = { rId ->
-                                    model.focusLateBuses(routeId = rId, closeModeToMap = false)
+                                onShowDelays = { routeId, late, early ->
+                                    model.showDelays(routeId, late, early, returnTo = null)
                                 },
-                                onShowAlertOnMap = { alert ->
-                                    model.focusAlertOnMap(alert, closeModeToMap = false)
-                                },
+                                onShowAlertOnMap = { alert -> model.focusAlert(alert, returnTo = null) },
                                 onSelectStop = { sId -> model.selectStop(sId, fly = true) },
-                                onSelectSilentTrip = { st ->
-                                    model.selectTrip(
-                                        Arrival(
-                                            tripId = st.tripId,
-                                            routeId = st.routeId,
-                                            headsign = st.headsign,
-                                            serviceDate = st.serviceDate,
-                                            sequence = 1,
-                                            scheduled = st.scheduledStart,
-                                            predicted = null,
-                                            status = Arrival.Status.SCHEDULED,
-                                            vehicle = null,
-                                            cancelled = false,
-                                        ),
-                                    )
-                                },
                                 onClose = { model.setAppMode(AppMode.MAP) },
                             )
                             uiState.appMode == AppMode.PLAN -> PlanScreenHost(
@@ -589,46 +572,29 @@ fun RootScreen(
                 }
 
                 if (uiState.focus.isActive) {
-                    if (uiState.focus.highlightedBuses.isNotEmpty() && uiState.focus.routes.size != 1) {
-                        val hasLate = uiState.focus.highlightedBuses.values.any { it == BusHighlight.LATE }
-                        val count = uiState.focus.highlightedBuses.size
-                        HighlightFocusChip(
-                            text = if (hasLate) {
-                                stringResource(R.string.focus_late_buses_count, count)
-                            } else {
-                                stringResource(R.string.focus_early_buses_count, count)
-                            },
-                            isLate = hasLate,
-                            onClear = model::clearFocus,
-                        )
-                    } else if (uiState.focus.routes.size > 1) {
-                        MultiRouteFocusChip(
-                            routeIds = uiState.focus.routes.toList(),
-                            overlay = uiState.overlay,
-                            palette = uiState.preferences.routePalette,
-                            isDark = isDark,
-                            onClear = model::clearFocus,
-                        )
-                    } else if (uiState.focus.routes.isNotEmpty()) {
-                        val focusedRouteId = uiState.focus.routes.first()
-                        FocusChip(
-                            routeId = focusedRouteId,
-                            focus = uiState.focus,
-                            overlay = uiState.overlay,
-                            isAlerted = focusedRouteId in uiState.alertRoutes,
-                            palette = uiState.preferences.routePalette,
-                            isDark = isDark,
-                            onSelectDirectionAndHeadsign = { dir, headsign ->
+                    FocusChip(
+                        focus = uiState.focus,
+                        overlay = uiState.overlay,
+                        palette = uiState.preferences.routePalette,
+                        schedule = uiState.schedule,
+                        vehicles = uiState.vehicles,
+                        vehicleDelays = uiState.vehicleDelays,
+                        now = uiState.now,
+                        timeText = timeText,
+                        onSelect = { direction, headsign ->
+                            val routeId = uiState.focus.routes.singleOrNull()
+                            if (routeId != null) {
                                 model.focusRoute(
-                                    routeId = focusedRouteId,
-                                    directionId = dir,
+                                    routeId = routeId,
+                                    directionId = direction,
                                     headsign = headsign,
-                                    fit = true,
+                                    returnTo = uiState.focus.returnTo,
                                 )
-                            },
-                            onClear = model::clearFocus,
-                        )
-                    }
+                            }
+                        },
+                        onBack = model::returnFromFocus,
+                        onClear = model::clearFocus,
+                    )
                 }
 
                 if (uiState.routeChooserCandidates.size > 1) {
@@ -742,7 +708,6 @@ fun RootScreen(
                     ) {
                         when (uiState.appMode) {
                             AppMode.INFO -> InfoScreen(
-                                statusPillText = localizedStatusText,
                                 serviceStatus = uiState.serviceStatus,
                                 alerts = uiState.alerts,
                                 schedule = uiState.schedule,
@@ -751,35 +716,18 @@ fun RootScreen(
                                 predictions = uiState.predictions,
                                 vehicles = uiState.vehicles,
                                 preferences = uiState.preferences,
+                                updatedAt = uiState.lastVehicleSuccessAt,
                                 now = uiState.now,
                                 timeText = timeText,
-                                isDark = isDark,
                                 showCloseButton = true,
                                 onRefreshNow = model::refreshNow,
-                                onFocusLateBuses = { model.focusLateBuses(closeModeToMap = true) },
-                                onFocusEarlyBuses = { model.focusEarlyBuses(closeModeToMap = true) },
-                                onFocusRouteDelays = { rId ->
-                                    model.focusLateBuses(routeId = rId, closeModeToMap = true)
+                                onShowDelays = { routeId, late, early ->
+                                    model.showDelays(routeId, late, early, returnTo = FocusReturn.SERVICE_INFO)
                                 },
-                                onShowAlertOnMap = { alert ->
-                                    model.focusAlertOnMap(alert, closeModeToMap = true)
-                                },
-                                onSelectStop = { sId -> model.selectStop(sId, fly = true) },
-                                onSelectSilentTrip = { st ->
-                                    model.selectTrip(
-                                        Arrival(
-                                            tripId = st.tripId,
-                                            routeId = st.routeId,
-                                            headsign = st.headsign,
-                                            serviceDate = st.serviceDate,
-                                            sequence = 1,
-                                            scheduled = st.scheduledStart,
-                                            predicted = null,
-                                            status = Arrival.Status.SCHEDULED,
-                                            vehicle = null,
-                                            cancelled = false,
-                                        ),
-                                    )
+                                onShowAlertOnMap = { alert -> model.focusAlert(alert, returnTo = FocusReturn.SERVICE_INFO) },
+                                onSelectStop = { sId ->
+                                    model.setAppMode(AppMode.MAP)
+                                    model.selectStop(sId, fly = true)
                                 },
                                 onClose = { model.setAppMode(AppMode.MAP) },
                             )
@@ -934,7 +882,7 @@ fun RootScreen(
                 now = uiState.now,
                 timeText = timeText,
                 onFocusRouteDirection = { routeId, dir ->
-                    model.focusRoute(routeId, directionId = dir, fit = true)
+                    model.focusRoute(routeId, directionId = dir, fit = true, returnTo = FocusReturn.ROUTES)
                     model.setShowRoutesSheet(false)
                 },
                 onToggleFavoriteRoute = model.preferencesStore::toggleFavoriteRoute,
@@ -1635,85 +1583,6 @@ private fun ResponsiveModalDialog(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun MultiRouteFocusChip(
-    routeIds: List<String>,
-    overlay: MapOverlay?,
-    palette: RoutePalette,
-    isDark: Boolean,
-    onClear: () -> Unit,
-) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        tonalElevation = 6.dp,
-        shadowElevation = 4.dp,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-        ) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                for (rId in routeIds.take(6)) {
-                    RouteBadge(
-                        routeId = rId,
-                        overlay = overlay,
-                        palette = palette,
-                    )
-                }
-            }
-            IconButton(onClick = onClear) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = stringResource(R.string.action_clear_focus),
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun HighlightFocusChip(
-    text: String,
-    isLate: Boolean,
-    onClear: () -> Unit,
-) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        tonalElevation = 6.dp,
-        shadowElevation = 4.dp,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(9.dp)
-                    .clip(CircleShape)
-                    .background(if (isLate) Color(0xFFDC2626) else Color(0xFF2563EB)),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-            )
-            IconButton(onClick = onClear) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = stringResource(R.string.action_clear_focus),
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-    }
-}
-
 @Composable
 private fun StatusPill(
     text: String,
@@ -1871,146 +1740,6 @@ private fun FleetMetric(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-@Composable
-private fun FocusChip(
-    routeId: String,
-    focus: MapFocus,
-    overlay: MapOverlay?,
-    isAlerted: Boolean,
-    palette: RoutePalette,
-    isDark: Boolean,
-    onSelectDirectionAndHeadsign: (directionId: Int?, headsign: String?) -> Unit,
-    onClear: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var menuExpanded by remember { mutableStateOf(false) }
-    val variants = overlay?.network?.variantsOf(routeId).orEmpty()
-    val patterns = overlay?.network?.patternsOf(routeId).orEmpty()
-    val routeInfo = overlay?.routes?.get(routeId)
-
-    val currentDirectionLabel = when {
-        focus.headsign != null -> focus.headsign.prettyHeadsign()
-        focus.direction != null -> variants.firstOrNull { it.direction == focus.direction }?.directionName
-            ?.takeIf { it.isNotBlank() }?.let { localizedDirectionName(it) }
-            ?: routeInfo?.longName.orEmpty()
-        else -> routeInfo?.longName?.ifBlank { stringResource(R.string.focus_all_directions) }
-            ?: stringResource(R.string.focus_all_directions)
-    }
-
-    Column(
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = modifier,
-    ) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            tonalElevation = 6.dp,
-            shadowElevation = 4.dp,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-            ) {
-                RouteBadge(
-                    routeId = routeId,
-                    overlay = overlay,
-                    palette = palette,
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { menuExpanded = true }
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = currentDirectionLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Icon(
-                        imageVector = Icons.Default.ArrowDropDown,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(text = stringResource(R.string.focus_all_directions)) },
-                        onClick = {
-                            menuExpanded = false
-                            onSelectDirectionAndHeadsign(null, null)
-                        },
-                    )
-                    for (variant in variants) {
-                        val dirTitle = variant.directionName.takeIf { it.isNotBlank() }
-                            ?.let { localizedDirectionName(it) }
-                            ?: variant.headsigns.firstOrNull()?.prettyHeadsign()
-                            ?: stringResource(R.string.direction_fallback, variant.direction)
-                        DropdownMenuItem(
-                            text = { Text(text = dirTitle, fontWeight = FontWeight.SemiBold) },
-                            onClick = {
-                                menuExpanded = false
-                                onSelectDirectionAndHeadsign(variant.direction, null)
-                            },
-                        )
-                        val dirPatterns = patterns.filter { it.direction == variant.direction }
-                        if (dirPatterns.size >= 2) {
-                            for (pat in dirPatterns) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = "   \u2022 ${pat.headsign.prettyHeadsign()}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                        )
-                                    },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onSelectDirectionAndHeadsign(variant.direction, pat.headsign)
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-
-                IconButton(
-                    onClick = onClear,
-                    modifier = Modifier.size(28.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = stringResource(R.string.action_clear_focus),
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
-        }
-
-        if (isAlerted) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                tonalElevation = 4.dp,
-            ) {
-                Text(
-                    text = stringResource(R.string.focus_detour_dashed_note),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                )
-            }
-        }
     }
 }
 

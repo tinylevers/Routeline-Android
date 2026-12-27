@@ -21,6 +21,16 @@ enum class FocusStyle {
     DIM,
 }
 
+/** A focus that is more than a set of routes. */
+sealed interface FocusLabel {
+    data class Delays(val late: Boolean, val early: Boolean) : FocusLabel
+
+    data class Alert(val header: String) : FocusLabel
+}
+
+/** The screen a focus was started from. */
+enum class FocusReturn { SERVICE_INFO, ROUTES }
+
 /** Current route, direction, pattern, or delay-filtered focus applied to the map. */
 data class MapFocus(
     val routes: Set<String> = emptySet(),
@@ -29,6 +39,12 @@ data class MapFocus(
     val headsignStops: Set<String> = emptySet(),
     val fromBus: Boolean = false,
     val highlightedBuses: Map<String, BusHighlight> = emptyMap(),
+    /** What is being shown, when it is not just routes. */
+    val label: FocusLabel? = null,
+    /** Stops ringed in addition to the routes, such as the ones an alert names. */
+    val highlightedStops: Set<String> = emptySet(),
+    /** Where "Back" goes, when the focus was started somewhere that covers the map. */
+    val returnTo: FocusReturn? = null,
 ) {
     val isActive: Boolean
         get() = routes.isNotEmpty() || highlightedBuses.isNotEmpty()

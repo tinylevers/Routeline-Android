@@ -387,7 +387,7 @@ private fun Count(value: Int, color: Color) {
     Text(value.toString(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = color)
 }
 
-private fun directionArrow(directionName: String): ImageVector = when (directionName.lowercase()) {
+internal fun directionArrow(directionName: String): ImageVector = when (directionName.lowercase()) {
     "westbound" -> Icons.AutoMirrored.Filled.ArrowBack
     "northbound" -> Icons.Default.ArrowUpward
     "southbound" -> Icons.Default.ArrowDownward
@@ -396,7 +396,7 @@ private fun directionArrow(directionName: String): ImageVector = when (direction
 
 /** "Westbound to Airport, Epic Campus" for the direction of a route. */
 @Composable
-private fun directionTitle(variant: RouteVariant): String {
+internal fun directionTitle(variant: RouteVariant): String {
     val places = variant.headsigns.map { it.prettyHeadsign() }.joinToString(", ")
     val name = variant.directionName.takeIf { it.isNotBlank() }?.let { localizedDirectionName(it) }
     return when {

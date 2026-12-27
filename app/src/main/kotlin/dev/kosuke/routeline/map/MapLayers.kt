@@ -21,6 +21,7 @@ import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.PropertyValue
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
@@ -363,37 +364,32 @@ class MapLayers(
             ),
         )
 
+        // The first and last stop of the route in focus, in colours the lateness numbers and alerts do not use.
         style.addLayer(
             CircleLayer(LAYER_TERMINAL_START, SRC_TERMINALS)
-                .withFilter(Expression.eq(Expression.get("kind"), Expression.literal("start")))
-                .withProperties(
-                    PropertyFactory.circleColor("#16A34A"),
-                    PropertyFactory.circleStrokeColor("#FFFFFF"),
-                    PropertyFactory.circleStrokeWidth(2.2f),
-                    PropertyFactory.circleRadius(6.5f),
-                ),
+                .withFilter(Expression.eq(Expression.get("start"), Expression.literal(true)))
+                .withProperties(*terminalRing(1f, TERMINAL_START_COLOR)),
         )
         style.addLayer(
             CircleLayer(LAYER_TERMINAL_END, SRC_TERMINALS)
-                .withFilter(Expression.eq(Expression.get("kind"), Expression.literal("end")))
-                .withProperties(
-                    PropertyFactory.circleColor("#DC2626"),
-                    PropertyFactory.circleStrokeColor("#FFFFFF"),
-                    PropertyFactory.circleStrokeWidth(2.2f),
-                    PropertyFactory.circleRadius(6.5f),
-                ),
+                .withFilter(Expression.eq(Expression.get("end"), Expression.literal(true)))
+                .withProperties(*terminalRing(0.72f, "#000000")),
         )
         style.addLayer(
-            SymbolLayer(LAYER_TERMINAL_LABELS, SRC_TERMINALS).withProperties(
-                PropertyFactory.textField(Expression.get("name")),
-                PropertyFactory.textFont(arrayOf("Noto Sans Medium")),
-                PropertyFactory.textSize(11.5f),
-                PropertyFactory.textOffset(arrayOf(0f, 1.2f)),
-                PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
-                PropertyFactory.textColor("#0F172A"),
-                PropertyFactory.textHaloColor("#FFFFFF"),
-                PropertyFactory.textHaloWidth(1.4f),
-            ),
+            SymbolLayer(LAYER_TERMINAL_LABELS, SRC_TERMINALS)
+                .withFilter(Expression.neq(Expression.get("label"), Expression.literal("")))
+                .withProperties(
+                    PropertyFactory.textField(Expression.get("label")),
+                    PropertyFactory.textFont(arrayOf("Noto Sans Medium")),
+                    PropertyFactory.textSize(12f),
+                    PropertyFactory.textOffset(arrayOf(0f, -1.4f)),
+                    PropertyFactory.textAnchor(Property.TEXT_ANCHOR_BOTTOM),
+                    PropertyFactory.textAllowOverlap(true),
+                    PropertyFactory.textIgnorePlacement(true),
+                    PropertyFactory.textColor("#0F172A"),
+                    PropertyFactory.textHaloColor("#FFFFFF"),
+                    PropertyFactory.textHaloWidth(1.8f),
+                ),
         )
 
         style.addLayer(
@@ -1020,6 +1016,9 @@ class MapLayers(
             PropertyFactory.textColor(RouteColors.toCssHex(theme.labelText)),
             PropertyFactory.textHaloColor(RouteColors.toCssHex(theme.labelHalo)),
         )
+        style.getLayerAs<CircleLayer>(LAYER_TERMINAL_END)?.setProperties(
+            PropertyFactory.circleStrokeColor(RouteColors.toCssHex(theme.stopStroke)),
+        )
         style.getLayerAs<SymbolLayer>(LAYER_TERMINAL_LABELS)?.setProperties(
             PropertyFactory.textColor(RouteColors.toCssHex(theme.labelText)),
             PropertyFactory.textHaloColor(RouteColors.toCssHex(theme.labelHalo)),
@@ -1038,6 +1037,7 @@ class MapLayers(
 
         val highlightIds = when {
             state.highlightedStopIds.isNotEmpty() -> state.highlightedStopIds
+            state.focus.highlightedStops.isNotEmpty() -> state.focus.highlightedStops
             state.focus.headsignStops.isNotEmpty() -> state.focus.headsignStops
             state.focus.routes.size == 1 -> overlay.network.stops(
                 route = state.focus.routes.first(),
@@ -1055,42 +1055,41 @@ class MapLayers(
         style.getSourceAs<GeoJsonSource>(SRC_HIGHLIGHT_STOPS)
             ?.setGeoJson(FeatureCollection.fromFeatures(highlightFeatures))
 
-        // Terminals for focused route pattern
-        val terminalFeatures = ArrayList<Feature>()
-        if (state.focus.routes.size == 1) {
-            val rId = state.focus.routes.first()
-            val pattern = overlay.network.patternsOf(rId, state.focus.direction).firstOrNull {
-                state.focus.headsign == null || it.headsign == state.focus.headsign
-            }
-            if (pattern != null) {
-                overlay.stops[pattern.first]?.let { startStop ->
-                    safePoint(startStop.longitude, startStop.latitude)?.let { pt ->
-                        terminalFeatures.add(
-                            Feature.fromGeometry(pt).apply {
-                                addStringProperty("id", startStop.id)
-                                addStringProperty("name", startStop.name)
-                                addStringProperty("kind", "start")
-                            },
-                        )
-                    }
-                }
-                if (pattern.last.isNotEmpty() && pattern.last != pattern.first) {
-                    overlay.stops[pattern.last]?.let { endStop ->
-                        safePoint(endStop.longitude, endStop.latitude)?.let { pt ->
-                            terminalFeatures.add(
-                                Feature.fromGeometry(pt).apply {
-                                    addStringProperty("id", endStop.id)
-                                    addStringProperty("name", endStop.name)
-                                    addStringProperty("kind", "end")
-                                },
-                            )
-                        }
-                    }
-                }
+        setTerminals(state, overlay, style)
+    }
+
+    /**
+     * Rings the first and last stop of the route in focus (of one destination when one is chosen). A route with several
+     * destinations in a direction labels each end with the pattern that starts or ends there ("D1", "D2").
+     */
+    private fun setTerminals(state: MapState, overlay: MapOverlay, style: Style) {
+        val focus = state.focus
+        val starts = HashMap<String, MutableList<String>>()
+        val ends = HashMap<String, MutableList<String>>()
+        val routeId = focus.routes.singleOrNull()
+        if (routeId != null && focus.label == null && state.highlightedStopIds.isEmpty()) {
+            val patterns = overlay.network.patternsOf(routeId, focus.direction)
+                .filter { focus.headsign == null || it.headsign == focus.headsign }
+            val several = patterns.groupingBy { it.direction }.eachCount()
+            val name = overlay.routes[routeId]?.shortName ?: routeId
+            for (pattern in patterns) {
+                val label = if ((several[pattern.direction] ?: 0) > 1) pattern.number?.let { name + it }.orEmpty() else ""
+                if (pattern.first.isNotEmpty()) starts.getOrPut(pattern.first) { mutableListOf() }.add(label)
+                if (pattern.last.isNotEmpty()) ends.getOrPut(pattern.last) { mutableListOf() }.add(label)
             }
         }
-        style.getSourceAs<GeoJsonSource>(SRC_TERMINALS)
-            ?.setGeoJson(FeatureCollection.fromFeatures(terminalFeatures))
+        val features = (starts.keys + ends.keys).sorted().mapNotNull { stopId ->
+            val stop = overlay.stops[stopId] ?: return@mapNotNull null
+            val point = safePoint(stop.longitude, stop.latitude) ?: return@mapNotNull null
+            val labels = (starts[stopId].orEmpty() + ends[stopId].orEmpty()).filter { it.isNotEmpty() }.distinct().sorted()
+            Feature.fromGeometry(point).apply {
+                addStringProperty("id", stop.id)
+                addBooleanProperty("start", stopId in starts)
+                addBooleanProperty("end", stopId in ends)
+                addStringProperty("label", labels.joinToString(" "))
+            }
+        }
+        style.getSourceAs<GeoJsonSource>(SRC_TERMINALS)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
     fun updateBuses(
@@ -1337,6 +1336,22 @@ class MapLayers(
         return MapTap.Empty
     }
 
+    /** A hollow ring that grows with the zoom level. */
+    private fun terminalRing(scale: Float, color: String): Array<PropertyValue<*>> = arrayOf(
+        PropertyFactory.circleOpacity(0f),
+        PropertyFactory.circleStrokeColor(color),
+        PropertyFactory.circleStrokeWidth(3.5f),
+        PropertyFactory.circleRadius(
+            Expression.interpolate(
+                Expression.linear(),
+                Expression.zoom(),
+                Expression.stop(10, 6f * scale),
+                Expression.stop(14, 11f * scale),
+                Expression.stop(17, 15f * scale),
+            ),
+        ),
+    )
+
     private fun safePoint(lon: Double, lat: Double): Point? {
         if (!lon.isFinite() || !lat.isFinite()) return null
         if (lat < -90.0 || lat > 90.0 || lon < -180.0 || lon > 180.0) return null
@@ -1418,6 +1433,7 @@ class MapLayers(
         const val SRC_SELECTED_STOP = "selected-stop-src"
         const val SRC_HIGHLIGHT_STOPS = "highlight-stops-src"
         const val SRC_TERMINALS = "terminals-src"
+        const val TERMINAL_START_COLOR = "#AF52DE"
 
         const val LAYER_STOPS = "stops"
         const val LAYER_STOP_ARROWS = "stop-arrows"

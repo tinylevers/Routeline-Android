@@ -18,7 +18,7 @@
   <!-- Map & Top Controls -->
   <string name="action_refresh">Refresh live feeds</string>
   <string name="action_my_location">My location</string>
-  <string name="action_clear_focus">Clear route focus</string>
+  <string name="action_clear_focus">Show all routes</string>
   <string name="action_minimize">Minimize to dock</string>
   <string name="action_expand">Expand sheet</string>
   <string name="action_collapse">Collapse sheet</string>
@@ -75,10 +75,7 @@
   <string name="live_summary_dashed_ring_note">Dashed ring around a bus marker indicates its position is estimated along the route between GPS reports.</string>
   <string name="live_summary_offline_note">Device is offline. Showing offline map and scheduled timetable departures.</string>
   <string name="live_summary_refresh_now">Refresh now</string>
-  <string name="focus_all_directions">All directions</string>
-  <string name="focus_detour_dashed_note">Dashed route line indicates an active service alert or detour.</string>
-  <string name="focus_late_buses_count">Late buses (%1$d)</string>
-  <string name="focus_early_buses_count">Early buses (%1$d)</string>
+  <string name="focus_detour_dashed_note">Dashed line: the route has an alert. The city does not publish which streets a detour uses; see the details link.</string>
   <string name="route_chooser_title">Choose a route</string>
   <string name="feed_error_banner">City transit feed temporarily unavailable</string>
 
@@ -154,33 +151,27 @@
   <!-- Service Info Board -->
   <string name="info_title">Service info</string>
   <plurals name="info_buses_on_road">
-    <item quantity="one">%1$d bus on road</item>
-    <item quantity="other">%1$d buses on road</item>
+    <item quantity="one">bus on the road</item>
+    <item quantity="other">buses on the road</item>
   </plurals>
   <string name="info_tile_alerts">Alerts</string>
   <string name="info_tile_routes_late">Routes late</string>
   <string name="info_tile_buses_early">Buses early</string>
   <string name="info_my_stops">My stops</string>
-  <string name="info_my_stops_empty">Star a stop to see its next departures here.</string>
-  <string name="info_detours_alerts">Detours &amp; alerts</string>
-  <string name="info_upcoming_alerts">Upcoming alerts</string>
-  <string name="info_no_alerts">No active detours or alerts.</string>
+  <string name="info_detours_alerts">Detours and alerts</string>
+  <string name="info_upcoming_alerts">Coming up</string>
+  <string name="info_no_alerts">No service alerts</string>
   <string name="info_show_on_map">Show on map</string>
-  <string name="info_open_link">More info</string>
+  <string name="info_open_link">Detour details</string>
   <string name="info_delays_now">Delays right now</string>
-  <string name="info_no_delays">All measured buses are running near schedule.</string>
-  <string name="info_usual_p50">Usual %1$s</string>
-  <string name="info_cancellations">Cancellations &amp; skipped stops</string>
-  <plurals name="info_cancelled_count">
-    <item quantity="one">%1$d cancelled trip</item>
-    <item quantity="other">%1$d cancelled trips</item>
-  </plurals>
+  <string name="info_no_delays">No routes are running more than five minutes late.</string>
+  <string name="info_usual_p50">usually %1$s</string>
+  <string name="info_cancellations">Cancellations</string>
   <plurals name="info_skipped_count">
-    <item quantity="one">%1$d skipped stop</item>
-    <item quantity="other">%1$d skipped stops</item>
+    <item quantity="one">%1$d stop is being skipped by some trips</item>
+    <item quantity="other">%1$d stops are being skipped by some trips</item>
   </plurals>
-  <string name="info_silent_trips">Not reporting a position</string>
-  <string name="info_no_silent_trips">All scheduled trips in progress are reporting positions.</string>
+  <string name="info_silent_trips">Not reporting a position (%1$d)</string>
 
   <!-- Routes Sheet & Search Sheet -->
   <string name="routes_title">Routes</string>
@@ -627,4 +618,29 @@
   <string name="routes_only_trips">only %1$d trips today</string>
   <string name="search_empty_hint">Search by stop name or stop number.</string>
   <string name="search_no_results_for">No results for “%1$s”</string>
+  <string name="info_updated">Updated %1$d s ago</string>
+  <string name="info_to">To %1$s</string>
+  <string name="info_no_buses_soon">No buses soon</string>
+  <string name="info_no_buses_reporting">No buses are reporting.</string>
+  <string name="info_not_on_route">Not on a route</string>
+  <string name="info_no_prediction">No prediction</string>
+  <plurals name="info_late_buses">
+    <item quantity="one">%1$d bus more than 5 min late</item>
+    <item quantity="other">%1$d buses more than 5 min late</item>
+  </plurals>
+  <plurals name="info_early_buses">
+    <item quantity="one">%1$d bus more than 2 min early</item>
+    <item quantity="other">%1$d buses more than 2 min early</item>
+  </plurals>
+  <string name="info_no_cancellations">No cancelled trips or skipped stops reported</string>
+  <string name="info_cancelled">Cancelled</string>
+  <string name="info_silent_more">and %1$d more</string>
+  <string name="focus_all_destinations">All destinations</string>
+  <string name="focus_late_buses">Late buses</string>
+  <string name="focus_early_buses">Early buses</string>
+  <string name="focus_late_and_early">Late and early buses</string>
+  <string name="focus_showing_routes">Showing only these routes</string>
+  <string name="focus_first_stop">First stop</string>
+  <string name="focus_last_stop">Last stop</string>
+  <string name="focus_choose">Choose a direction or destination</string>
 </resources>

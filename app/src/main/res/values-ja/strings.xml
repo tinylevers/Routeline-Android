@@ -18,7 +18,7 @@
   <!-- Map & Top Controls -->
   <string name="action_refresh">リアルタイム情報を更新</string>
   <string name="action_my_location">現在地</string>
-  <string name="action_clear_focus">路線フォーカスを解除</string>
+  <string name="action_clear_focus">すべての路線を表示</string>
   <string name="action_minimize">ドックに最小化</string>
   <string name="action_expand">シートを拡大</string>
   <string name="action_collapse">シートを縮小</string>
@@ -74,10 +74,7 @@
   <string name="live_summary_dashed_ring_note">バスアイコン周囲の破線リングは，GPS更新間のルート上に沿った推定位置を示します．</string>
   <string name="live_summary_offline_note">オフラインです．オフライン地図と時刻表の予定時刻を表示しています．</string>
   <string name="live_summary_refresh_now">今すぐ更新</string>
-  <string name="focus_all_directions">すべての方向</string>
-  <string name="focus_detour_dashed_note">破線のルートは運行情報または迂回があることを示します．</string>
-  <string name="focus_late_buses_count">遅延バス (%1$d)</string>
-  <string name="focus_early_buses_count">早発バス (%1$d)</string>
+  <string name="focus_detour_dashed_note">破線は，その路線に警報が出ていることを表します．迂回がどの道を通るかは市が公開していないため，地図では示せません（詳細リンクをご覧ください）．</string>
   <string name="route_chooser_title">路線を選択</string>
   <string name="feed_error_banner">リアルタイム配信サーバーに一時的に接続できません</string>
 
@@ -151,30 +148,25 @@
   <!-- Service Info Board -->
   <string name="info_title">運行状況</string>
   <plurals name="info_buses_on_road">
-    <item quantity="other">運行中のバス %1$d台</item>
+    <item quantity="other">台が運行中</item>
   </plurals>
   <string name="info_tile_alerts">運行情報</string>
   <string name="info_tile_routes_late">遅れの路線</string>
   <string name="info_tile_buses_early">早いバス</string>
   <string name="info_my_stops">マイバス停</string>
-  <string name="info_my_stops_empty">停留所に星を付けると次の発車時刻がここに表示されます．</string>
-  <string name="info_detours_alerts">迂回・運行情報</string>
-  <string name="info_upcoming_alerts">今後の運行情報</string>
-  <string name="info_no_alerts">現在，迂回や運行情報はありません．</string>
+  <string name="info_detours_alerts">迂回と警報</string>
+  <string name="info_upcoming_alerts">今後の予定</string>
+  <string name="info_no_alerts">運行情報はありません</string>
   <string name="info_show_on_map">地図で見る</string>
-  <string name="info_open_link">詳細を見る</string>
+  <string name="info_open_link">迂回の詳細</string>
   <string name="info_delays_now">現在の遅れ</string>
-  <string name="info_no_delays">計測されたすべてのバスはほぼ定刻通りに運行中です．</string>
-  <string name="info_usual_p50">普段 %1$s</string>
-  <string name="info_cancellations">運休・通過停留所</string>
-  <plurals name="info_cancelled_count">
-    <item quantity="other">運休便 %1$d件</item>
-  </plurals>
+  <string name="info_no_delays">5分以上遅れている路線はありません．</string>
+  <string name="info_usual_p50">普段は %1$s</string>
+  <string name="info_cancellations">運休</string>
   <plurals name="info_skipped_count">
-    <item quantity="other">通過停留所 %1$d件</item>
+    <item quantity="other">一部の便が %1$d か所のバス停を通過しています</item>
   </plurals>
-  <string name="info_silent_trips">位置情報未送信の便</string>
-  <string name="info_no_silent_trips">運行時間帯のすべての便が位置情報を送信しています．</string>
+  <string name="info_silent_trips">位置を送信していない便（%1$d）</string>
 
   <!-- Routes Sheet & Search Sheet -->
   <string name="routes_title">路線一覧</string>
@@ -616,4 +608,27 @@
   <string name="routes_only_trips">本日は%1$d便のみ</string>
   <string name="search_empty_hint">バス停名または番号で検索できます．</string>
   <string name="search_no_results_for">“%1$s”の検索結果はありません</string>
+  <string name="info_updated">%1$d秒前に更新</string>
+  <string name="info_to">%1$s 行き</string>
+  <string name="info_no_buses_soon">まもなく来るバスはありません</string>
+  <string name="info_no_buses_reporting">位置を送信しているバスがありません．</string>
+  <string name="info_not_on_route">路線に割り当てなし</string>
+  <string name="info_no_prediction">予測なし</string>
+  <plurals name="info_late_buses">
+    <item quantity="other">%1$d台が5分以上遅れ</item>
+  </plurals>
+  <plurals name="info_early_buses">
+    <item quantity="other">%1$d台が2分以上早着</item>
+  </plurals>
+  <string name="info_no_cancellations">運休・通過のバス停の報告はありません</string>
+  <string name="info_cancelled">運休</string>
+  <string name="info_silent_more">ほか %1$d件</string>
+  <string name="focus_all_destinations">すべての行き先</string>
+  <string name="focus_late_buses">遅れているバス</string>
+  <string name="focus_early_buses">早く走っているバス</string>
+  <string name="focus_late_and_early">遅れ・早着のバス</string>
+  <string name="focus_showing_routes">選んだ路線だけを表示中</string>
+  <string name="focus_first_stop">始発</string>
+  <string name="focus_last_stop">終点</string>
+  <string name="focus_choose">方向や行き先を選びます</string>
 </resources>

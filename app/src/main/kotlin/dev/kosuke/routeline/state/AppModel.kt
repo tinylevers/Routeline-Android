@@ -67,6 +67,8 @@ import dev.kosuke.routeline.map.IdleMark
 import dev.kosuke.routeline.map.JourneyLine
 import dev.kosuke.routeline.map.JourneyPin
 import dev.kosuke.routeline.map.JourneyPinKind
+import dev.kosuke.routeline.map.FocusLabel
+import dev.kosuke.routeline.map.FocusReturn
 import dev.kosuke.routeline.map.MapFocus
 import dev.kosuke.routeline.map.MapOverlay
 import dev.kosuke.routeline.map.MapOverlayData
@@ -1683,6 +1685,7 @@ class AppModel(
         directionId: Int? = null,
         headsign: String? = null,
         fit: Boolean = true,
+        returnTo: FocusReturn? = null,
     ) {
         val state = _uiState.value
         val overlay = state.overlay ?: return
@@ -1698,6 +1701,7 @@ class AppModel(
             headsign = matchedPattern?.headsign,
             headsignStops = matchedPattern?.stops?.toSet().orEmpty(),
             fromBus = false,
+            returnTo = returnTo,
         )
         val coords = overlay.coordinates(
             route = routeId,
@@ -1991,100 +1995,75 @@ class AppModel(
         _uiState.update { it.copy(droppedPin = coordinate) }
     }
 
-    fun focusLateBuses(routeId: String? = null, closeModeToMap: Boolean = true) {
+    /** Rings the buses that are running late or early, on all routes or one, and hides the others. */
+    fun showDelays(routeId: String?, late: Boolean, early: Boolean, returnTo: FocusReturn?) {
         val state = _uiState.value
-        val routes = state.serviceStatus?.routes.orEmpty().filter { routeId == null || it.routeId == routeId }
-        val lateIds = routes.flatMap { it.lateVehicleIds }.distinct()
-        val affectedRoutes = if (routeId != null) {
-            setOf(routeId)
-        } else {
-            routes.filter { it.lateVehicleIds.isNotEmpty() }.map { it.routeId }.toSet()
+        val buses = LinkedHashMap<String, BusHighlight>()
+        for (row in state.serviceStatus?.routes.orEmpty()) {
+            if (routeId != null && row.routeId != routeId) continue
+            if (late) row.lateVehicleIds.forEach { buses[it] = BusHighlight.LATE }
+            if (early) row.earlyVehicleIds.forEach { buses[it] = BusHighlight.EARLY }
         }
-        if (lateIds.isEmpty() && routeId == null) return
-
-        val coords = state.vehicles.filter { it.id in lateIds }.map { Coordinate(it.latitude, it.longitude) }
-            .ifEmpty {
-                routeId?.let { state.overlay?.coordinates(it) }.orEmpty()
-            }
-        val focus = MapFocus(
-            routes = affectedRoutes,
-            highlightedBuses = lateIds.associateWith { BusHighlight.LATE },
+        if (buses.isEmpty()) {
+            if (routeId != null) focusRoute(routeId, returnTo = returnTo)
+            return
+        }
+        val shown = state.vehicles.filter { it.id in buses }
+        val routes = shown.mapTo(LinkedHashSet()) { it.routeId }.filterTo(LinkedHashSet()) { it.isNotEmpty() }
+        if (routes.isEmpty()) return
+        showFocus(
+            MapFocus(
+                routes = routes,
+                highlightedBuses = buses,
+                label = FocusLabel.Delays(late, early),
+                returnTo = returnTo,
+            ),
+            shown.map { Coordinate(it.latitude, it.longitude) },
         )
-        val camReq = if (coords.isNotEmpty()) {
-            CameraRequest.FitBounds(
-                id = cameraReqCounter.getAndIncrement(),
-                coordinates = coords,
-                bottomInsetDp = 80.0,
-            )
+    }
+
+    /** "Show on map" for an alert: its routes, and the stops its text names, ringed. */
+    fun focusAlert(alert: ServiceAlert, returnTo: FocusReturn?) {
+        val overlay = _uiState.value.overlay ?: return
+        val routes = alert.routeIds.filterTo(LinkedHashSet()) { it in overlay.routes }
+        if (routes.isEmpty()) return
+        val codes = overlay.data.stops.filter { it.code.isNotEmpty() }.associateBy { it.code }
+        val stops = LinkedHashSet(alert.stopIds.filter { it in overlay.stops })
+        StopCodes.find(alert.header + " " + alert.detail).forEach { code -> codes[code]?.let { stops.add(it.id) } }
+        showFocus(
+            MapFocus(routes = routes, highlightedStops = stops, label = FocusLabel.Alert(alert.header), returnTo = returnTo),
+            routes.flatMap { overlay.coordinates(it) },
+        )
+    }
+
+    /** Puts a focus on the map, in front of whatever was covering it. */
+    private fun showFocus(focus: MapFocus, coordinates: List<Coordinate>) {
+        val camera = if (coordinates.isEmpty()) {
+            null
         } else {
-            state.cameraRequest
+            CameraRequest.FitBounds(id = cameraReqCounter.getAndIncrement(), coordinates = coordinates, bottomInsetDp = 80.0)
         }
-        _uiState.update { cur ->
-            cur.copy(
+        _uiState.update {
+            it.copy(
                 focus = focus,
-                appMode = if (closeModeToMap && cur.appMode == AppMode.INFO) AppMode.MAP else cur.appMode,
-                cameraRequest = camReq,
-            )
+                activeSheet = null,
+                appMode = AppMode.MAP,
+                routeChooserCandidates = emptyList(),
+                cameraRequest = camera ?: it.cameraRequest,
+            ).withSyncedShownJourney()
         }
         recomputeFleetCounts()
     }
 
-    fun focusEarlyBuses(closeModeToMap: Boolean = true) {
-        val state = _uiState.value
-        val routes = state.serviceStatus?.routes.orEmpty()
-        val earlyIds = routes.flatMap { it.earlyVehicleIds }.distinct()
-        if (earlyIds.isEmpty()) return
-        val affectedRoutes = routes.filter { it.earlyVehicleIds.isNotEmpty() }.map { it.routeId }.toSet()
-        val coords = state.vehicles.filter { it.id in earlyIds }.map { Coordinate(it.latitude, it.longitude) }
-        val focus = MapFocus(
-            routes = affectedRoutes,
-            highlightedBuses = earlyIds.associateWith { BusHighlight.EARLY },
-        )
-        val camReq = if (coords.isNotEmpty()) {
-            CameraRequest.FitBounds(
-                id = cameraReqCounter.getAndIncrement(),
-                coordinates = coords,
-                bottomInsetDp = 80.0,
-            )
-        } else {
-            state.cameraRequest
+    /** Lets go of the focus and goes back to where it was started. */
+    fun returnFromFocus() {
+        val target = _uiState.value.focus.returnTo
+        clearFocus()
+        when (target) {
+            FocusReturn.SERVICE_INFO -> setAppMode(AppMode.INFO)
+            FocusReturn.ROUTES -> setShowRoutesSheet(true)
+            null -> Unit
         }
-        _uiState.update { cur ->
-            cur.copy(
-                focus = focus,
-                appMode = if (closeModeToMap && cur.appMode == AppMode.INFO) AppMode.MAP else cur.appMode,
-                cameraRequest = camReq,
-            )
-        }
-        recomputeFleetCounts()
-    }
-
-    fun focusAlertOnMap(alert: ServiceAlert, closeModeToMap: Boolean = true) {
-        val state = _uiState.value
-        val overlay = state.overlay ?: return
-        val routes = alert.routeIds.filter { it in overlay.routes }.toSet()
-        val coords = if (routes.isNotEmpty()) {
-            routes.flatMap { overlay.coordinates(it) }
-        } else {
-            alert.stopIds.mapNotNull { overlay.stops[it] }.map { Coordinate(it.latitude, it.longitude) }
-        }
-        val camReq = if (coords.isNotEmpty()) {
-            CameraRequest.FitBounds(
-                id = cameraReqCounter.getAndIncrement(),
-                coordinates = coords,
-                bottomInsetDp = 80.0,
-            )
-        } else {
-            state.cameraRequest
-        }
-        _uiState.update { cur ->
-            cur.copy(
-                focus = MapFocus(routes = routes),
-                appMode = if (closeModeToMap && cur.appMode == AppMode.INFO) AppMode.MAP else cur.appMode,
-                cameraRequest = camReq,
-            )
-        }
-        recomputeFleetCounts()
     }
 
     // --- Trip Planner Operations ---
