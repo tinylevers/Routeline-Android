@@ -213,6 +213,9 @@ data class SavedTrip(
     @Serializable(with = ReferenceDateSerializer::class)
     val date: Instant = Instant.now(),
 ) {
+    val usesMyLocation: Boolean
+        get() = from.isMyLocation || to.isMyLocation || vias.any { it.end.isMyLocation }
+
     fun matches(
         from: StoredEnd,
         to: StoredEnd,

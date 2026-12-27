@@ -2362,19 +2362,21 @@ class AppModel(
 
     fun openJourneyDetail(journey: Journey, fromLabel: String, toLabel: String) {
         val docked = DockedJourney(journey, fromLabel, toLabel)
+        // The steps cover the lower half of a phone: fit the journey into the map left above them.
+        val camera = journeyCamera(journey, bottomInsetDp = 340.0, isWide = false)
         _uiState.update {
             it.copy(
                 activeSheet = ActiveSheet.Journey(journey, fromLabel, toLabel),
                 dockedJourney = null,
                 shownJourney = docked,
+                cameraRequest = camera ?: it.cameraRequest,
             )
         }
     }
 
-    fun showJourneyOnMap(journey: Journey, fromLabel: String, toLabel: String, isWide: Boolean) {
-        val state = _uiState.value
-        val schedule = state.schedule
-        val coords = if (schedule != null) {
+    private fun journeyCamera(journey: Journey, bottomInsetDp: Double, isWide: Boolean): CameraRequest? {
+        val schedule = _uiState.value.schedule
+        val coordinates = if (schedule != null) {
             journey.polylines(schedule).flatMap { it.coordinates }
         } else {
             journey.legs.flatMap { leg ->
@@ -2384,17 +2386,19 @@ class AppModel(
                 }
             }
         }
+        if (coordinates.isEmpty()) return null
+        return CameraRequest.FitBounds(
+            id = cameraReqCounter.getAndIncrement(),
+            coordinates = coordinates,
+            bottomInsetDp = bottomInsetDp,
+            wide = isWide,
+        )
+    }
+
+    fun showJourneyOnMap(journey: Journey, fromLabel: String, toLabel: String, isWide: Boolean) {
         val docked = DockedJourney(journey, fromLabel, toLabel)
-        val camReq = if (coords.isNotEmpty()) {
-            CameraRequest.FitBounds(
-                id = cameraReqCounter.getAndIncrement(),
-                coordinates = coords,
-                bottomInsetDp = if (isWide) 60.0 else 120.0,
-                wide = isWide,
-            )
-        } else {
-            state.cameraRequest
-        }
+        val camReq = journeyCamera(journey, bottomInsetDp = if (isWide) 60.0 else 120.0, isWide = isWide)
+            ?: _uiState.value.cameraRequest
         _uiState.update { cur ->
             cur.copy(
                 shownJourney = docked,

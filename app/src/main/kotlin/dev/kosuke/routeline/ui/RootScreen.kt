@@ -1273,7 +1273,8 @@ private fun PlanScreenHost(
                 uiState.planTo?.let { model.preferencesStore.toggleSavedTrip(uiState.planFrom, it, uiState.planVias) }
             },
             openTrip = { trip ->
-                onRequestLocationPermission()
+                // Only a trip that starts or ends where the rider is needs a position.
+                if (trip.usesMyLocation) onRequestLocationPermission()
                 model.openSavedTrip(trip)
             },
             search = model::runPlanSearch,
@@ -1565,7 +1566,7 @@ private fun ActiveSheetContent(
 }
 
 @Composable
-private fun ResponsiveModalDialog(
+internal fun ResponsiveModalDialog(
     onDismiss: () -> Unit,
     content: @Composable () -> Unit,
 ) {

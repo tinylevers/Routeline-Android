@@ -28,7 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,8 +46,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import dev.kosuke.routeline.R
 import dev.kosuke.routeline.core.Coordinate
 import dev.kosuke.routeline.core.PlanPoint
@@ -98,123 +95,121 @@ internal fun PlacePickerDialog(
         searched = true
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(modifier = Modifier.fillMaxSize()) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                SettingsPageBar(title, onClose = onDismiss)
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    singleLine = true,
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = if (query.isNotEmpty()) {
-                        {
-                            IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.action_clear))
-                            }
+    ResponsiveModalDialog(onDismiss = onDismiss) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            SettingsPageBar(title, onClose = onDismiss)
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = if (query.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.action_clear))
                         }
-                    } else {
-                        null
-                    },
-                    placeholder = { Text(stringResource(R.string.plan_picker_search_hint)) },
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Search),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                )
+                    }
+                } else {
+                    null
+                },
+                placeholder = { Text(stringResource(R.string.plan_picker_search_hint)) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Search),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            )
 
-                LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                    fun header(key: String, text: Int) {
-                        item(key = key) {
-                            Text(
-                                text = stringResource(text),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 14.dp, bottom = 4.dp).semantics { heading() },
+            LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                fun header(key: String, text: Int) {
+                    item(key = key) {
+                        Text(
+                            text = stringResource(text),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 14.dp, bottom = 4.dp).semantics { heading() },
+                        )
+                    }
+                }
+                fun stopRows(keyPrefix: String, stops: List<MapOverlayData.StopInfo>) {
+                    items(stops, key = { "$keyPrefix-${it.id}" }) { stop ->
+                        SaveablePlace(stop.toPlanPoint(), onSavePlace) { openMenu ->
+                            StopListRow(
+                                stop = stop,
+                                overlay = overlay ?: return@SaveablePlace,
+                                preferences = preferences,
+                                onClick = { onPick(PlaceChoice.Point(stop.toPlanPoint())) },
+                                onLongClick = openMenu,
+                                onLongClickLabel = stringResource(R.string.plan_picker_save_place),
+                            )
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    }
+                }
+
+                if (trimmed.isEmpty()) {
+                    if (allowsMyLocation) {
+                        item(key = "my-location") {
+                            PlaceRow(Icons.Default.MyLocation, stringResource(R.string.plan_my_location)) {
+                                onRequestLocationPermission()
+                                onPick(PlaceChoice.MyLocation)
+                            }
+                            if (locationDenied) SheetNote(stringResource(R.string.plan_location_denied))
+                        }
+                    }
+                    // Home and work first, then the other places by name.
+                    val saved = preferences.savedPlaces.sortedWith(compareBy({ it.kind == PlaceKind.OTHER }, { it.name }))
+                    if (saved.isNotEmpty()) {
+                        header("saved", R.string.plan_picker_saved_places)
+                        items(saved, key = { "saved-${it.id}" }) { place ->
+                            PlaceRow(place.kind.icon(), place.name) { onPick(PlaceChoice.Point(place.toPlanPoint())) }
+                        }
+                    }
+                    val favorites = preferences.favoriteStops.mapNotNull { overlay?.stops?.get(it) }
+                    if (favorites.isNotEmpty()) {
+                        header("favorites", R.string.settings_favorite_stops)
+                        stopRows("favorite", favorites)
+                    }
+                    val recents = preferences.recentStops.filterNot { it in preferences.favoriteStops }
+                        .mapNotNull { overlay?.stops?.get(it) }
+                    if (recents.isNotEmpty()) {
+                        header("recents", R.string.plan_picker_recent)
+                        stopRows("recent", recents)
+                    }
+                    if (favorites.isEmpty() && recents.isEmpty()) {
+                        item(key = "hint") { SheetNote(stringResource(R.string.plan_picker_empty_hint)) }
+                    }
+                } else {
+                    val stops = overlay?.data?.stops.orEmpty()
+                        .filter { it.name.contains(trimmed, ignoreCase = true) || it.code.startsWith(trimmed) }
+                        .sortedWith(compareBy({ it.name }, { it.code }))
+                        .take(STOP_RESULTS)
+                    if (stops.isNotEmpty()) {
+                        header("stops", R.string.plan_picker_stops)
+                        stopRows("stop", stops)
+                    }
+                    header("places", R.string.plan_picker_geocoder_places)
+                    if (places.isEmpty()) {
+                        item(key = "places-status") {
+                            SheetNote(
+                                stringResource(
+                                    when {
+                                        !isOnline -> R.string.plan_picker_needs_connection
+                                        searched -> R.string.plan_picker_no_places
+                                        else -> R.string.plan_picker_searching
+                                    },
+                                ),
                             )
                         }
                     }
-                    fun stopRows(keyPrefix: String, stops: List<MapOverlayData.StopInfo>) {
-                        items(stops, key = { "$keyPrefix-${it.id}" }) { stop ->
-                            SaveablePlace(stop.toPlanPoint(), onSavePlace) { openMenu ->
-                                StopListRow(
-                                    stop = stop,
-                                    overlay = overlay ?: return@SaveablePlace,
-                                    preferences = preferences,
-                                    onClick = { onPick(PlaceChoice.Point(stop.toPlanPoint())) },
-                                    onLongClick = openMenu,
-                                    onLongClickLabel = stringResource(R.string.plan_picker_save_place),
-                                )
+                    items(places.size, key = { "place-$it-${places[it].name}" }) { index ->
+                        val point = places[index]
+                        SaveablePlace(point, onSavePlace) { openMenu ->
+                            PlaceRow(Icons.Default.Place, point.name, onLongClick = openMenu) {
+                                onPick(PlaceChoice.Point(point))
                             }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                         }
                     }
-
-                    if (trimmed.isEmpty()) {
-                        if (allowsMyLocation) {
-                            item(key = "my-location") {
-                                PlaceRow(Icons.Default.MyLocation, stringResource(R.string.plan_my_location)) {
-                                    onRequestLocationPermission()
-                                    onPick(PlaceChoice.MyLocation)
-                                }
-                                if (locationDenied) SheetNote(stringResource(R.string.plan_location_denied))
-                            }
-                        }
-                        // Home and work first, then the other places by name.
-                        val saved = preferences.savedPlaces.sortedWith(compareBy({ it.kind == PlaceKind.OTHER }, { it.name }))
-                        if (saved.isNotEmpty()) {
-                            header("saved", R.string.plan_picker_saved_places)
-                            items(saved, key = { "saved-${it.id}" }) { place ->
-                                PlaceRow(place.kind.icon(), place.name) { onPick(PlaceChoice.Point(place.toPlanPoint())) }
-                            }
-                        }
-                        val favorites = preferences.favoriteStops.mapNotNull { overlay?.stops?.get(it) }
-                        if (favorites.isNotEmpty()) {
-                            header("favorites", R.string.settings_favorite_stops)
-                            stopRows("favorite", favorites)
-                        }
-                        val recents = preferences.recentStops.filterNot { it in preferences.favoriteStops }
-                            .mapNotNull { overlay?.stops?.get(it) }
-                        if (recents.isNotEmpty()) {
-                            header("recents", R.string.plan_picker_recent)
-                            stopRows("recent", recents)
-                        }
-                        if (favorites.isEmpty() && recents.isEmpty()) {
-                            item(key = "hint") { SheetNote(stringResource(R.string.plan_picker_empty_hint)) }
-                        }
-                    } else {
-                        val stops = overlay?.data?.stops.orEmpty()
-                            .filter { it.name.contains(trimmed, ignoreCase = true) || it.code.startsWith(trimmed) }
-                            .sortedWith(compareBy({ it.name }, { it.code }))
-                            .take(STOP_RESULTS)
-                        if (stops.isNotEmpty()) {
-                            header("stops", R.string.plan_picker_stops)
-                            stopRows("stop", stops)
-                        }
-                        header("places", R.string.plan_picker_geocoder_places)
-                        if (places.isEmpty()) {
-                            item(key = "places-status") {
-                                SheetNote(
-                                    stringResource(
-                                        when {
-                                            !isOnline -> R.string.plan_picker_needs_connection
-                                            searched -> R.string.plan_picker_no_places
-                                            else -> R.string.plan_picker_searching
-                                        },
-                                    ),
-                                )
-                            }
-                        }
-                        items(places.size, key = { "place-$it-${places[it].name}" }) { index ->
-                            val point = places[index]
-                            SaveablePlace(point, onSavePlace) { openMenu ->
-                                PlaceRow(Icons.Default.Place, point.name, onLongClick = openMenu) {
-                                    onPick(PlaceChoice.Point(point))
-                                }
-                            }
-                        }
-                        // What is typed leaves the phone, so say where it goes.
-                        item(key = "places-source") { SheetNote(stringResource(R.string.plan_picker_source)) }
-                    }
+                    // What is typed leaves the phone, so say where it goes.
+                    item(key = "places-source") { SheetNote(stringResource(R.string.plan_picker_source)) }
                 }
             }
         }
