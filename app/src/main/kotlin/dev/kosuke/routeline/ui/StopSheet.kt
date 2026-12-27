@@ -63,6 +63,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -503,7 +504,6 @@ fun StopSheet(
 }
 
 /** Which way the stop faces, its number and how far it is, on one line or wrapped in a narrow panel. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StopDetailsLine(stop: MapOverlayData.StopInfo, boundText: String?, userLocation: Coordinate?) {
     val meters = userLocation?.let { Geometry.distance(it, Coordinate(stop.latitude, stop.longitude)) }
@@ -513,30 +513,48 @@ private fun StopDetailsLine(stop: MapOverlayData.StopInfo, boundText: String?, u
         distance,
     ).joinToString(" \u00B7 ")
 
-    // With large text the two parts are a line each, with no separator left hanging between them.
-    val stacked = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        maxItemsInEachRow = if (stacked) 1 else Int.MAX_VALUE,
+    // One line with a dot between the two when it fits; otherwise a line each, with no dot left hanging.
+    Layout(
         modifier = Modifier.semantics(mergeDescendants = true) {},
-    ) {
-        if (boundText != null) {
+        content = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = compassArrow(stop.facing),
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                )
-                Spacer(Modifier.width(3.dp))
-                Text(boundText, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                if (boundText != null) {
+                    Icon(
+                        imageVector = compassArrow(stop.facing),
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Text(boundText, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                }
             }
-        }
-        if (details.isNotEmpty()) {
             Text(
-                text = if (boundText != null && !stacked) "\u00B7 $details" else details,
+                text = "\u00B7",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Text(
+                text = details,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val (side, dot, rest) = measurables.map { it.measure(loose) }
+        val gap = 6.dp.roundToPx()
+        val both = side.width > 0 && details.isNotEmpty()
+        val oneLine = both && side.width + dot.width + rest.width + 2 * gap <= constraints.maxWidth
+        val width = if (oneLine) side.width + dot.width + rest.width + 2 * gap else maxOf(side.width, rest.width)
+        val height = if (oneLine) maxOf(side.height, rest.height) else side.height + rest.height
+        layout(width.coerceIn(constraints.minWidth, constraints.maxWidth), height) {
+            side.placeRelative(0, 0)
+            if (oneLine) {
+                dot.placeRelative(side.width + gap, 0)
+                rest.placeRelative(side.width + dot.width + 2 * gap, 0)
+            } else {
+                rest.placeRelative(0, side.height)
+            }
         }
     }
 }
