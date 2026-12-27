@@ -2,6 +2,9 @@ package dev.kosuke.routeline.map
 
 import android.graphics.PointF
 import android.os.SystemClock
+import android.view.Gravity
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -22,6 +25,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.kosuke.routeline.core.Coordinate
 import dev.kosuke.routeline.core.Schedule
+import java.time.Instant
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -36,10 +43,6 @@ import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
-import java.time.Instant
-import kotlin.math.cos
-import kotlin.math.pow
-import kotlin.math.roundToInt
 
 /** Camera animation command dispatched to [MapContainer]. */
 sealed class CameraRequest {
@@ -203,6 +206,16 @@ fun MapContainer(
         }
     }
 
+    // The map's credits sit above the navigation bar, and the logo to the right of the wide layout's panel.
+    val navigationBottom = WindowInsets.navigationBars.getBottom(LocalDensity.current)
+    LaunchedEffect(mapReady, navigationBottom, leadingInsetDp) {
+        val settings = holder.map?.uiSettings ?: return@LaunchedEffect
+        val side = (12 * density).toInt()
+        val bottom = navigationBottom + (4 * density).toInt()
+        settings.setLogoMargins(side + (leadingInsetDp * density).toInt(), 0, 0, bottom)
+        settings.setAttributionMargins(0, 0, side, bottom)
+    }
+
     // Initialize MapLibreMap once
     LaunchedEffect(mapView) {
         mapView.getMapAsync { map ->
@@ -210,8 +223,9 @@ fun MapContainer(
             holder.map = map
             map.uiSettings.apply {
                 isCompassEnabled = true
-                isLogoEnabled = false
-                isAttributionEnabled = false
+                isLogoEnabled = true
+                isAttributionEnabled = true
+                attributionGravity = Gravity.BOTTOM or Gravity.END
                 isRotateGesturesEnabled = false
                 isTiltGesturesEnabled = false
             }

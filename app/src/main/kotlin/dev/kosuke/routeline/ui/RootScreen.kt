@@ -125,7 +125,6 @@ import dev.kosuke.routeline.support.prettyHeadsign
 import dev.kosuke.routeline.support.safeSecondsBetween
 import java.time.Instant
 import java.time.ZoneId
-import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -829,35 +828,13 @@ fun RootScreen(
         AlertDialog(
             onDismissRequest = { model.setDroppedPin(null) },
             title = { Text(pinLabel) },
-            text = {
-                Text(stringResource(R.string.dropped_pin_coords, pinCoord.latitude, pinCoord.longitude))
-            },
+            // One under another, as the choices of the iOS menu are.
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        model.startDirectionsTo(
-                            PlanPoint(
-                                name = "$pinLabel (${String.format(Locale.US, "%.4f, %.4f", pinCoord.latitude, pinCoord.longitude)})",
-                                coordinate = pinCoord,
-                            ),
-                        )
-                    },
-                ) {
-                    Text(stringResource(R.string.dropped_pin_to_here))
-                }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(
-                        onClick = {
-                            model.startDirectionsFrom(
-                                PlanPoint(
-                                    name = "$pinLabel (${String.format(Locale.US, "%.4f, %.4f", pinCoord.latitude, pinCoord.longitude)})",
-                                    coordinate = pinCoord,
-                                ),
-                            )
-                        },
-                    ) {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = { model.startDirectionsTo(PlanPoint(name = pinLabel, coordinate = pinCoord)) }) {
+                        Text(stringResource(R.string.dropped_pin_to_here))
+                    }
+                    TextButton(onClick = { model.startDirectionsFrom(PlanPoint(name = pinLabel, coordinate = pinCoord)) }) {
                         Text(stringResource(R.string.dropped_pin_from_here))
                     }
                     TextButton(onClick = { model.setDroppedPin(null) }) {

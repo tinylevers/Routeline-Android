@@ -36,7 +36,6 @@
 
   <!-- Dropped Pin Dialog -->
   <string name="dropped_pin_title">ドロップしたピン</string>
-  <string name="dropped_pin_coords">%1$.4f, %2$.4f</string>
   <string name="dropped_pin_to_here">ここへの経路</string>
   <string name="dropped_pin_from_here">ここからの経路</string>
 
