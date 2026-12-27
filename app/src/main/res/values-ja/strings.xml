@@ -20,6 +20,7 @@
   <string name="action_my_location">現在地</string>
   <string name="action_clear_focus">すべての路線を表示</string>
   <string name="action_minimize">ドックに最小化</string>
+  <string name="sheet_handle">シートのつまみ</string>
   <string name="action_expand">シートを拡大</string>
   <string name="action_collapse">シートを縮小</string>
   <string name="action_close">閉じる</string>

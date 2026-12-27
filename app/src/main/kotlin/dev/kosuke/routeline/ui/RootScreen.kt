@@ -82,6 +82,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -779,10 +780,12 @@ fun RootScreen(
                             .navigationBarsPadding(),
                     ) {
                         val dragThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
+                        val handleName = stringResource(R.string.sheet_handle)
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .semantics { contentDescription = handleName }
                                 .clickable(
                                     onClickLabel = stringResource(
                                         if (isSheetExpanded) R.string.action_collapse else R.string.action_expand,
