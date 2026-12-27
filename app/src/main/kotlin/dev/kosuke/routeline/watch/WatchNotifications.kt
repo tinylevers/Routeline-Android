@@ -67,13 +67,9 @@ object WatchNotificationText {
         val label = routeBadgeLabel(notice, routeName)
         val dest = notice.destination.prettyHeadsign()
         val atStop = stopName.trim().ifEmpty { notice.stopId }
-        val where = when {
-            dest.isEmpty() -> atStop
-            atStop.isEmpty() -> dest
-            else -> strings.get(R.string.notif_destination_at_stop, dest, atStop)
-        }
         val minutes = maxOf(1, abs(notice.minutes))
-        val moved = strings.get(R.string.notif_now_was, where, expectedClock, scheduledClock)
+        fun body(times: String): String = listOf(dest, times).filter { it.isNotEmpty() }.joinToString("\n")
+        val moved = body(strings.get(R.string.notif_due_timetable, atStop, expectedClock, scheduledClock))
         return when (notice.kind) {
             WatchNotice.Kind.LATE -> NotificationCopy(
                 title = strings.get(R.string.notif_late_title, label, minutes),
@@ -85,7 +81,7 @@ object WatchNotificationText {
             )
             WatchNotice.Kind.CANCELLED -> NotificationCopy(
                 title = strings.get(R.string.notif_cancelled_title, label),
-                body = "$scheduledClock $where".trim(),
+                body = body(strings.get(R.string.notif_timetable, atStop, scheduledClock)),
             )
         }
     }
@@ -121,7 +117,7 @@ object WatchNotificationText {
                 val title = event.headline.trim().ifEmpty { strings.get(R.string.notif_alert_title, safeRoute) }
                 val rawDetail = event.detail.trim()
                 val body = when {
-                    rawDetail.isEmpty() -> strings.get(R.string.notif_alert_body, safeRoute)
+                    rawDetail.isEmpty() -> strings.get(R.string.notif_alert_title, safeRoute)
                     rawDetail.length <= MAX_ALERT_BODY_LENGTH -> rawDetail
                     else -> rawDetail.take(MAX_ALERT_BODY_LENGTH - 1).trimEnd() + "\u2026"
                 }
@@ -211,7 +207,7 @@ class WatchNotifier(
             val fillHex = routeColors[event.routeId] ?: RouteColors.DEFAULT_HEX
 
             val builder = NotificationCompat.Builder(appContext, CHANNEL_WATCH)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(copy.title)
                 .setContentText(copy.body.lineSequence().firstOrNull().orEmpty())
                 .setStyle(NotificationCompat.BigTextStyle().bigText(copy.body))
@@ -249,7 +245,7 @@ class WatchNotifier(
         ensureChannels()
 
         val builder = NotificationCompat.Builder(appContext, CHANNEL_REMINDERS)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -323,7 +319,7 @@ class WatchNotifier(
             val fillHex = routeColors[notice.routeId] ?: RouteColors.DEFAULT_HEX
 
             val builder = NotificationCompat.Builder(appContext, CHANNEL_WATCH)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(copy.title)
                 .setContentText(copy.body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(copy.body))

@@ -256,7 +256,7 @@
 
   <!-- Watch & Reminders Notifications -->
   <string name="notif_channel_watch_name">路線ウォッチ通知</string>
-  <string name="notif_channel_watch_desc">登録路線の遅延・早発・迂回情報をお知らせします</string>
+  <string name="notif_channel_watch_desc">見ている路線の遅れ，早めの運行，運行情報をお知らせします</string>
   <string name="notif_channel_reminders_name">出発リマインダー</string>
   <string name="notif_channel_reminders_desc">検索した経路の出発前通知</string>
   <string name="reminder_notif_title">あと%1$d分で出発</string>
@@ -455,13 +455,10 @@
   <string name="notif_late_title">%1$s \u00B7 %2$d分遅れ</string>
   <string name="notif_early_title">%1$s \u00B7 %2$d分早い</string>
   <string name="notif_cancelled_title">%1$s \u00B7 運休</string>
-  <string name="notif_destination_at_stop">%1$s行き（%2$s）</string>
-  <string name="notif_now_was">%1$s \u00B7 %2$s（時刻表は%3$s）</string>
   <string name="notif_event_buses">%1$d台</string>
   <string name="notif_event_body_late">路線%1$sは%2$d分遅れです</string>
   <string name="notif_event_body_early">路線%1$sは%2$d分早く走っています</string>
-  <string name="notif_alert_title">路線%1$sのお知らせ</string>
-  <string name="notif_alert_body">路線%1$sに影響する運行情報があります</string>
+  <string name="notif_alert_title">路線 %1$s</string>
   <string name="share_walk">%3$sまで徒歩%1$s（%2$s）</string>
   <string name="share_ride">路線%1$s: %2$s（%3$s）\u2192 %4$s（%5$s）</string>
   <string name="share_ride_to">路線%1$s %2$s行き: %3$s（%4$s）\u2192 %5$s（%6$s）</string>
@@ -653,4 +650,6 @@
   <string name="punctuality_minutes_early">−%1$d分</string>
   <string name="punctuality_exactly_on_time">定時</string>
   <string name="punctuality_footer_days">%1$d日分を記録（%2$s〜%3$s）．到着は全路線・全停留所の合計で%4$d回．到着数が十分な時間帯だけ描いています．</string>
+  <string name="notif_due_timetable">%1$s · 到着予定 %2$s（時刻表 %3$s）</string>
+  <string name="notif_timetable">%1$s · 時刻表 %2$s</string>
 </resources>

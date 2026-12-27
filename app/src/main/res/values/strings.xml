@@ -464,13 +464,10 @@
   <string name="notif_late_title">%1$s \u00B7 %2$d min late</string>
   <string name="notif_early_title">%1$s \u00B7 %2$d min early</string>
   <string name="notif_cancelled_title">%1$s \u00B7 cancelled</string>
-  <string name="notif_destination_at_stop">%1$s at %2$s</string>
-  <string name="notif_now_was">%1$s \u00B7 now %2$s (was %3$s)</string>
   <string name="notif_event_buses">%1$d buses</string>
   <string name="notif_event_body_late">Route %1$s is %2$d min late</string>
   <string name="notif_event_body_early">Route %1$s is %2$d min early</string>
-  <string name="notif_alert_title">Route %1$s alert</string>
-  <string name="notif_alert_body">Service alert affecting Route %1$s</string>
+  <string name="notif_alert_title">Route %1$s</string>
   <string name="share_walk">Walk %1$s (%2$s) to %3$s</string>
   <string name="share_ride">Route %1$s: %2$s (%3$s) \u2192 %4$s (%5$s)</string>
   <string name="share_ride_to">Route %1$s to %2$s: %3$s (%4$s) \u2192 %5$s (%6$s)</string>
@@ -665,4 +662,6 @@
   <string name="punctuality_minutes_early">−%1$d min</string>
   <string name="punctuality_exactly_on_time">on time</string>
   <string name="punctuality_footer_days">%1$d days recorded (%2$s to %3$s). %4$d arrivals over every route and stop together. Only hours with enough arrivals are drawn.</string>
+  <string name="notif_due_timetable">%1$s · due %2$s, timetable %3$s</string>
+  <string name="notif_timetable">%1$s · timetable %2$s</string>
 </resources>
