@@ -140,7 +140,7 @@
   <string name="dock_close_journey">最小化した経路を閉じる</string>
 
   <!-- Service Info Board -->
-  <string name="info_title">運行状況</string>
+  <string name="info_title">運行情報</string>
   <plurals name="info_buses_on_road">
     <item quantity="other">台が運行中</item>
   </plurals>
