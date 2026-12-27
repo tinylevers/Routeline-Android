@@ -348,7 +348,6 @@ class AppModel(
     private var mismatchStreak: Int = 0
     private var dismissedMismatch: Boolean = false
     private var inspectingTimetables: Boolean = false
-    private var serverClockOffsetSeconds: Double = 0.0
     private var backgroundPauseJob: Job? = null
 
     private val activeTimetableFile: File get() = File(appContext.filesDir, "mmt_gtfs.zip")
@@ -1120,15 +1119,6 @@ class AppModel(
         }
     }
 
-    private fun adjustedNow(localNow: Instant = Instant.now()): Instant {
-        val offset = serverClockOffsetSeconds
-        return if (offset.isFinite() && offset != 0.0) {
-            localNow.plusMillis((offset * 1_000.0).toLong())
-        } else {
-            localNow
-        }
-    }
-
     /**
      * Watchdog checking that the vehicle polling loop has not stalled beyond its expected deadline.
      */
@@ -1138,8 +1128,7 @@ class AppModel(
         watchdogJob = scope.launch {
             while (isActive) {
                 delay(15_000L)
-                val now = adjustedNow()
-                _uiState.update { it.copy(now = now) }
+                _uiState.update { it.copy(now = Instant.now()) }
                 checkPoll()
             }
         }
@@ -1158,11 +1147,8 @@ class AppModel(
         return try {
             val snap = realtimeClient.fetch(RealtimeFeed.VEHICLES)
             val localNow = Instant.now()
-            snap.serverDate?.let { server ->
-                val offset = safeSecondsBetween(localNow, server)
-                if (offset.isFinite()) serverClockOffsetSeconds = offset
-            }
-            val referenceNow = snap.serverDate ?: adjustedNow(localNow)
+            // The server's clock says how old the feed already was; everything on screen goes by the phone's.
+            val referenceNow = snap.serverDate ?: localNow
             val feedTs = snap.feedTimestamp ?: referenceNow
             val ageSec = safeSecondsBetween(feedTs, referenceNow).takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
             publishLag.note(ageSec)
@@ -1185,7 +1171,7 @@ class AppModel(
                     isFeedFailing = false,
                     feedErrorMessage = null,
                     isOnline = true,
-                    now = referenceNow,
+                    now = Instant.now(),
                 )
             }
             recomputeDerivedRealtime()
@@ -1396,7 +1382,7 @@ class AppModel(
         recomputeMutex.withLock {
             val state = _uiState.value
             val schedule = state.schedule
-            val now = adjustedNow()
+            val now = Instant.now()
             val nowSec = SystemClock.elapsedRealtime() / 1_000.0
 
             val activeVehicles = state.vehicles.filter { it.tripId.isNotBlank() }
