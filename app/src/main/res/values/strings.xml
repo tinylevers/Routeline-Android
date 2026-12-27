@@ -186,30 +186,19 @@
   <string name="routes_title">Routes</string>
   <string name="routes_favorites">Favorites</string>
   <string name="routes_all">All routes</string>
-  <string name="routes_show_all">Show all on map</string>
-  <string name="routes_hide_all">Hide all on map</string>
-  <string name="routes_not_running_today">No service today</string>
-  <string name="routes_next_trip_at">Next trip %1$s</string>
-  <string name="routes_service_ended">Service ended today</string>
-  <string name="routes_usual_ontime">%1$d%% on time</string>
-  <string name="routes_favorite_toggle">Toggle favorite route</string>
-  <string name="routes_visible_toggle">Toggle route map visibility</string>
+  <string name="routes_show_all">Show all routes</string>
+  <string name="routes_hide_all">Hide all routes</string>
+  <string name="routes_not_running_today">Not running today</string>
+  <string name="routes_usual_ontime">Usually %1$d%% on time right now</string>
   <plurals name="routes_buses_count">
     <item quantity="one">%1$d bus</item>
     <item quantity="other">%1$d buses</item>
   </plurals>
-  <string name="routes_late_count">%1$d late</string>
-  <string name="routes_ok_count">%1$d OK</string>
-  <string name="routes_early_count">%1$d early</string>
-  <string name="routes_scheduled_active">Scheduled</string>
-  <string name="search_title">Find a stop or route</string>
-  <string name="search_hint">Stop name, code, or route</string>
+  <string name="search_title">Find a stop</string>
+  <string name="search_hint">Stop name or number</string>
   <string name="search_favorites">Favorites</string>
-  <string name="search_recent_stops">Recent stops</string>
-  <string name="search_nearby_stops">Nearby stops</string>
-  <string name="search_matching_routes">Routes</string>
-  <string name="search_matching_stops">Stops</string>
-  <string name="search_no_results">No matching stops or routes</string>
+  <string name="search_recent_stops">Recent</string>
+  <string name="search_nearby_stops">Nearby</string>
 
   <!-- Trip Planner & Journey Sheet -->
   <string name="plan_title">Plan a trip</string>
@@ -627,4 +616,15 @@
   <string name="journey_transfer">Transfer · %1$d min to connect</string>
   <string name="journey_stay_at">Stay at %1$s</string>
   <string name="journey_reminder_cancel">Reminder set · tap to cancel</string>
+  <string name="routes_both_directions">Both directions</string>
+  <string name="routes_show_on_map">Show %1$s on the map</string>
+  <string name="routes_alert">Alert</string>
+  <string name="routes_fleet_spoken">%1$d buses, %2$d late, %3$d on time, %4$d early</string>
+  <string name="routes_direction_to">%1$s to %2$s</string>
+  <string name="routes_no_buses_now">No buses right now</string>
+  <string name="routes_next_at">next %1$s</string>
+  <string name="routes_not_reporting">A trip is scheduled but no bus is reporting</string>
+  <string name="routes_only_trips">only %1$d trips today</string>
+  <string name="search_empty_hint">Search by stop name or stop number.</string>
+  <string name="search_no_results_for">No results for “%1$s”</string>
 </resources>

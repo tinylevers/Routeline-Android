@@ -1,5 +1,7 @@
 package dev.kosuke.routeline.ui
 
+import java.time.format.DateTimeFormatter
+import dev.kosuke.routeline.core.ServiceOutlook
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -148,4 +150,33 @@ internal fun formatHourLabel(hour: Int, timeText: TimeText): String {
         .toInstant()
     val raw = timeText.hourLabel(instant)
     return if (raw.all { it.isDigit() }) "$raw:00" else raw
+}
+
+/** Why a route shows no buses: not an error, but one of a few ordinary reasons. */
+@Composable
+internal fun localizedNoBuses(outlook: ServiceOutlook?, now: Instant, timeText: TimeText): String {
+    if (outlook == null) return stringResource(R.string.routes_no_buses_now)
+    // "14:20" for later today, "Mon 6:10" for another day.
+    val next = outlook.nextStart?.let { start ->
+        val day = start.atZone(timeText.zoneId).toLocalDate()
+        val clock = timeText.clock(start)
+        if (day == now.atZone(timeText.zoneId).toLocalDate()) {
+            clock
+        } else {
+            "${day.format(DateTimeFormatter.ofPattern("EEE"))} $clock"
+        }
+    }?.let { stringResource(R.string.routes_next_at, it) }
+    return when (val today = outlook.today) {
+        is ServiceOutlook.Today.None ->
+            listOfNotNull(stringResource(R.string.routes_not_running_today), next).joinToString(" \u00B7 ")
+        is ServiceOutlook.Today.Runs -> if (outlook.onRoadNow) {
+            stringResource(R.string.routes_not_reporting)
+        } else {
+            listOfNotNull(
+                stringResource(R.string.routes_no_buses_now),
+                if (outlook.isInfrequent) stringResource(R.string.routes_only_trips, today.trips) else null,
+                next,
+            ).joinToString(" \u00B7 ")
+        }
+    }
 }

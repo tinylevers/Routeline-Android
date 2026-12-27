@@ -930,9 +930,9 @@ fun RootScreen(
                 vehicleDelays = uiState.vehicleDelays,
                 alertRoutes = uiState.alertRoutes,
                 preferences = uiState.preferences,
+                focus = uiState.focus,
                 now = uiState.now,
                 timeText = timeText,
-                isDark = isDark,
                 onFocusRouteDirection = { routeId, dir ->
                     model.focusRoute(routeId, directionId = dir, fit = true)
                     model.setShowRoutesSheet(false)
@@ -956,15 +956,10 @@ fun RootScreen(
             SearchSheet(
                 overlay = uiState.overlay,
                 preferences = uiState.preferences,
-                nearbyStopIds = uiState.nearbyStopIds,
-                isDark = isDark,
+                userLocation = uiState.userLocation,
                 onSelectStop = { stopId ->
                     model.setShowSearchSheet(false)
                     model.selectStop(stopId, fly = true)
-                },
-                onSelectRoute = { routeId ->
-                    model.setShowSearchSheet(false)
-                    model.focusRoute(routeId, fit = true)
                 },
                 onClose = { model.setShowSearchSheet(false) },
             )

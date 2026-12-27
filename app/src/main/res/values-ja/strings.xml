@@ -180,29 +180,18 @@
   <string name="routes_title">路線一覧</string>
   <string name="routes_favorites">お気に入り</string>
   <string name="routes_all">すべての路線</string>
-  <string name="routes_show_all">すべて地図に表示</string>
-  <string name="routes_hide_all">すべて地図から隠す</string>
-  <string name="routes_not_running_today">本日の運行なし</string>
-  <string name="routes_next_trip_at">次の便 %1$s</string>
-  <string name="routes_service_ended">本日の運行は終了しました</string>
-  <string name="routes_usual_ontime">定時率 %1$d%%</string>
-  <string name="routes_favorite_toggle">お気に入り路線の切替</string>
-  <string name="routes_visible_toggle">地図表示の切替</string>
+  <string name="routes_show_all">すべての路線を表示</string>
+  <string name="routes_hide_all">すべての路線を非表示</string>
+  <string name="routes_not_running_today">本日は運行なし</string>
+  <string name="routes_usual_ontime">この時間帯は普段 %1$d%% が定時</string>
   <plurals name="routes_buses_count">
     <item quantity="other">%1$d台</item>
   </plurals>
-  <string name="routes_late_count">遅延 %1$d</string>
-  <string name="routes_ok_count">定刻 %1$d</string>
-  <string name="routes_early_count">早発 %1$d</string>
-  <string name="routes_scheduled_active">運行予定</string>
-  <string name="search_title">停留所・路線を探す</string>
-  <string name="search_hint">停留所名，番号，または路線名</string>
+  <string name="search_title">バス停を探す</string>
+  <string name="search_hint">バス停名または番号</string>
   <string name="search_favorites">お気に入り</string>
-  <string name="search_recent_stops">最近の停留所</string>
-  <string name="search_nearby_stops">近くの停留所</string>
-  <string name="search_matching_routes">路線</string>
-  <string name="search_matching_stops">停留所</string>
-  <string name="search_no_results">一致する停留所・路線はありません</string>
+  <string name="search_recent_stops">最近</string>
+  <string name="search_nearby_stops">近く</string>
 
   <!-- Trip Planner & Journey Sheet -->
   <string name="plan_title">乗換案内</string>
@@ -616,4 +605,15 @@
   <string name="journey_transfer">乗り換え · 接続まで%1$d分</string>
   <string name="journey_stay_at">%1$sに滞在</string>
   <string name="journey_reminder_cancel">通知を設定中 · タップで解除</string>
+  <string name="routes_both_directions">両方向</string>
+  <string name="routes_show_on_map">%1$sを地図に表示</string>
+  <string name="routes_alert">お知らせあり</string>
+  <string name="routes_fleet_spoken">%1$d台，遅れ%2$d，定時%3$d，早着%4$d</string>
+  <string name="routes_direction_to">%1$s %2$s方面</string>
+  <string name="routes_no_buses_now">現在バスはいません</string>
+  <string name="routes_next_at">次は%1$s</string>
+  <string name="routes_not_reporting">運行予定はありますが，位置を送っているバスはいません</string>
+  <string name="routes_only_trips">本日は%1$d便のみ</string>
+  <string name="search_empty_hint">バス停名または番号で検索できます．</string>
+  <string name="search_no_results_for">“%1$s”の検索結果はありません</string>
 </resources>
