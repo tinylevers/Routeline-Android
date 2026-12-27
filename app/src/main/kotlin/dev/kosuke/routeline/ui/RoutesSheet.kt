@@ -46,12 +46,14 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kosuke.routeline.R
 import dev.kosuke.routeline.core.FleetCounts
@@ -277,7 +279,13 @@ private fun RouteRow(
                                 modifier = Modifier.size(14.dp),
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text(directionTitle(variant), style = MaterialTheme.typography.bodySmall, color = color)
+                            Text(
+                                directionTitle(variant),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = color,
+                                maxLines = if (large) Int.MAX_VALUE else 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                     if (counts.total == 0) Reason(routeReason(schedule, route.id, variant.direction, now, timeText))
@@ -362,7 +370,9 @@ private fun LineWithCounts(counts: FleetCounts, large: Boolean, content: @Compos
 @Composable
 internal fun FleetCountsView(counts: FleetCounts) {
     if (counts.total == 0) return
-    val spoken = stringResource(R.string.routes_fleet_spoken, counts.total, counts.late, counts.onTime, counts.early)
+    val spoken = pluralStringResource(
+        R.plurals.routes_fleet_spoken, counts.total, counts.total, counts.late, counts.onTime, counts.early,
+    )
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },

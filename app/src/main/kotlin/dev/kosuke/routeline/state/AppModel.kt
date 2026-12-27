@@ -1990,7 +1990,7 @@ class AppModel(
                 label = FocusLabel.Delays(late, early),
                 returnTo = returnTo,
             ),
-            shown.map { Coordinate(it.latitude, it.longitude) },
+            routes.flatMap { state.overlay?.coordinates(it).orEmpty() } + shown.map { Coordinate(it.latitude, it.longitude) },
         )
     }
 

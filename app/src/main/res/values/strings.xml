@@ -605,7 +605,10 @@
   <string name="routes_both_directions">Both directions</string>
   <string name="routes_show_on_map">Show %1$s on the map</string>
   <string name="routes_alert">Alert</string>
-  <string name="routes_fleet_spoken">%1$d buses, %2$d late, %3$d on time, %4$d early</string>
+  <plurals name="routes_fleet_spoken">
+    <item quantity="one">%1$d bus, %2$d late, %3$d on time, %4$d early</item>
+    <item quantity="other">%1$d buses, %2$d late, %3$d on time, %4$d early</item>
+  </plurals>
   <string name="routes_direction_to">%1$s to %2$s</string>
   <string name="routes_no_buses_now">No buses right now</string>
   <string name="routes_next_at">next %1$s</string>

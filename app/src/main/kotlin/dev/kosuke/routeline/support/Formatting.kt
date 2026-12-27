@@ -74,10 +74,14 @@ private fun formatHeadsignWord(word: String, isFirst: Boolean): String {
     if (upper in UPPERCASE_TOKENS) return upper
     val lower = word.lowercase(Locale.US)
     if (!isFirst && lower in LOWERCASE_JOINERS) return lower
-    return lower.replaceFirstChar { ch ->
+    val titled = lower.replaceFirstChar { ch ->
         if (ch.isLowerCase()) ch.titlecase(Locale.US) else ch.toString()
     }
+    // Initials keep their capitals: "U.W.", not "U.w.".
+    return titled.replace(AFTER_PERIOD) { it.value.uppercase(Locale.US) }
 }
+
+private val AFTER_PERIOD = Regex("(?<=\\.)\\p{Ll}")
 
 /** Compact inline delay badge (`+3` or `−2`) for timetable cells. */
 data class DelayMark(

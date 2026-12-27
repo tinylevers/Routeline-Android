@@ -595,7 +595,9 @@
   <string name="routes_both_directions">両方向</string>
   <string name="routes_show_on_map">%1$sを地図に表示</string>
   <string name="routes_alert">お知らせあり</string>
-  <string name="routes_fleet_spoken">%1$d台，遅れ%2$d，定時%3$d，早着%4$d</string>
+  <plurals name="routes_fleet_spoken">
+    <item quantity="other">%1$d台，遅れ%2$d，定時%3$d，早着%4$d</item>
+  </plurals>
   <string name="routes_direction_to">%1$s %2$s方面</string>
   <string name="routes_no_buses_now">現在バスはいません</string>
   <string name="routes_next_at">次は%1$s</string>

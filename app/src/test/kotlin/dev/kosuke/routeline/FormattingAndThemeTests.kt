@@ -31,6 +31,7 @@ class FormattingAndThemeTests {
         assertEquals("UW Hospital via Regent", "UW HOSPITAL VIA REGENT".prettyHeadsign())
         assertEquals("E Towne Mall", "E TOWNE MALL".prettyHeadsign())
         assertEquals("Fitchburg/Caddis", "FITCHBURG/CADDIS".prettyHeadsign())
+        assertEquals("U.W. Hospital", "U.W. HOSPITAL".prettyHeadsign())
     }
 
     @Test
