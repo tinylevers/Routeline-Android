@@ -1,0 +1,63 @@
+{
+  "accessibleOnly" : false,
+  "appearance" : "system",
+  "arrivalStyle" : "countdown",
+  "clockFormat" : "system",
+  "estimateBusPositions" : true,
+  "favoriteRoutes" : [
+
+  ],
+  "favoriteStops" : [
+
+  ],
+  "focusFade" : 0.08,
+  "focusStyle" : "hide",
+  "hapticFeedback" : true,
+  "hiddenRoutes" : [
+
+  ],
+  "journeySort" : "departure",
+  "language" : "system",
+  "markerSize" : "medium",
+  "maxTransfers" : 3,
+  "maxWalkMeters" : 800,
+  "pauseLiveInBackground" : true,
+  "predictionsOnMobile" : "automatic",
+  "predictionsOnWiFi" : "automatic",
+  "recentStops" : [
+
+  ],
+  "recentTrips" : [
+
+  ],
+  "rememberMapPosition" : true,
+  "reminderLeadMinutes" : 5,
+  "routeLineWidth" : 1,
+  "routePalette" : "agency",
+  "saveMobileData" : true,
+  "savedPlaces" : [
+
+  ],
+  "savedTrips" : [
+
+  ],
+  "showDelayDetails" : true,
+  "showRouteNameOnBuses" : true,
+  "showScheduledTimes" : true,
+  "showStopNames" : true,
+  "smoothBusMovement" : true,
+  "stopVisibility" : "zoomed",
+  "timetableOnlyOnWiFi" : true,
+  "transferSeconds" : 60,
+  "updateInterval" : 0,
+  "walkSpeed" : "normal",
+  "watchAlerts" : true,
+  "watchEarly" : true,
+  "watchEarlyMinutes" : 2,
+  "watchEnabled" : false,
+  "watchLate" : true,
+  "watchLateMinutes" : 5,
+  "watchRules" : [
+
+  ]
+}

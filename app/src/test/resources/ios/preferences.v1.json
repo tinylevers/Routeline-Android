@@ -1,0 +1,145 @@
+{
+  "accessibleOnly" : true,
+  "appearance" : "dark",
+  "arrivalStyle" : "clock",
+  "clockFormat" : "twentyFourHour",
+  "estimateBusPositions" : true,
+  "favoriteRoutes" : [
+    "B",
+    "A"
+  ],
+  "favoriteStops" : [
+    "10081",
+    "0100"
+  ],
+  "focusFade" : 0.2,
+  "focusStyle" : "dim",
+  "hapticFeedback" : true,
+  "hiddenRoutes" : [
+    "80"
+  ],
+  "journeySort" : "fewestTransfers",
+  "language" : "ja",
+  "lastLatitude" : 43.07,
+  "lastLongitude" : -89.4,
+  "lastZoom" : 13.5,
+  "markerSize" : "large",
+  "maxTransfers" : 1,
+  "maxWalkMeters" : 1200,
+  "pauseLiveInBackground" : true,
+  "predictionsOnMobile" : "everyFiveMinutes",
+  "predictionsOnWiFi" : "every30Seconds",
+  "recentStops" : [
+    "0100"
+  ],
+  "recentTrips" : [
+    {
+      "date" : 819792800.5,
+      "from" : {
+        "isMyLocation" : false,
+        "place" : {
+          "id" : "place-r1",
+          "kind" : "other",
+          "latitude" : 43.0747,
+          "longitude" : -89.3841,
+          "name" : "Capitol Square",
+          "stopID" : "10081"
+        }
+      },
+      "id" : "trip-2",
+      "to" : {
+        "isMyLocation" : false,
+        "place" : {
+          "id" : "place-r2",
+          "kind" : "other",
+          "latitude" : 43.0723,
+          "longitude" : -89.387,
+          "name" : "Central Library"
+        }
+      }
+    }
+  ],
+  "rememberMapPosition" : true,
+  "reminderLeadMinutes" : 10,
+  "routeLineWidth" : 1.3,
+  "routePalette" : "distinct",
+  "saveMobileData" : true,
+  "savedPlaces" : [
+    {
+      "id" : "place-home",
+      "kind" : "home",
+      "latitude" : 43.0723,
+      "longitude" : -89.387,
+      "name" : "Home"
+    }
+  ],
+  "savedTrips" : [
+    {
+      "date" : 819892800,
+      "from" : {
+        "isMyLocation" : true
+      },
+      "id" : "trip-1",
+      "to" : {
+        "isMyLocation" : false,
+        "place" : {
+          "id" : "place-square",
+          "kind" : "other",
+          "latitude" : 43.0747,
+          "longitude" : -89.3841,
+          "name" : "Capitol Square",
+          "stopID" : "10081"
+        }
+      },
+      "vias" : [
+        {
+          "dwellMinutes" : 15,
+          "end" : {
+            "isMyLocation" : false,
+            "place" : {
+              "id" : "place-via",
+              "kind" : "other",
+              "latitude" : 43.0723,
+              "longitude" : -89.387,
+              "name" : "Central Library"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "showDelayDetails" : true,
+  "showRouteNameOnBuses" : false,
+  "showScheduledTimes" : true,
+  "showStopNames" : false,
+  "smoothBusMovement" : true,
+  "stopVisibility" : "always",
+  "timetableOnlyOnWiFi" : true,
+  "transferSeconds" : 180,
+  "updateInterval" : 30,
+  "walkSpeed" : "fast",
+  "watchAlerts" : false,
+  "watchEarly" : true,
+  "watchEarlyMinutes" : 3,
+  "watchEnabled" : true,
+  "watchLate" : true,
+  "watchLateMinutes" : 10,
+  "watchRules" : [
+    {
+      "days" : [
+        0,
+        2,
+        4
+      ],
+      "enabled" : true,
+      "endMinute" : 540,
+      "id" : "rule-1",
+      "routeIDs" : [
+        "A",
+        "B"
+      ],
+      "startMinute" : 450,
+      "stopID" : "10081"
+    }
+  ]
+}

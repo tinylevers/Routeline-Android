@@ -1,6 +1,7 @@
 package dev.kosuke.routeline.map
 
 import dev.kosuke.routeline.core.RoutePattern
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.util.Locale
 
@@ -13,7 +14,10 @@ enum class BusHighlight {
 /** How non-focused routes are styled while a route or trip is focused. */
 @Serializable
 enum class FocusStyle {
+    @SerialName("hide")
     HIDE,
+
+    @SerialName("dim")
     DIM,
 }
 

@@ -3,10 +3,9 @@ package dev.kosuke.routeline.support
 import android.content.Context
 import androidx.core.content.edit
 import dev.kosuke.routeline.core.Coordinate
-import dev.kosuke.routeline.core.Geometry
 import dev.kosuke.routeline.core.PlanPoint
 import dev.kosuke.routeline.core.PredictionRefresh
-import dev.kosuke.routeline.core.WatchLine
+import dev.kosuke.routeline.core.ReferenceDateSerializer
 import dev.kosuke.routeline.core.WatchRule
 import dev.kosuke.routeline.map.FocusStyle
 import dev.kosuke.routeline.plan.PlaceChoice
@@ -14,56 +13,90 @@ import dev.kosuke.routeline.plan.PlanVia
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import java.time.Instant
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
 
 /** App theme appearance preference. */
 @Serializable
 enum class AppearanceMode {
+    @SerialName("system")
     SYSTEM,
+
+    @SerialName("light")
     LIGHT,
+
+    @SerialName("dark")
     DARK,
 }
 
 /** When transit stop dots are shown on the map. */
 @Serializable
 enum class StopVisibility {
+    @SerialName("zoomed")
     ZOOMED,
+
+    @SerialName("always")
     ALWAYS,
+
+    @SerialName("hidden")
     HIDDEN,
 }
 
 /** Bus marker badge size preset. */
 @Serializable
 enum class MarkerSize(val dp: Double) {
+    @SerialName("small")
     SMALL(9.5),
+
+    @SerialName("medium")
     MEDIUM(13.0),
+
+    @SerialName("large")
     LARGE(16.0),
 }
 
 /** 12-hour vs 24-hour clock display preference. */
 @Serializable
 enum class ClockFormat {
+    @SerialName("system")
     SYSTEM,
+
+    @SerialName("twelveHour")
     TWELVE_HOUR,
+
+    @SerialName("twentyFourHour")
     TWENTY_FOUR_HOUR,
 }
 
 /** Relative countdown minutes vs absolute wall-clock arrival display. */
 @Serializable
 enum class ArrivalStyle {
+    @SerialName("countdown")
     COUNTDOWN,
+
+    @SerialName("clock")
     CLOCK,
 }
 
 /** Per-app display language preference matching `locales_config.xml`. */
 @Serializable
 enum class AppLanguage(val localeTag: String) {
+    @SerialName("system")
     SYSTEM(""),
+
+    @SerialName("en")
     ENGLISH("en"),
+
+    @SerialName("ja")
     JAPANESE("ja");
 
     companion object {
@@ -82,19 +115,26 @@ enum class AppLanguage(val localeTag: String) {
 /** Category for a user-saved location in the trip planner. */
 @Serializable
 enum class PlaceKind {
+    @SerialName("home")
     HOME,
+
+    @SerialName("work")
     WORK,
+
+    @SerialName("other")
     OTHER,
 }
 
-/** Persisted place bookmark for quick trip planning. */
+/** A place the rider saved: home, work, or any other. */
 @Serializable
 data class StoredPlace(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
-    val kind: PlaceKind,
+    val kind: PlaceKind = PlaceKind.OTHER,
     val latitude: Double,
     val longitude: Double,
+    /** Set when the place is a bus stop. */
+    @SerialName("stopID")
     val stopId: String? = null,
 ) {
     fun toPlanPoint(): PlanPoint = PlanPoint(
@@ -103,23 +143,18 @@ data class StoredPlace(
         stopId = stopId,
     )
 
+    /** Two places are the same when they are the same stop or the same spot, whatever id each copy was given. */
     fun matches(other: StoredPlace): Boolean {
-        val s1 = stopId?.takeIf { it.isNotBlank() }
-        val s2 = other.stopId?.takeIf { it.isNotBlank() }
-        if (s1 != null && s2 != null) return s1 == s2
-        if (s1 != null || s2 != null) return false
-        return Geometry.distance(
-            Coordinate(latitude, longitude),
-            Coordinate(other.latitude, other.longitude),
-        ) <= PLACE_MATCH_METERS
+        if (stopId != null && other.stopId != null) return stopId == other.stopId
+        return abs(latitude - other.latitude) < SAME_SPOT_DEGREES && abs(longitude - other.longitude) < SAME_SPOT_DEGREES
     }
 
     private companion object {
-        const val PLACE_MATCH_METERS = 20.0
+        const val SAME_SPOT_DEGREES = 0.0002
     }
 }
 
-/** Persisted origin or destination endpoint for saved or recent trips. */
+/** One end of a saved trip: the rider's location at the time, or a fixed place. */
 @Serializable
 data class StoredEnd(
     val isMyLocation: Boolean,
@@ -133,8 +168,7 @@ data class StoredEnd(
         }
 
     fun matches(other: StoredEnd): Boolean {
-        if (isMyLocation != other.isMyLocation) return false
-        if (isMyLocation) return true
+        if (isMyLocation || other.isMyLocation) return isMyLocation == other.isMyLocation
         val p1 = place ?: return false
         val p2 = other.place ?: return false
         return p1.matches(p2)
@@ -142,13 +176,11 @@ data class StoredEnd(
 
     companion object {
         fun from(choice: PlaceChoice): StoredEnd = when (choice) {
-            is PlaceChoice.MyLocation -> StoredEnd(isMyLocation = true, place = null)
+            is PlaceChoice.MyLocation -> StoredEnd(isMyLocation = true)
             is PlaceChoice.Point -> StoredEnd(
                 isMyLocation = false,
                 place = StoredPlace(
-                    id = choice.point.stopId?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString(),
                     name = choice.point.name,
-                    kind = PlaceKind.OTHER,
                     latitude = choice.point.coordinate.latitude,
                     longitude = choice.point.coordinate.longitude,
                     stopId = choice.point.stopId,
@@ -158,7 +190,7 @@ data class StoredEnd(
     }
 }
 
-/** Persisted intermediate via stop for saved or recent trips. */
+/** A place stopped at on the way, and for how long. */
 @Serializable
 data class StoredVia(
     val end: StoredEnd,
@@ -168,14 +200,18 @@ data class StoredVia(
         dwellMinutes == other.dwellMinutes && end.matches(other.end)
 }
 
-/** Persisted saved or recent trip query. */
+/** A trip the rider keeps, or searched recently. */
 @Serializable
 data class SavedTrip(
     val id: String = UUID.randomUUID().toString(),
     val from: StoredEnd,
     val to: StoredEnd,
+    // Left out when empty, as the iOS app does for a trip without stops on the way.
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
     val vias: List<StoredVia> = emptyList(),
-    val epochMillis: Long = System.currentTimeMillis(),
+    @Serializable(with = ReferenceDateSerializer::class)
+    val date: Instant = Instant.now(),
 ) {
     fun matches(
         from: StoredEnd,
@@ -190,29 +226,45 @@ data class SavedTrip(
 /** Walking speed preset for trip planner access and transfers. */
 @Serializable
 enum class WalkSpeed(val metersPerSecond: Double) {
+    @SerialName("slow")
     SLOW(1.0),
+
+    @SerialName("normal")
     NORMAL(1.25),
+
+    @SerialName("fast")
     FAST(1.5),
 }
 
 /** Sort order for planned itineraries. */
 @Serializable
 enum class JourneySort {
+    @SerialName("departure")
     DEPARTURE,
+
+    @SerialName("arrival")
     ARRIVAL,
+
+    @SerialName("fewestTransfers")
     FEWEST_TRANSFERS,
+
+    @SerialName("leastWalking")
     LEAST_WALKING,
 }
 
-/** Persisted user preferences with iOS-matching defaults and value sanitization. */
+/**
+ * Everything the rider can set, saved as one JSON value with the same keys, values and defaults as the iOS app, so that
+ * the data reads the same in either app. A value that cannot be read falls back to its default without losing the rest.
+ */
 @Serializable
 data class Preferences(
+    @SerialName("appearance")
     val appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
     val routePalette: RoutePalette = RoutePalette.AGENCY,
     val routeLineWidth: Double = 1.0,
     val stopVisibility: StopVisibility = StopVisibility.ZOOMED,
     val markerSize: MarkerSize = MarkerSize.MEDIUM,
-    val focusStyle: FocusStyle = FocusStyle.DIM,
+    val focusStyle: FocusStyle = FocusStyle.HIDE,
     val focusFade: Double = 0.08,
     val clockFormat: ClockFormat = ClockFormat.SYSTEM,
     val arrivalStyle: ArrivalStyle = ArrivalStyle.COUNTDOWN,
@@ -225,9 +277,9 @@ data class Preferences(
     val predictionsOnMobile: PredictionRefresh = PredictionRefresh.AUTOMATIC,
     val timetableOnlyOnWiFi: Boolean = true,
     val showDelayDetails: Boolean = true,
-    val showScheduledTimes: Boolean = false,
+    val showScheduledTimes: Boolean = true,
     val rememberMapPosition: Boolean = true,
-    val favoriteStops: Set<String> = emptySet(),
+    val favoriteStops: List<String> = emptyList(),
     val hiddenRoutes: Set<String> = emptySet(),
     val lastLatitude: Double? = null,
     val lastLongitude: Double? = null,
@@ -238,31 +290,27 @@ data class Preferences(
     val hapticFeedback: Boolean = true,
     val walkSpeed: WalkSpeed = WalkSpeed.NORMAL,
     val maxWalkMeters: Int = 800,
-    val maxTransfers: Int = 2,
+    val maxTransfers: Int = 3,
     val transferSeconds: Int = 60,
     val accessibleOnly: Boolean = false,
-    val journeySort: JourneySort = JourneySort.ARRIVAL,
+    val journeySort: JourneySort = JourneySort.DEPARTURE,
     val reminderLeadMinutes: Int = 5,
     val savedPlaces: List<StoredPlace> = emptyList(),
     val savedTrips: List<SavedTrip> = emptyList(),
     val recentTrips: List<SavedTrip> = emptyList(),
-    val favoriteRoutes: Set<String> = emptySet(),
+    val favoriteRoutes: List<String> = emptyList(),
     val recentStops: List<String> = emptyList(),
     val watchEnabled: Boolean = false,
     val watchRules: List<WatchRule> = emptyList(),
-    val watchedRoutes: Set<String> = emptySet(),
-    val watchedLines: Set<WatchLine> = emptySet(),
     val watchLate: Boolean = true,
     val watchEarly: Boolean = true,
     val watchAlerts: Boolean = true,
     val watchLateMinutes: Int = 5,
     val watchEarlyMinutes: Int = 2,
 ) {
-    /** True when at least one commute rule or legacy route/line watch is configured. */
+    /** True when at least one of the rider's buses is switched on. */
     val hasActiveWatch: Boolean
-        get() = watchRules.any { it.enabled && it.days.isNotEmpty() } ||
-            watchedRoutes.isNotEmpty() ||
-            watchedLines.isNotEmpty()
+        get() = watchRules.any { it.enabled && it.days.isNotEmpty() }
 
     fun sanitized(): Preferences = copy(
         routeLineWidth = if (routeLineWidth.isFinite()) routeLineWidth.coerceIn(0.6, 1.6) else 1.0,
@@ -372,23 +420,45 @@ class PreferencesStore(
     fun placeOf(kind: PlaceKind): StoredPlace? =
         _flow.value.savedPlaces.firstOrNull { it.kind == kind }
 
+    /** Saves [point] under [customName] (or its own name). Home and Work exist once: a new one replaces the old. */
     fun savePlace(point: PlanPoint, kind: PlaceKind, customName: String? = null) {
-        val resolvedName = customName?.trim()?.takeIf { it.isNotEmpty() } ?: point.name
         val candidate = StoredPlace(
-            name = resolvedName,
+            name = customName?.trim()?.takeIf { it.isNotEmpty() } ?: point.name,
             kind = kind,
             latitude = point.coordinate.latitude,
             longitude = point.coordinate.longitude,
             stopId = point.stopId,
         )
         update { current ->
-            val filtered = when (kind) {
-                PlaceKind.HOME, PlaceKind.WORK -> current.savedPlaces.filterNot { it.kind == kind }
-                PlaceKind.OTHER -> current.savedPlaces.filterNot {
-                    it.kind == PlaceKind.OTHER && it.matches(candidate)
-                }
+            val kept = current.savedPlaces.filterNot {
+                (kind != PlaceKind.OTHER && it.kind == kind) || (it.kind == PlaceKind.OTHER && it.matches(candidate))
             }
-            current.copy(savedPlaces = listOf(candidate) + filtered)
+            current.copy(savedPlaces = kept + candidate)
+        }
+    }
+
+    /**
+     * Changes a saved place: its name, what it is (taking Home or Work from another place turns that one into an ordinary
+     * place) or where it is.
+     */
+    fun updatePlace(id: String, name: String? = null, kind: PlaceKind? = null, point: PlanPoint? = null) {
+        update { current ->
+            if (current.savedPlaces.none { it.id == id }) return@update current
+            current.copy(
+                savedPlaces = current.savedPlaces.map { place ->
+                    when {
+                        place.id == id -> place.copy(
+                            name = name ?: place.name,
+                            kind = kind ?: place.kind,
+                            latitude = point?.coordinate?.latitude ?: place.latitude,
+                            longitude = point?.coordinate?.longitude ?: place.longitude,
+                            stopId = if (point != null) point.stopId else place.stopId,
+                        )
+                        kind != null && kind != PlaceKind.OTHER && place.kind == kind -> place.copy(kind = PlaceKind.OTHER)
+                        else -> place
+                    }
+                },
+            )
         }
     }
 
@@ -396,6 +466,27 @@ class PreferencesStore(
         update { current ->
             current.copy(savedPlaces = current.savedPlaces.filterNot { it.id == id })
         }
+    }
+
+    fun moveFavoriteStop(from: Int, to: Int) {
+        update { current -> current.copy(favoriteStops = current.favoriteStops.moved(from, to)) }
+    }
+
+    fun removeSavedTrip(id: String) {
+        update { current -> current.copy(savedTrips = current.savedTrips.filterNot { it.id == id }) }
+    }
+
+    fun moveSavedTrip(from: Int, to: Int) {
+        update { current -> current.copy(savedTrips = current.savedTrips.moved(from, to)) }
+    }
+
+    fun clearRecentTrips() {
+        update { it.copy(recentTrips = emptyList()) }
+    }
+
+    private fun <T> List<T>.moved(from: Int, to: Int): List<T> {
+        if (from !in indices || to !in indices || from == to) return this
+        return toMutableList().apply { add(to, removeAt(from)) }
     }
 
     fun isSavedTrip(
@@ -422,13 +513,7 @@ class PreferencesStore(
             val next = if (existing) {
                 current.savedTrips.filterNot { it.matches(storedFrom, storedTo, storedVias) }
             } else {
-                listOf(
-                    SavedTrip(
-                        from = storedFrom,
-                        to = storedTo,
-                        vias = storedVias,
-                    ),
-                ) + current.savedTrips
+                current.savedTrips + SavedTrip(from = storedFrom, to = storedTo, vias = storedVias)
             }
             current.copy(savedTrips = next)
         }
@@ -500,10 +585,8 @@ class PreferencesStore(
                 recentStops = current.recentStops,
                 savedPlaces = current.savedPlaces,
                 savedTrips = current.savedTrips,
+                recentTrips = current.recentTrips,
                 watchRules = current.watchRules,
-                watchedRoutes = current.watchedRoutes,
-                watchedLines = current.watchedLines,
-                watchEnabled = false,
             )
         }
     }
@@ -520,22 +603,26 @@ class PreferencesStore(
         store.putString(PREFS_KEY, json.encodeToString(Preferences.serializer(), sanitized))
     }
 
-    private fun load(): Preferences {
-        val raw = store.getString(PREFS_KEY) ?: return Preferences()
-        return try {
-            json.decodeFromString(Preferences.serializer(), raw).sanitized()
-        } catch (_: Exception) {
-            Preferences()
-        }
-    }
+    private fun load(): Preferences = store.getString(PREFS_KEY)?.let(::decode) ?: Preferences()
 
-    private companion object {
-        const val PREFS_KEY = "preferences_v1"
-        const val MAX_RECENT_TRIPS = 30
-        const val MAX_RECENT_STOPS = 20
-        val json = Json {
+    companion object {
+        private const val PREFS_KEY = "preferences.v1"
+        private const val MAX_RECENT_TRIPS = 30
+        private const val MAX_RECENT_STOPS = 8
+        internal val json = Json {
             ignoreUnknownKeys = true
             encodeDefaults = true
+            explicitNulls = false
+        }
+
+        /** Reads saved preferences key by key, so that one unreadable value does not reset all the others. */
+        fun decode(raw: String): Preferences {
+            val saved = runCatching { json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return Preferences()
+            val readable = saved.filter { (key, value) ->
+                runCatching { json.decodeFromJsonElement(Preferences.serializer(), JsonObject(mapOf(key to value))) }.isSuccess
+            }
+            return runCatching { json.decodeFromJsonElement(Preferences.serializer(), JsonObject(readable)).sanitized() }
+                .getOrDefault(Preferences())
         }
     }
 }

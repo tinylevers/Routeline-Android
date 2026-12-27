@@ -15,7 +15,6 @@ import dev.kosuke.routeline.core.DataKind
 import dev.kosuke.routeline.core.RealtimeClient
 import dev.kosuke.routeline.core.RealtimeFeed
 import dev.kosuke.routeline.core.Schedule
-import dev.kosuke.routeline.core.ServiceStatusBuilder
 import dev.kosuke.routeline.core.WatchEvaluator
 import dev.kosuke.routeline.core.WatchKind
 import dev.kosuke.routeline.core.WatchNotice
@@ -37,8 +36,8 @@ import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 /**
- * Periodic [CoroutineWorker] evaluating live delays and alerts for user-watched routes
- * and destinations, delivering local [WatchNotifier] alerts deduplicated via `WatchLedger`.
+ * Periodic [CoroutineWorker] that checks the rider's buses during their hours and posts local notifications through
+ * [WatchNotifier]: late, early and cancelled buses, and alerts for their routes.
  */
 class RouteWatchWorker(
     appContext: Context,
@@ -57,12 +56,8 @@ class RouteWatchWorker(
             if (prefs.watchEarly) add(WatchKind.EARLY)
             if (prefs.watchAlerts) add(WatchKind.ALERT)
         }
-        if (kinds.isEmpty()) return Result.success()
-
         val gtfsZip = File(applicationContext.filesDir, "mmt_gtfs.zip")
         val now = Instant.now()
-        val hasRules = prefs.watchRules.isNotEmpty()
-        val hasLegacy = prefs.watchedRoutes.isNotEmpty() || prefs.watchedLines.isNotEmpty()
 
         // Fast pre-check reading only agency.txt (~100 bytes) before loading the full 8 MB GTFS archive.
         val schedule = TimetableStorageLock.mutex.withLock {
@@ -70,8 +65,7 @@ class RouteWatchWorker(
                 return@withLock null
             }
             val zone = Schedule.readTimeZone(gtfsZip.toPath()) ?: ZoneId.of("America/Chicago")
-            val anyOpenRule = hasRules && prefs.watchRules.any { it.enabled && it.isOpen(now, zone) }
-            if (!anyOpenRule && !hasLegacy) {
+            if (prefs.watchRules.none { it.enabled && it.isOpen(now, zone) }) {
                 return@withLock null
             }
             try {
@@ -82,12 +76,8 @@ class RouteWatchWorker(
             }
         } ?: return Result.success()
 
-        val openRules = if (hasRules) {
-            prefs.watchRules.filter { it.enabled && it.isOpen(now, schedule.timeZone) }
-        } else {
-            emptyList()
-        }
-        if (openRules.isEmpty() && !hasLegacy) {
+        val openRules = prefs.watchRules.filter { it.enabled && it.isOpen(now, schedule.timeZone) }
+        if (openRules.isEmpty()) {
             return Result.success()
         }
 
@@ -101,17 +91,16 @@ class RouteWatchWorker(
             },
         )
 
-        val needVehiclesOrTrips = WatchKind.LATE in kinds || WatchKind.EARLY in kinds || openRules.isNotEmpty()
         val needAlerts = WatchKind.ALERT in kinds
 
         val (vehicles, predictions, alerts) = try {
             coroutineScope {
-                val vehDef = if (needVehiclesOrTrips) async { client.fetch(RealtimeFeed.VEHICLES).vehicles } else null
-                val tripDef = if (needVehiclesOrTrips) async { client.fetch(RealtimeFeed.TRIPS).predictions } else null
+                val vehDef = async { client.fetch(RealtimeFeed.VEHICLES).vehicles }
+                val tripDef = async { client.fetch(RealtimeFeed.TRIPS).predictions }
                 val alertDef = if (needAlerts) async { client.fetch(RealtimeFeed.ALERTS).alerts } else null
                 Triple(
-                    vehDef?.await().orEmpty(),
-                    tripDef?.await().orEmpty(),
+                    vehDef.await(),
+                    tripDef.await(),
                     alertDef?.await().orEmpty(),
                 )
             }
@@ -128,91 +117,58 @@ class RouteWatchWorker(
         }
         val notifier = WatchNotifier(applicationContext, kvStore)
 
-        if (openRules.isNotEmpty()) {
-            val noticeKinds = buildSet {
-                if (prefs.watchLate) add(WatchNotice.Kind.LATE)
-                if (prefs.watchEarly) add(WatchNotice.Kind.EARLY)
-                add(WatchNotice.Kind.CANCELLED)
-            }
-            val notices = CommuteWatch.notices(
-                rules = openRules,
-                schedule = schedule,
-                predictions = predictions,
-                vehicles = vehicles,
-                now = now,
-                lateAfter = prefs.watchLateMinutes * 60.0,
-                earlyAfter = prefs.watchEarlyMinutes * 60.0,
-                kinds = noticeKinds,
-            )
-            val timeText = TimeText(
-                zoneId = schedule.timeZone,
-                clockFormat = prefs.clockFormat,
-                arrivalStyle = prefs.arrivalStyle,
-                isSystem24Hour = DateFormat.is24HourFormat(applicationContext),
-            )
-            notifier.deliverCommuteNotices(
-                notices = notices,
-                schedule = schedule,
-                routeNames = routeNames,
-                routeColors = routeColors,
-                timeText = timeText,
-                now = now,
-            )
+        val noticeKinds = buildSet {
+            if (prefs.watchLate) add(WatchNotice.Kind.LATE)
+            if (prefs.watchEarly) add(WatchNotice.Kind.EARLY)
+            add(WatchNotice.Kind.CANCELLED)
+        }
+        val notices = CommuteWatch.notices(
+            rules = openRules,
+            schedule = schedule,
+            predictions = predictions,
+            vehicles = vehicles,
+            now = now,
+            lateAfter = prefs.watchLateMinutes * 60.0,
+            earlyAfter = prefs.watchEarlyMinutes * 60.0,
+            kinds = noticeKinds,
+        )
+        val timeText = TimeText(
+            zoneId = schedule.timeZone,
+            clockFormat = prefs.clockFormat,
+            arrivalStyle = prefs.arrivalStyle,
+            isSystem24Hour = DateFormat.is24HourFormat(applicationContext),
+        )
+        notifier.deliverCommuteNotices(
+            notices = notices,
+            schedule = schedule,
+            routeNames = routeNames,
+            routeColors = routeColors,
+            timeText = timeText,
+            now = now,
+        )
 
-            if (WatchKind.ALERT in kinds && alerts.isNotEmpty()) {
-                val openRouteIds = buildSet {
-                    for (rule in openRules) {
-                        if (rule.routeIds.isNotEmpty()) {
-                            addAll(rule.routeIds)
-                        } else {
-                            schedule.visitsByStop[rule.stopId]?.forEach { visit ->
-                                schedule.trips[visit.tripId]?.routeId?.let { add(it) }
-                            }
+        if (WatchKind.ALERT in kinds && alerts.isNotEmpty()) {
+            val openRouteIds = buildSet {
+                for (rule in openRules) {
+                    if (rule.routeIds.isNotEmpty()) {
+                        addAll(rule.routeIds)
+                    } else {
+                        schedule.visitsByStop[rule.stopId]?.forEach { visit ->
+                            schedule.trips[visit.tripId]?.routeId?.let { add(it) }
                         }
                     }
                 }
-                val alertEvents = WatchEvaluator.evaluate(
-                    status = null,
-                    alerts = alerts,
-                    now = now,
-                    routes = openRouteIds,
-                    kinds = setOf(WatchKind.ALERT),
-                )
-                if (alertEvents.isNotEmpty()) {
-                    notifier.notifyWatchEvents(
-                        events = alertEvents,
-                        routeNames = routeNames,
-                        routeColors = routeColors,
-                        now = now,
-                    )
-                }
             }
-        }
-
-        if (hasLegacy) {
-            val status = if (WatchKind.LATE in kinds || WatchKind.EARLY in kinds) {
-                ServiceStatusBuilder.build(
-                    schedule = schedule,
-                    predictions = predictions,
-                    vehicles = vehicles,
-                    now = now,
-                )
-            } else {
-                null
-            }
-            val events = WatchEvaluator.evaluate(
-                status = status,
+            val alertEvents = WatchEvaluator.evaluate(
+                status = null,
                 alerts = alerts,
                 now = now,
-                routes = prefs.watchedRoutes,
-                lines = prefs.watchedLines,
-                kinds = kinds,
-                lateAfter = prefs.watchLateMinutes * 60.0,
-                earlyAfter = prefs.watchEarlyMinutes * 60.0,
+                routes = openRouteIds,
+                kinds = setOf(WatchKind.ALERT),
             )
-            if (events.isNotEmpty()) {
+            if (alertEvents.isNotEmpty()) {
                 notifier.notifyWatchEvents(
-                    events = events,
+                    events = alertEvents,
                     routeNames = routeNames,
                     routeColors = routeColors,
                     now = now,
@@ -234,10 +190,8 @@ object RouteWatchScheduler {
 
     fun sync(context: Context, prefs: Preferences) {
         val manager = WorkManager.getInstance(context.applicationContext)
-        val active = prefs.watchEnabled &&
-            prefs.hasActiveWatch &&
-            (prefs.watchLate || prefs.watchEarly || prefs.watchAlerts)
-        if (!active) {
+        // Not tied to the three message switches: a cancelled bus is always told.
+        if (!prefs.watchEnabled || !prefs.hasActiveWatch) {
             manager.cancelUniqueWork(WORK_NAME)
             return
         }

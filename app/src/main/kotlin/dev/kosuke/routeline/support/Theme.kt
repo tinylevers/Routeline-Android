@@ -1,6 +1,7 @@
 package dev.kosuke.routeline.support
 
 import dev.kosuke.routeline.core.Route
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.util.Locale
 import kotlin.math.abs
@@ -9,8 +10,13 @@ import kotlin.math.roundToInt
 /** Palette mode controlling how transit route polylines and badges are colored. */
 @Serializable
 enum class RoutePalette {
+    @SerialName("agency")
     AGENCY,
+
+    @SerialName("distinct")
     DISTINCT,
+
+    @SerialName("quiet")
     QUIET,
 }
 

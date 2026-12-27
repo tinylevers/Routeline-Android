@@ -54,7 +54,7 @@ class DataMeter(
         DataUsage(since = source.since, wifi = source.wifi, mobile = source.mobile)
 
     companion object {
-        private const val METER_KEY = "data_usage_v1"
+        private const val METER_KEY = "dataUsage.v1"
 
         @Volatile
         private var sharedInstance: DataMeter? = null

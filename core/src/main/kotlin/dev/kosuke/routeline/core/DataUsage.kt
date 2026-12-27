@@ -35,17 +35,17 @@ enum class PredictionRefresh(val wireName: String, val seconds: Double?) {
     @SerialName("automatic")
     AUTOMATIC("automatic", null),
 
-    @SerialName("30s")
-    EVERY_30_SECONDS("30s", 30.0),
+    @SerialName("every30Seconds")
+    EVERY_30_SECONDS("every30Seconds", 30.0),
 
-    @SerialName("1m")
-    EVERY_MINUTE("1m", 60.0),
+    @SerialName("everyMinute")
+    EVERY_MINUTE("everyMinute", 60.0),
 
-    @SerialName("2m")
-    EVERY_TWO_MINUTES("2m", 120.0),
+    @SerialName("everyTwoMinutes")
+    EVERY_TWO_MINUTES("everyTwoMinutes", 120.0),
 
-    @SerialName("5m")
-    EVERY_FIVE_MINUTES("5m", 300.0),
+    @SerialName("everyFiveMinutes")
+    EVERY_FIVE_MINUTES("everyFiveMinutes", 300.0),
 
     @SerialName("manual")
     MANUAL("manual", null),
@@ -166,7 +166,7 @@ class DataUsage(
 
     @Serializable
     private data class Payload(
-        @Serializable(with = IsoInstantSerializer::class)
+        @Serializable(with = ReferenceDateSerializer::class)
         val since: Instant,
         val wifi: Map<String, Long> = emptyMap(),
         val mobile: Map<String, Long> = emptyMap(),

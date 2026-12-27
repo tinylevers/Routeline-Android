@@ -398,8 +398,6 @@ class AppModel(
                         prefs.smoothBusMovement != lastPrefs.smoothBusMovement
                     val watchChanged = prefs.watchEnabled != lastPrefs.watchEnabled ||
                         prefs.watchRules != lastPrefs.watchRules ||
-                        prefs.watchedRoutes != lastPrefs.watchedRoutes ||
-                        prefs.watchedLines != lastPrefs.watchedLines ||
                         prefs.watchLate != lastPrefs.watchLate ||
                         prefs.watchEarly != lastPrefs.watchEarly ||
                         prefs.watchAlerts != lastPrefs.watchAlerts ||
@@ -2711,7 +2709,7 @@ class AppModel(
     }
 
     private companion object {
-        const val PINNED_TIMETABLE_KEY = "timetable_pinned_v1"
+        const val PINNED_TIMETABLE_KEY = "timetable.pinned"
         const val LINK_CHECK_INTERVAL_MS = 15_000L
         const val MAX_PREDICTION_AGE_SECONDS = 180L
         const val PENDING_LOCATE_MS = 15_000L

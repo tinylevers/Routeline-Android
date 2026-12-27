@@ -21,8 +21,10 @@ import kotlin.math.floor
 @Serializable
 data class WatchRule(
     val id: String = UUID.randomUUID().toString(),
+    @SerialName("stopID")
     val stopId: String,
     /** The routes watched at the stop; empty means every route that calls there. */
+    @SerialName("routeIDs")
     val routeIds: List<String> = emptyList(),
     /** Days of the week, Monday = 0 .. Sunday = 6 (matching [ServiceDate.weekdayIndex]). */
     val days: List<Int> = listOf(0, 1, 2, 3, 4),

@@ -1,0 +1,10 @@
+{
+  "mobile" : {
+    "predictions" : 160000
+  },
+  "since" : 819692800,
+  "wifi" : {
+    "positions" : 7000,
+    "timetable" : 7340032
+  }
+}
