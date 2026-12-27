@@ -530,22 +530,28 @@ fun RootScreen(
                 }
             }
 
-            // 3. Top-left MenuButton (phone) + StatusPill, FocusChip, RouteChooser & FailureBanner
-            val topStartInset = if (isWide) leadingInsetDp.dp else 12.dp
+            // 3. Top-left MenuButton (phone); StatusPill, FocusChip, RouteChooser & FailureBanner centred between the buttons
+            if (!isWide) {
+                MenuButton(
+                    onClick = { scope.launch { drawerState.open() } },
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .statusBarsPadding()
+                        .padding(start = 12.dp, top = 12.dp),
+                )
+            }
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .align(Alignment.TopStart)
+                    .align(Alignment.TopCenter)
                     .statusBarsPadding()
-                    .padding(start = topStartInset, top = 12.dp, end = 72.dp),
+                    .padding(start = if (isWide) leadingInsetDp.dp else 68.dp, top = 12.dp, end = if (isWide) 72.dp else 68.dp)
+                    .widthIn(max = 560.dp)
+                    .fillMaxWidth(),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (!isWide) {
-                        MenuButton(onClick = { scope.launch { drawerState.open() } })
-                    }
+                // As tall as the menu button, so that the two sit level.
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.heightIn(min = 48.dp)) {
                     LiveStatusPill(
                         vehicles = uiState.vehicles,
                         isOnline = uiState.isOnline,
@@ -690,7 +696,8 @@ fun RootScreen(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .navigationBarsPadding()
-                        .padding(end = 12.dp, bottom = 16.dp),
+                        // Above the map's credit button.
+                        .padding(end = 12.dp, bottom = 40.dp),
                 )
             }
 

@@ -1,5 +1,7 @@
 package dev.kosuke.routeline
 
+import android.annotation.SuppressLint
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
@@ -29,8 +31,15 @@ class MainActivity : AppCompatActivity() {
         val NAV_DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
     }
 
+    // Phones stay upright, as the iPhone app does; tablets and unfolded phones turn freely, as the iPad app does.
+    @SuppressLint("SourceLockedOrientationActivity")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestedOrientation = if (resources.configuration.smallestScreenWidthDp < 600) {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
         enableEdgeToEdge()
         setContent {
             val appViewModel: AppViewModel = viewModel()

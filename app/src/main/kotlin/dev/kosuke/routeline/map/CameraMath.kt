@@ -17,7 +17,10 @@ data class EdgePadding(
 object CameraMath {
     private const val METERS_PER_DEGREE = 111_320.0
     private const val BASE_PADDING = 40.0
-    private const val TOP_PADDING = 80.0
+    // Room for the chip and the buttons at the top, as on iOS.
+    private const val PHONE_TOP_PADDING = 130.0
+    private const val WIDE_TOP_PADDING = 100.0
+    private const val WIDE_RIGHT_PADDING = 80.0
     private const val MIN_PHONE_BOTTOM_PADDING = 350.0
 
     /**
@@ -56,14 +59,14 @@ object CameraMath {
     ): EdgePadding {
         val raw = if (wide) {
             EdgePadding(
-                top = TOP_PADDING,
+                top = WIDE_TOP_PADDING,
                 left = leadingInset.coerceAtLeast(0.0) + BASE_PADDING,
                 bottom = bottomInset.coerceAtLeast(0.0) + BASE_PADDING,
-                right = BASE_PADDING,
+                right = WIDE_RIGHT_PADDING,
             )
         } else {
             EdgePadding(
-                top = TOP_PADDING,
+                top = PHONE_TOP_PADDING,
                 left = BASE_PADDING,
                 bottom = maxOf(MIN_PHONE_BOTTOM_PADDING, bottomInset.coerceAtLeast(0.0) + BASE_PADDING),
                 right = BASE_PADDING,
