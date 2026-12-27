@@ -109,7 +109,7 @@
     <item quantity="other">これまでに記録できたのは%1$d日分だけなので，数字はまだ粗いです．記録が増えるほど精度が上がります．</item>
   </plurals>
   <string name="stop_reliability_not_enough_history">この時間帯の履歴はまだ足りません．</string>
-  <string name="punctuality_two_hour_note">停留所別の集計は2時間単位のため，隣り合う時間帯は同じ値になります．</string>
+  <string name="punctuality_two_hour_note">停留所の数字は2時間ごとのまとまりなので，同じまとまりの棒は同じ高さになります．</string>
   <string name="arrival_live">ライブ</string>
   <string name="arrival_scheduled">時刻表どおり</string>
   <string name="arrival_cancelled">運休</string>
@@ -236,7 +236,7 @@
   </plurals>
 
   <!-- Punctuality Detail -->
-  <string name="punctuality_title">定時性データ</string>
+  <string name="punctuality_title">定時性</string>
   <string name="punctuality_weekdays">平日</string>
   <string name="punctuality_weekends">土日</string>
   <string name="punctuality_this_stop">このバス停</string>
@@ -247,16 +247,12 @@
   <plurals name="punctuality_arrivals_count">
     <item quantity="other">%1$d件の通過</item>
   </plurals>
-  <string name="punctuality_hourly_chart">時間帯別の定時率</string>
-  <string name="punctuality_spread_chart" formatted="false">到着時間のばらつき (10%〜90%点)</string>
-  <string name="punctuality_inspect_hour">%1$02d時台 \u00B7 p10 %2$s / p50 %3$s / p90 %4$s (%5$d件)</string>
-  <string name="punctuality_tap_hour_hint">バーをタップして詳細を表示</string>
-  <string name="punctuality_footer_thresholds">早発 &lt; \u22121分 \u00B7 定刻 \u22121〜+5分 \u00B7 遅延 &gt; +5分</string>
-  <plurals name="punctuality_footer_days">
-    <item quantity="other">集計期間 %1$s 〜 %2$s (%3$d日間)</item>
-  </plurals>
-  <string name="punctuality_rough_estimate">概算値 \u00B7 集計日数が7日未満です</string>
-  <string name="punctuality_no_data">この条件の定時性データはありません．</string>
+  <string name="punctuality_hourly_chart">時間帯ごと</string>
+  <string name="punctuality_spread_chart">時刻表とのずれ</string>
+  <string name="punctuality_tap_hour_hint">棒に触れると，その時間帯の詳細が出ます．</string>
+  <string name="punctuality_footer_thresholds">「早い」は時刻表より1分以上前（時刻どおりに着いた人は乗り遅れます），「遅れ」は5分以上後です．記録したバスの位置を時刻表と比べた数字です．</string>
+  <string name="punctuality_rough_estimate">記録は%1$d日分だけなので，この数字は目安です．</string>
+  <string name="punctuality_no_data">履歴がまだ足りません．Routeline は記録を続けているので，日が経つにつれて増えていきます．</string>
 
   <!-- Watch & Reminders Notifications -->
   <string name="notif_channel_watch_name">路線ウォッチ通知</string>
@@ -648,4 +644,13 @@
   <string name="timetable_day">日付</string>
   <string name="timetable_route_label">路線</string>
   <string name="timetable_route">路線 %1$s</string>
+  <string name="punctuality_all_day">1日全体</string>
+  <string name="punctuality_about">この数字について</string>
+  <string name="punctuality_spread_note">棒は10台中8台が収まった範囲，点は真ん中のバスです．線より下は早く，上は遅れて着いたことを表します．</string>
+  <string name="punctuality_hour_shares">早い%1$d%% · 定時%2$d%% · 遅れ%3$d%%</string>
+  <string name="punctuality_hour_spread">真ん中のバスは%1$s，10台中8台は%2$s〜%3$s · %4$s</string>
+  <string name="punctuality_minutes_late">+%1$d分</string>
+  <string name="punctuality_minutes_early">−%1$d分</string>
+  <string name="punctuality_exactly_on_time">定時</string>
+  <string name="punctuality_footer_days">%1$d日分を記録（%2$s〜%3$s）．到着は全路線・全停留所の合計で%4$d回．到着数が十分な時間帯だけ描いています．</string>
 </resources>

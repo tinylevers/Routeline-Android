@@ -112,7 +112,7 @@
     <item quantity="other">Only %1$d days have been recorded so far, so these numbers are rough. They improve as recordings accumulate.</item>
   </plurals>
   <string name="stop_reliability_not_enough_history">Not enough history for this time yet.</string>
-  <string name="punctuality_two_hour_note">Figures for a stop come in two-hour blocks, so paired hours share the same values.</string>
+  <string name="punctuality_two_hour_note">Figures for a stop come in two-hour blocks, so the bars of a block are equal.</string>
   <string name="arrival_live">Live</string>
   <string name="arrival_scheduled">Scheduled</string>
   <string name="arrival_cancelled">Cancelled</string>
@@ -244,7 +244,7 @@
   </plurals>
 
   <!-- Punctuality Detail -->
-  <string name="punctuality_title">Reliability</string>
+  <string name="punctuality_title">Punctuality</string>
   <string name="punctuality_weekdays">Weekdays</string>
   <string name="punctuality_weekends">Weekends</string>
   <string name="punctuality_this_stop">This stop</string>
@@ -256,17 +256,12 @@
     <item quantity="one">%1$d arrival</item>
     <item quantity="other">%1$d arrivals</item>
   </plurals>
-  <string name="punctuality_hourly_chart">Hourly on-time breakdown</string>
-  <string name="punctuality_spread_chart">Typical arrival spread (10th–90th percentile)</string>
-  <string name="punctuality_inspect_hour">%1$02d:00 \u00B7 p10 %2$s / p50 %3$s / p90 %4$s (%5$d)</string>
-  <string name="punctuality_tap_hour_hint">Tap a bar to inspect percentiles</string>
-  <string name="punctuality_footer_thresholds">Early &lt; \u22121 min \u00B7 On time \u22121 to +5 min \u00B7 Late &gt; +5 min</string>
-  <plurals name="punctuality_footer_days">
-    <item quantity="one">Recorded %1$s \u2013 %2$s (%3$d day)</item>
-    <item quantity="other">Recorded %1$s \u2013 %2$s (%3$d days)</item>
-  </plurals>
-  <string name="punctuality_rough_estimate">Rough estimate \u00B7 fewer than 7 recorded days</string>
-  <string name="punctuality_no_data">No historical punctuality data for this selection.</string>
+  <string name="punctuality_hourly_chart">By hour of the day</string>
+  <string name="punctuality_spread_chart">How far from the timetable</string>
+  <string name="punctuality_tap_hour_hint">Touch a bar for the details of that hour.</string>
+  <string name="punctuality_footer_thresholds">Early means more than a minute before the timetable (a rider who arrives on time misses the bus), late more than five minutes after it. The numbers come from recorded bus positions compared with the timetable.</string>
+  <string name="punctuality_rough_estimate">Only %1$d days have been recorded so far, so these numbers are rough.</string>
+  <string name="punctuality_no_data">Not enough history for this yet. Routeline keeps recording, so it fills in as days go by.</string>
 
   <!-- Watch & Reminders Notifications -->
   <string name="notif_channel_watch_name">Route Watch</string>
@@ -661,4 +656,13 @@
   <string name="timetable_day">Day</string>
   <string name="timetable_route_label">Route</string>
   <string name="timetable_route">Route %1$s</string>
+  <string name="punctuality_all_day">All day</string>
+  <string name="punctuality_about">About these numbers</string>
+  <string name="punctuality_spread_note">The bar spans where 8 of 10 buses were; the dot is the middle bus. Below the line the bus was early, above it late.</string>
+  <string name="punctuality_hour_shares">%1$d%% early · %2$d%% on time · %3$d%% late</string>
+  <string name="punctuality_hour_spread">Middle bus %1$s; 8 of 10 between %2$s and %3$s · %4$s</string>
+  <string name="punctuality_minutes_late">+%1$d min</string>
+  <string name="punctuality_minutes_early">−%1$d min</string>
+  <string name="punctuality_exactly_on_time">on time</string>
+  <string name="punctuality_footer_days">%1$d days recorded (%2$s to %3$s). %4$d arrivals over every route and stop together. Only hours with enough arrivals are drawn.</string>
 </resources>
