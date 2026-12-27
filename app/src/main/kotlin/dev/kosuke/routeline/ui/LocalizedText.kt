@@ -156,7 +156,7 @@ internal fun localizedNoBuses(outlook: ServiceOutlook?, now: Instant, timeText: 
         } else {
             listOfNotNull(
                 stringResource(R.string.routes_no_buses_now),
-                if (outlook.isInfrequent) stringResource(R.string.routes_only_trips, today.trips) else null,
+                if (outlook.isInfrequent) pluralStringResource(R.plurals.routes_only_trips, today.trips, today.trips) else null,
                 next,
             ).joinToString(" \u00B7 ")
         }

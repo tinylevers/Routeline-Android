@@ -30,7 +30,6 @@
   <string name="action_cancel">Cancel</string>
   <string name="action_remove">Remove</string>
   <string name="action_save">Save</string>
-  <string name="action_delete">Delete</string>
   <string name="action_done">Done</string>
   <string name="action_more_options">More options</string>
   <string name="duration_minutes_short">%1$d min</string>
@@ -238,7 +237,6 @@
   <string name="journey_show_on_map">Show on map</string>
   <string name="journey_share">Share</string>
   <string name="journey_remind_me">Remind me %1$d min before leaving</string>
-  <string name="journey_reminder_set">Reminder set</string>
   <string name="journey_reminder_too_late">It is too late for a reminder: this journey starts very soon.</string>
   <plurals name="journey_ride_stops">
     <item quantity="one">%1$d stop</item>
@@ -262,7 +260,10 @@
   <string name="punctuality_spread_chart">How far from the timetable</string>
   <string name="punctuality_tap_hour_hint">Touch a bar for the details of that hour.</string>
   <string name="punctuality_footer_thresholds">Early means more than a minute before the timetable (a rider who arrives on time misses the bus), late more than five minutes after it. The numbers come from recorded bus positions compared with the timetable.</string>
-  <string name="punctuality_rough_estimate">Only %1$d days have been recorded so far, so these numbers are rough.</string>
+  <plurals name="punctuality_rough_estimate">
+    <item quantity="one">Only %1$d day has been recorded so far, so these numbers are rough.</item>
+    <item quantity="other">Only %1$d days have been recorded so far, so these numbers are rough.</item>
+  </plurals>
   <string name="punctuality_no_data">Not enough history for this yet. Routeline keeps recording, so it fills in as days go by.</string>
 
   <!-- Watch & Reminders Notifications -->
@@ -350,10 +351,8 @@
   <string name="settings_reminder_lead">Remind me before leaving</string>
   <string name="settings_saved_places">Saved places</string>
 
-  <string name="settings_sec_timetable">Timetable</string>
   <string name="settings_timetable_refreshing">Refreshing timetable\u2026</string>
 
-  <string name="settings_sec_about">About</string>
   <string name="settings_version">Version</string>
   <string name="settings_reset">Reset settings</string>
   <string name="settings_reset_confirm_title">Reset all settings?</string>
@@ -405,9 +404,6 @@
   <string name="my_buses_from">From</string>
   <string name="my_buses_to">To</string>
   <string name="my_buses_hours_invalid">The end has to be after the start.</string>
-  <string name="my_buses_summary_off">Off</string>
-  <string name="my_buses_summary_none">No buses added</string>
-  <string name="my_buses_summary_count">%1$d active</string>
   <string name="weekday_mon_short">M</string>
   <string name="weekday_tue_short">T</string>
   <string name="weekday_wed_short">W</string>
@@ -436,7 +432,6 @@
   <string name="timetables_result_up_to_date">The timetable is up to date.</string>
   <string name="timetables_result_unreadable">That timetable could not be opened, so the current one stays in use.</string>
   <string name="timetables_result_failed">Could not reach the server.</string>
-  <string name="timetables_stored_count">%1$d saved</string>
   <string name="timetables_not_in_active">Not in this timetable</string>
   <string name="timetables_missing_favorites">Favorite stops</string>
   <string name="timetables_missing_saved_trips">Saved trips</string>
@@ -593,7 +588,10 @@
   <string name="routes_no_buses_now">No buses right now</string>
   <string name="routes_next_at">next %1$s</string>
   <string name="routes_not_reporting">A trip is scheduled but no bus is reporting</string>
-  <string name="routes_only_trips">only %1$d trips today</string>
+  <plurals name="routes_only_trips">
+    <item quantity="one">only %1$d trip today</item>
+    <item quantity="other">only %1$d trips today</item>
+  </plurals>
   <string name="search_empty_hint">Search by stop name or stop number.</string>
   <string name="search_no_results_for">No results for “%1$s”</string>
   <string name="info_updated">Updated %1$d s ago</string>

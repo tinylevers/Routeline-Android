@@ -255,7 +255,7 @@ fun PunctualityDetailSheet(
             )
             if (punctuality.days < 7) {
                 Text(
-                    text = stringResource(R.string.punctuality_rough_estimate, punctuality.days),
+                    text = pluralStringResource(R.plurals.punctuality_rough_estimate, punctuality.days, punctuality.days),
                     style = MaterialTheme.typography.bodySmall,
                     color = StatusColors.late,
                 )

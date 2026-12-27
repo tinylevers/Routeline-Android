@@ -30,7 +30,6 @@
   <string name="action_cancel">キャンセル</string>
   <string name="action_remove">削除</string>
   <string name="action_save">保存</string>
-  <string name="action_delete">削除</string>
   <string name="action_done">完了</string>
   <string name="action_more_options">その他のオプション</string>
   <string name="duration_minutes_short">%1$d分</string>
@@ -231,7 +230,6 @@
   <string name="journey_show_on_map">地図で表示</string>
   <string name="journey_share">共有</string>
   <string name="journey_remind_me">出発の%1$d分前に通知</string>
-  <string name="journey_reminder_set">通知を設定しました</string>
   <string name="journey_reminder_too_late">この経路はまもなく出発するため，通知を設定できません．</string>
   <plurals name="journey_ride_stops">
     <item quantity="other">%1$d停留所</item>
@@ -253,7 +251,9 @@
   <string name="punctuality_spread_chart">時刻表とのずれ</string>
   <string name="punctuality_tap_hour_hint">棒に触れると，その時間帯の詳細が出ます．</string>
   <string name="punctuality_footer_thresholds">「早い」は時刻表より1分以上前（時刻どおりに着いた人は乗り遅れます），「遅れ」は5分以上後です．記録したバスの位置を時刻表と比べた数字です．</string>
-  <string name="punctuality_rough_estimate">記録は%1$d日分だけなので，この数字は目安です．</string>
+  <plurals name="punctuality_rough_estimate">
+    <item quantity="other">記録は%1$d日分だけなので，この数字は目安です．</item>
+  </plurals>
   <string name="punctuality_no_data">履歴がまだ足りません．Routeline は記録を続けているので，日が経つにつれて増えていきます．</string>
 
   <!-- Watch & Reminders Notifications -->
@@ -341,10 +341,8 @@
   <string name="settings_reminder_lead">出発前に通知</string>
   <string name="settings_saved_places">保存した場所</string>
 
-  <string name="settings_sec_timetable">時刻表</string>
   <string name="settings_timetable_refreshing">時刻表を更新中…</string>
 
-  <string name="settings_sec_about">このアプリについて</string>
   <string name="settings_version">バージョン</string>
   <string name="settings_reset">設定をリセット</string>
   <string name="settings_reset_confirm_title">すべての設定をリセットしますか？</string>
@@ -396,9 +394,6 @@
   <string name="my_buses_from">出発</string>
   <string name="my_buses_to">到着</string>
   <string name="my_buses_hours_invalid">終了は開始より後にしてください．</string>
-  <string name="my_buses_summary_off">オフ</string>
-  <string name="my_buses_summary_none">未登録</string>
-  <string name="my_buses_summary_count">%1$d 件有効</string>
   <string name="weekday_mon_short">月</string>
   <string name="weekday_tue_short">火</string>
   <string name="weekday_wed_short">水</string>
@@ -427,7 +422,6 @@
   <string name="timetables_result_up_to_date">時刻表は最新です．</string>
   <string name="timetables_result_unreadable">この時刻表は開けなかったため，今の時刻表を使い続けます．</string>
   <string name="timetables_result_failed">サーバーに接続できませんでした．</string>
-  <string name="timetables_stored_count">%1$d 件保存済み</string>
   <string name="timetables_not_in_active">今の時刻表にないもの</string>
   <string name="timetables_missing_favorites">お気に入りのバス停</string>
   <string name="timetables_missing_saved_trips">保存した経路</string>
@@ -583,7 +577,9 @@
   <string name="routes_no_buses_now">現在バスはいません</string>
   <string name="routes_next_at">次は%1$s</string>
   <string name="routes_not_reporting">運行予定はありますが，位置を送っているバスはいません</string>
-  <string name="routes_only_trips">本日は%1$d便のみ</string>
+  <plurals name="routes_only_trips">
+    <item quantity="other">本日は%1$d便のみ</item>
+  </plurals>
   <string name="search_empty_hint">バス停名または番号で検索できます．</string>
   <string name="search_no_results_for">“%1$s”の検索結果はありません</string>
   <string name="info_updated">%1$d秒前に更新</string>
