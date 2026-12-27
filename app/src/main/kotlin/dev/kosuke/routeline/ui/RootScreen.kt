@@ -353,7 +353,7 @@ fun RootScreen(
             uiState.showMyBuses -> model.setShowMyBuses(false)
             uiState.showTimetables -> model.setShowTimetables(false)
             uiState.showLicenses -> model.setShowLicenses(false)
-            uiState.settingsPage != null -> model.setSettingsPage(null)
+            uiState.settingsPage != null -> model.closeSettingsPage()
             uiState.showSettings -> model.setShowSettings(false)
             uiState.showRoutesSheet -> model.setShowRoutesSheet(false)
             uiState.showSearchSheet -> model.setShowSearchSheet(false)
@@ -988,7 +988,7 @@ fun RootScreen(
                     uiState.showTimetables -> model.setShowTimetables(false)
                     uiState.showLicenses -> model.setShowLicenses(false)
                     uiState.showDataSettings -> model.setShowDataSettings(false)
-                    uiState.settingsPage != null -> model.setSettingsPage(null)
+                    uiState.settingsPage != null -> model.closeSettingsPage()
                     else -> model.setShowSettings(false)
                 }
             },
@@ -1068,16 +1068,15 @@ fun RootScreen(
                                 allowsMyLocation = false,
                                 overlay = uiState.overlay,
                                 preferences = uiState.preferences,
-                                nearbyStopIds = uiState.nearbyStopIds,
-                                isDark = isDark,
+                                isOnline = uiState.isOnline,
+                                locationDenied = uiState.locationDenied,
                                 onRequestLocationPermission = ::requestLocationPermissionIfMissing,
                                 onSavePlace = model.preferencesStore::savePlace,
-                                onRemovePlace = model.preferencesStore::removePlace,
                                 onPick = { choice -> if (choice is PlaceChoice.Point) onPick(choice.point) },
                                 onDismiss = onDismiss,
                             )
                         },
-                        onBack = { model.setSettingsPage(null) },
+                        onBack = model::closeSettingsPage,
                         onClose = { model.setShowSettings(false) },
                     )
                 }
@@ -1297,46 +1296,65 @@ private fun PlanScreenHost(
     }
 
     PlanScreen(
-        from = uiState.planFrom,
-        to = uiState.planTo,
-        vias = uiState.planVias,
-        timeMode = uiState.planTimeMode,
-        targetInstant = uiState.planTargetInstant,
-        journeys = uiState.planJourneys,
-        hasSearched = uiState.planHasSearched,
-        needsLocation = uiState.planNeedsLocation,
-        isPlanning = uiState.isPlanning,
-        isSavedTrip = isSaved,
+        state = PlanState(
+            from = uiState.planFrom,
+            to = uiState.planTo,
+            vias = uiState.planVias,
+            timeMode = uiState.planTimeMode,
+            targetInstant = uiState.planTargetInstant,
+            journeys = uiState.planJourneys,
+            hasSearched = uiState.planHasSearched,
+            needsLocation = uiState.planNeedsLocation,
+            isPlanning = uiState.isPlanning,
+            isLoadingMore = uiState.planIsLoadingMore,
+            noEarlier = uiState.planNoEarlier,
+            noLater = uiState.planNoLater,
+            timetableReady = uiState.schedule != null,
+            isSavedTrip = isSaved,
+        ),
+        actions = PlanActions(
+            setFrom = model::setPlanFrom,
+            setTo = model::setPlanTo,
+            swap = model::swapPlanEnds,
+            addVia = model::addPlanVia,
+            setViaPlace = model::updatePlanViaPlace,
+            setViaDwell = model::updatePlanViaDwell,
+            removeVia = model::removePlanVia,
+            setTimeMode = model::setPlanTimeMode,
+            setTargetInstant = model::setPlanTargetInstant,
+            toggleSaved = {
+                uiState.planTo?.let { model.preferencesStore.toggleSavedTrip(uiState.planFrom, it, uiState.planVias) }
+            },
+            openTrip = { trip ->
+                onRequestLocationPermission()
+                model.openSavedTrip(trip)
+            },
+            search = model::runPlanSearch,
+            loadEarlier = model::loadEarlierJourneys,
+            loadLater = model::loadLaterJourneys,
+            openJourney = model::openJourneyDetail,
+            savePlace = model.preferencesStore::savePlace,
+            removePlace = model.preferencesStore::removePlace,
+            directionsTo = { point ->
+                onRequestLocationPermission()
+                model.startDirectionsTo(point)
+            },
+            directionsFrom = model::startDirectionsFrom,
+            editPlaces = model::openSavedPlaces,
+            removeTrip = model.preferencesStore::removeSavedTrip,
+            moveTrip = model.preferencesStore::moveSavedTrip,
+            updatePreferences = model.preferencesStore::update,
+            requestLocationPermission = onRequestLocationPermission,
+            turnOnLocation = onTurnOnLocation,
+            close = { model.setAppMode(AppMode.MAP) },
+        ),
         overlay = uiState.overlay,
         preferences = uiState.preferences,
-        nearbyStopIds = uiState.nearbyStopIds,
         timeText = timeText,
-        isDark = isDark,
+        now = uiState.now,
+        isOnline = uiState.isOnline,
+        locationDenied = uiState.locationDenied,
         showCloseButton = showCloseButton,
-        onSetFrom = model::setPlanFrom,
-        onSetTo = model::setPlanTo,
-        onSwap = model::swapPlanEnds,
-        onAddVia = model::addPlanVia,
-        onUpdateViaPlace = model::updatePlanViaPlace,
-        onUpdateViaDwell = model::updatePlanViaDwell,
-        onRemoveVia = model::removePlanVia,
-        onSetTimeMode = model::setPlanTimeMode,
-        onSetTargetInstant = model::setPlanTargetInstant,
-        onToggleSaveTrip = {
-            val to = uiState.planTo ?: return@PlanScreen
-            model.preferencesStore.toggleSavedTrip(uiState.planFrom, to, uiState.planVias)
-        },
-        onOpenSavedTrip = model::openSavedTrip,
-        onSearch = model::runPlanSearch,
-        onLoadEarlier = model::loadEarlierJourneys,
-        onLoadLater = model::loadLaterJourneys,
-        onOpenJourney = model::openJourneyDetail,
-        onSavePlace = model.preferencesStore::savePlace,
-        onRemovePlace = model.preferencesStore::removePlace,
-        onUpdatePreferences = model.preferencesStore::update,
-        onRequestLocationPermission = onRequestLocationPermission,
-        onTurnOnLocation = onTurnOnLocation,
-        onClose = { model.setAppMode(AppMode.MAP) },
     )
 }
 
@@ -1548,9 +1566,10 @@ private fun ActiveSheetContent(
                 fromLabel = activeSheet.fromLabel,
                 toLabel = activeSheet.toLabel,
                 overlay = uiState.overlay,
+                punctuality = uiState.punctuality,
                 timeText = timeText,
                 palette = uiState.preferences.routePalette,
-                isDark = isDark,
+                reminderLeadMinutes = uiState.preferences.reminderLeadMinutes,
                 isReminderSet = activeSheet.journey.id in uiState.scheduledReminderIds,
                 onShowOnMap = {
                     model.showJourneyOnMap(

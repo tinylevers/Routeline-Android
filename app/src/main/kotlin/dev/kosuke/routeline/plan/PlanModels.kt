@@ -22,7 +22,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import java.util.UUID
 import kotlin.coroutines.resume
-import kotlin.math.abs
 
 /** Origin or destination selection in the trip planner. */
 sealed class PlaceChoice {
@@ -64,64 +63,40 @@ enum class JourneyHighlight {
 object PlanOrdering {
     fun sorted(journeys: List<Journey>, sort: JourneySort): List<Journey> {
         val comparator = when (sort) {
-            JourneySort.DEPARTURE -> compareBy<Journey> { it.departure }
-                .thenBy { it.arrival }
-                .thenBy { it.transfers }
-                .thenBy { it.id }
-            JourneySort.ARRIVAL -> compareBy<Journey> { it.arrival }
-                .thenBy { it.departure }
-                .thenBy { it.transfers }
-                .thenBy { it.id }
-            JourneySort.FEWEST_TRANSFERS -> compareBy<Journey> { it.transfers }
-                .thenBy { it.arrival }
-                .thenBy { it.walkingMeters }
-                .thenBy { it.id }
-            JourneySort.LEAST_WALKING -> compareBy<Journey> { it.walkingMeters }
-                .thenBy { it.arrival }
-                .thenBy { it.transfers }
-                .thenBy { it.id }
+            JourneySort.DEPARTURE -> compareBy<Journey> { it.departure }.thenBy { it.arrival }
+            JourneySort.ARRIVAL -> compareBy<Journey> { it.arrival }.thenBy { it.departure }
+            JourneySort.FEWEST_TRANSFERS -> compareBy<Journey> { it.transfers }.thenBy { it.arrival }
+            // Within 50 metres counts as the same walk.
+            JourneySort.LEAST_WALKING -> compareBy<Journey> { (it.walkingMeters / 50).toInt() }.thenBy { it.arrival }
         }
         return journeys.sortedWith(comparator)
     }
 
+    /**
+     * Which of the results stands out: the shortest trip, the one with fewest transfers, the one with least walking.
+     * A highlight is only given when it tells one journey from the others.
+     */
     fun highlights(journeys: List<Journey>): Map<String, List<JourneyHighlight>> {
         if (journeys.size < 2) return emptyMap()
-
         val result = LinkedHashMap<String, MutableList<JourneyHighlight>>()
-        fun mark(journeyId: String, badge: JourneyHighlight) {
-            result.getOrPut(journeyId) { mutableListOf() }.add(badge)
+        fun mark(best: Journey, highlight: JourneyHighlight, distinct: Boolean) {
+            if (distinct) result.getOrPut(best.id) { mutableListOf() }.add(highlight)
         }
-
-        val minDuration = journeys.minOf { it.durationSeconds }
-        val maxDuration = journeys.maxOf { it.durationSeconds }
-        if (maxDuration - minDuration > 1.0) {
-            for (j in journeys) {
-                if (abs(j.durationSeconds - minDuration) <= 1.0) {
-                    mark(j.id, JourneyHighlight.FASTEST)
-                }
-            }
-        }
-
-        val minTransfers = journeys.minOf { it.transfers }
-        val maxTransfers = journeys.maxOf { it.transfers }
-        if (maxTransfers > minTransfers) {
-            for (j in journeys) {
-                if (j.transfers == minTransfers) {
-                    mark(j.id, JourneyHighlight.FEWEST_TRANSFERS)
-                }
-            }
-        }
-
-        val minWalk = journeys.minOf { it.walkingMeters }
-        val maxWalk = journeys.maxOf { it.walkingMeters }
-        if (maxWalk - minWalk > 1.0) {
-            for (j in journeys) {
-                if (abs(j.walkingMeters - minWalk) <= 1.0) {
-                    mark(j.id, JourneyHighlight.LEAST_WALKING)
-                }
-            }
-        }
-
+        mark(
+            journeys.minBy { it.durationSeconds },
+            JourneyHighlight.FASTEST,
+            journeys.map { (it.durationSeconds / 60).toInt() }.toSet().size > 1,
+        )
+        mark(
+            journeys.minWith(compareBy<Journey> { it.transfers }.thenBy { it.durationSeconds }),
+            JourneyHighlight.FEWEST_TRANSFERS,
+            journeys.map { it.transfers }.toSet().size > 1,
+        )
+        mark(
+            journeys.minWith(compareBy<Journey> { it.walkingMeters }.thenBy { it.durationSeconds }),
+            JourneyHighlight.LEAST_WALKING,
+            journeys.map { (it.walkingMeters / 100).toInt() }.toSet().size > 1,
+        )
         return result
     }
 }

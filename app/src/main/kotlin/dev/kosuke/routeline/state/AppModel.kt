@@ -260,6 +260,8 @@ data class AppUiState(
     val timetableUpdateResult: TimetableUpdateResult? = null,
     /** The page open under Settings that has no flag of its own. */
     val settingsPage: SettingsPage? = null,
+    /** True when that page was opened from elsewhere, so that leaving it closes Settings. */
+    val settingsPageOnly: Boolean = false,
     val droppedPin: Coordinate? = null,
     val planFrom: PlaceChoice = PlaceChoice.MyLocation,
     val planTo: PlaceChoice? = null,
@@ -270,6 +272,10 @@ data class AppUiState(
     val planHasSearched: Boolean = false,
     val isPlanning: Boolean = false,
     val planNeedsLocation: Boolean = false,
+    /** Set when looking for earlier or later journeys found nothing new, so that the button goes away. */
+    val planNoEarlier: Boolean = false,
+    val planNoLater: Boolean = false,
+    val planIsLoadingMore: Boolean = false,
     val isRefreshingTimetable: Boolean = false,
     val scheduledReminderIds: Set<String> = emptySet(),
     val nearbyStopIds: List<String> = emptyList(),
@@ -1914,6 +1920,7 @@ class AppModel(
                 showMyBuses = if (!show) false else it.showMyBuses,
                 showTimetables = if (!show) false else it.showTimetables,
                 settingsPage = if (!show) null else it.settingsPage,
+                settingsPageOnly = if (!show) false else it.settingsPageOnly,
                 timetableUpdateResult = if (!show) null else it.timetableUpdateResult,
             )
         }
@@ -1921,6 +1928,17 @@ class AppModel(
 
     fun setSettingsPage(page: SettingsPage?) {
         _uiState.update { it.copy(settingsPage = page) }
+    }
+
+    /** The saved places and trips, opened from the planner. */
+    fun openSavedPlaces() {
+        _uiState.update {
+            it.copy(showSettings = true, settingsPage = SettingsPage.SAVED_PLACES, settingsPageOnly = true)
+        }
+    }
+
+    fun closeSettingsPage() {
+        if (_uiState.value.settingsPageOnly) setShowSettings(false) else setSettingsPage(null)
     }
 
     fun setShowLicenses(show: Boolean) {
@@ -2072,113 +2090,93 @@ class AppModel(
     // --- Trip Planner Operations ---
 
     fun setPlanFrom(choice: PlaceChoice) {
-        _uiState.update { it.copy(planFrom = choice, planNeedsLocation = false) }
-        if (_uiState.value.planTo != null) runPlanSearch()
+        _uiState.update { it.copy(planFrom = choice) }
+        planAgain()
     }
 
-    fun setPlanTo(choice: PlaceChoice?) {
-        _uiState.update { it.copy(planTo = choice, planNeedsLocation = false) }
-        if (choice != null) runPlanSearch()
+    fun setPlanTo(choice: PlaceChoice) {
+        _uiState.update { it.copy(planTo = choice) }
+        planAgain()
     }
 
     fun swapPlanEnds() {
         val current = _uiState.value
         val to = current.planTo ?: return
-        _uiState.update {
-            it.copy(
-                planFrom = to,
-                planTo = current.planFrom,
-                planVias = current.planVias.reversed(),
-                planNeedsLocation = false,
-            )
-        }
-        runPlanSearch()
+        _uiState.update { it.copy(planFrom = to, planTo = current.planFrom, planVias = current.planVias.reversed()) }
+        planAgain()
     }
 
     fun addPlanVia() {
-        _uiState.update { cur ->
-            if (cur.planVias.size >= MAX_VIA_STOPS) return@update cur
-            cur.copy(planVias = cur.planVias + PlanVia())
-        }
+        if (_uiState.value.planVias.size >= MAX_VIA_STOPS) return
+        _uiState.update { it.copy(planVias = it.planVias + PlanVia()) }
+        clearPlanResults()
     }
 
-    fun updatePlanViaPlace(viaId: String, place: PlaceChoice?) {
+    fun updatePlanViaPlace(viaId: String, place: PlaceChoice) {
         _uiState.update { cur ->
-            cur.copy(
-                planVias = cur.planVias.map { if (it.id == viaId) it.copy(place = place) else it },
-                planNeedsLocation = false,
-            )
+            cur.copy(planVias = cur.planVias.map { if (it.id == viaId) it.copy(place = place) else it })
         }
-        if (_uiState.value.planTo != null && place != null) {
-            runPlanSearch()
-        }
+        planAgain()
     }
 
     fun updatePlanViaDwell(viaId: String, dwellMinutes: Int) {
         _uiState.update { cur ->
-            cur.copy(
-                planVias = cur.planVias.map { if (it.id == viaId) it.copy(dwellMinutes = dwellMinutes) else it },
-            )
+            cur.copy(planVias = cur.planVias.map { if (it.id == viaId) it.copy(dwellMinutes = dwellMinutes) else it })
         }
-        if (_uiState.value.planTo != null && _uiState.value.planHasSearched) {
-            runPlanSearch()
-        }
+        clearPlanResults()
     }
 
     fun removePlanVia(viaId: String) {
-        _uiState.update { cur ->
-            cur.copy(planVias = cur.planVias.filterNot { it.id == viaId })
-        }
-        if (_uiState.value.planTo != null && _uiState.value.planHasSearched) {
-            runPlanSearch()
-        }
+        _uiState.update { cur -> cur.copy(planVias = cur.planVias.filterNot { it.id == viaId }) }
+        clearPlanResults()
     }
 
     fun setPlanTimeMode(mode: PlanTimeMode) {
         _uiState.update { cur ->
-            val target = if (mode == PlanTimeMode.LEAVE_NOW || cur.planTimeMode == PlanTimeMode.LEAVE_NOW) {
-                Instant.now()
+            val target = if (cur.planTimeMode == PlanTimeMode.LEAVE_NOW) {
+                Instant.now().plusSeconds(PLAN_DEFAULT_AHEAD_SECONDS)
             } else {
                 cur.planTargetInstant
             }
             cur.copy(planTimeMode = mode, planTargetInstant = target)
         }
-        if (_uiState.value.planTo != null) runPlanSearch()
+        // A time of your own waits for the button; leaving now is planned at once.
+        if (mode == PlanTimeMode.LEAVE_NOW) planAgain() else clearPlanResults()
     }
 
     fun setPlanTargetInstant(instant: Instant) {
         _uiState.update { it.copy(planTargetInstant = instant) }
-        if (_uiState.value.planTo != null) runPlanSearch()
+        clearPlanResults()
     }
 
     fun startDirectionsTo(point: PlanPoint) {
         _uiState.update {
+            val destination = PlaceChoice.Point(point)
             it.copy(
-                planTo = PlaceChoice.Point(point),
+                planFrom = if (it.planFrom == destination) PlaceChoice.MyLocation else it.planFrom,
+                planTo = destination,
                 activeSheet = null,
                 appMode = AppMode.PLAN,
                 droppedPin = null,
                 showSearchSheet = false,
-                planNeedsLocation = false,
             ).withSyncedShownJourney()
         }
-        runPlanSearch()
+        planAgain()
     }
 
     fun startDirectionsFrom(point: PlanPoint) {
         _uiState.update {
+            val start = PlaceChoice.Point(point)
             it.copy(
-                planFrom = PlaceChoice.Point(point),
+                planFrom = start,
+                planTo = if (it.planTo == start) null else it.planTo,
                 activeSheet = null,
                 appMode = AppMode.PLAN,
                 droppedPin = null,
                 showSearchSheet = false,
-                planNeedsLocation = false,
             ).withSyncedShownJourney()
         }
-        if (_uiState.value.planTo != null) {
-            runPlanSearch()
-        }
+        planAgain()
     }
 
     fun openSavedTrip(saved: SavedTrip) {
@@ -2194,10 +2192,34 @@ class AppModel(
                 planTargetInstant = Instant.now(),
                 appMode = AppMode.PLAN,
                 activeSheet = null,
-                planNeedsLocation = false,
             ).withSyncedShownJourney()
         }
-        runPlanSearch()
+        planAgain()
+    }
+
+    private val canSearch: Boolean
+        get() = _uiState.value.planTo != null && _uiState.value.planVias.all { it.place != null }
+
+    /** Drops the journeys found for what was asked before. */
+    private fun clearPlanResults() {
+        planJob?.cancel()
+        planGeneration.incrementAndGet()
+        _uiState.update {
+            it.copy(
+                planJourneys = emptyList(),
+                planHasSearched = false,
+                isPlanning = false,
+                planNeedsLocation = false,
+                planNoEarlier = false,
+                planNoLater = false,
+                planIsLoadingMore = false,
+            )
+        }
+    }
+
+    private fun planAgain() {
+        clearPlanResults()
+        if (canSearch) runPlanSearch()
     }
 
     /** `null` when the choice is the rider's position and none is known. */
@@ -2223,6 +2245,7 @@ class AppModel(
     fun runPlanSearch() {
         val state = _uiState.value
         val toChoice = state.planTo ?: return
+        if (!canSearch) return
         val schedule = state.schedule ?: return
         val planner = cachedPlanner ?: TripPlanner(schedule).also { cachedPlanner = it }
         val prefs = state.preferences
@@ -2259,7 +2282,16 @@ class AppModel(
 
         planJob?.cancel()
         val gen = planGeneration.incrementAndGet()
-        _uiState.update { it.copy(isPlanning = true, planNeedsLocation = false) }
+        _uiState.update {
+            it.copy(
+                isPlanning = true,
+                planNeedsLocation = false,
+                planIsLoadingMore = false,
+                // Earlier and later buses are only offered for a trip without stops on the way.
+                planNoEarlier = resolvedVias.isNotEmpty(),
+                planNoLater = resolvedVias.isNotEmpty(),
+            )
+        }
         planJob = scope.launch(Dispatchers.Default) {
             try {
                 val results = if (resolvedVias.isEmpty()) {
@@ -2307,81 +2339,71 @@ class AppModel(
     }
 
     fun loadEarlierJourneys() {
-        val state = _uiState.value
-        val toChoice = state.planTo ?: return
-        if (state.planVias.any { it.place != null }) return
-        val schedule = state.schedule ?: return
-        val planner = cachedPlanner ?: TripPlanner(schedule).also { cachedPlanner = it }
-        val earliestArrival = state.planJourneys.minOfOrNull { it.arrival } ?: return
-        val fromPoint = resolvePlacePoint(state.planFrom) ?: return
-        val toPoint = resolvePlacePoint(toChoice) ?: return
-        val options = buildPlanOptions(state.preferences)
-
-        planJob?.cancel()
-        val gen = planGeneration.incrementAndGet()
-        _uiState.update { it.copy(isPlanning = true) }
-        planJob = scope.launch(Dispatchers.Default) {
-            try {
-                val older = planner.planArriveBy(
-                    from = fromPoint,
-                    to = toPoint,
-                    arriveBy = earliestArrival.minusSeconds(60L),
-                    options = options,
-                    predictions = state.predictions,
-                    vehicles = state.vehicles,
-                    earliestStart = Instant.now().minusSeconds(6L * 3_600L),
-                )
-                if (gen == planGeneration.get()) {
-                    _uiState.update { cur ->
-                        val merged = (older + cur.planJourneys).distinctBy { it.id }
-                        cur.copy(planJourneys = merged, isPlanning = false)
-                    }
-                }
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-            } finally {
-                if (gen == planGeneration.get()) {
-                    _uiState.update { it.copy(isPlanning = false) }
-                }
-            }
+        val earliest = _uiState.value.planJourneys.minOfOrNull { it.arrival } ?: return
+        loadMore(earlier = true) { planner, from, to, state, options ->
+            planner.planArriveBy(
+                from = from,
+                to = to,
+                arriveBy = earliest.minusSeconds(60L),
+                options = options,
+                predictions = state.predictions,
+                vehicles = state.vehicles,
+                earliestStart = Instant.now().minusSeconds(6L * 3_600L),
+            )
         }
     }
 
     fun loadLaterJourneys() {
+        val latest = _uiState.value.planJourneys.maxOfOrNull { it.departure } ?: return
+        loadMore(earlier = false) { planner, from, to, state, options ->
+            planner.planDepartAt(
+                from = from,
+                to = to,
+                departAt = latest.plusSeconds(90L),
+                options = options,
+                predictions = state.predictions,
+                vehicles = state.vehicles,
+            )
+        }
+    }
+
+    /** Adds the journeys [search] finds that are not shown yet; when there are none, that button goes away. */
+    private fun loadMore(
+        earlier: Boolean,
+        search: (TripPlanner, PlanPoint, PlanPoint, AppUiState, PlanOptions) -> List<Journey>,
+    ) {
         val state = _uiState.value
         val toChoice = state.planTo ?: return
-        if (state.planVias.any { it.place != null }) return
+        if (state.planIsLoadingMore || state.planVias.isNotEmpty()) return
         val schedule = state.schedule ?: return
         val planner = cachedPlanner ?: TripPlanner(schedule).also { cachedPlanner = it }
-        val latestDepart = state.planJourneys.maxOfOrNull { it.departure } ?: return
         val fromPoint = resolvePlacePoint(state.planFrom) ?: return
         val toPoint = resolvePlacePoint(toChoice) ?: return
         val options = buildPlanOptions(state.preferences)
 
         planJob?.cancel()
         val gen = planGeneration.incrementAndGet()
-        _uiState.update { it.copy(isPlanning = true) }
+        _uiState.update { it.copy(planIsLoadingMore = true) }
         planJob = scope.launch(Dispatchers.Default) {
             try {
-                val newer = planner.planDepartAt(
-                    from = fromPoint,
-                    to = toPoint,
-                    departAt = latestDepart.plusSeconds(60L),
-                    options = options,
-                    predictions = state.predictions,
-                    vehicles = state.vehicles,
-                )
+                val found = search(planner, fromPoint, toPoint, state, options)
                 if (gen == planGeneration.get()) {
                     _uiState.update { cur ->
-                        val merged = (cur.planJourneys + newer).distinctBy { it.id }
-                        cur.copy(planJourneys = merged, isPlanning = false)
+                        val known = cur.planJourneys.mapTo(HashSet()) { it.id }
+                        val fresh = found.filter { it.id !in known && it.rides.isNotEmpty() }
+                        cur.copy(
+                            planJourneys = cur.planJourneys + fresh,
+                            planNoEarlier = cur.planNoEarlier || (earlier && fresh.isEmpty()),
+                            planNoLater = cur.planNoLater || (!earlier && fresh.isEmpty()),
+                        )
                     }
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
+                Log.w("Routeline", "Could not load more journeys", e)
             } finally {
                 if (gen == planGeneration.get()) {
-                    _uiState.update { it.copy(isPlanning = false) }
+                    _uiState.update { it.copy(planIsLoadingMore = false) }
                 }
             }
         }
@@ -2718,6 +2740,9 @@ class AppModel(
 
     private companion object {
         const val PINNED_TIMETABLE_KEY = "timetable.pinned"
+
+        /** A time of the rider's own starts a quarter of an hour from now. */
+        const val PLAN_DEFAULT_AHEAD_SECONDS = 15L * 60
         const val LINK_CHECK_INTERVAL_MS = 15_000L
         const val MAX_PREDICTION_AGE_SECONDS = 180L
         const val PENDING_LOCATE_MS = 15_000L

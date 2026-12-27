@@ -526,7 +526,7 @@ private fun StopDetailsLine(stop: MapOverlayData.StopInfo, boundText: String?, u
     }
 }
 
-private fun compassArrow(degrees: Int?): ImageVector = when (Compass.direction(degrees)) {
+internal fun compassArrow(degrees: Int?): ImageVector = when (Compass.direction(degrees)) {
     CardinalDirection.NORTH -> Icons.Default.North
     CardinalDirection.EAST -> Icons.Default.East
     CardinalDirection.SOUTH -> Icons.Default.South

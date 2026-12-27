@@ -1,9 +1,11 @@
 package dev.kosuke.routeline.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,84 +16,89 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.BookmarkAdd
-import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.RemoveCircle
+import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Work
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import dev.kosuke.routeline.support.RegionUnits
 import dev.kosuke.routeline.R
-import dev.kosuke.routeline.core.Coordinate
 import dev.kosuke.routeline.core.Journey
 import dev.kosuke.routeline.core.JourneyLeg
 import dev.kosuke.routeline.core.MAX_VIA_STOPS
 import dev.kosuke.routeline.core.PlanPoint
 import dev.kosuke.routeline.map.MapOverlay
 import dev.kosuke.routeline.plan.JourneyHighlight
-import dev.kosuke.routeline.plan.MadisonPlaceGeocoder
 import dev.kosuke.routeline.plan.PlaceChoice
 import dev.kosuke.routeline.plan.PlanOrdering
 import dev.kosuke.routeline.plan.PlanTimeMode
@@ -99,123 +106,133 @@ import dev.kosuke.routeline.plan.PlanVia
 import dev.kosuke.routeline.support.JourneySort
 import dev.kosuke.routeline.support.PlaceKind
 import dev.kosuke.routeline.support.Preferences
+import dev.kosuke.routeline.support.RegionUnits
 import dev.kosuke.routeline.support.SavedTrip
+import dev.kosuke.routeline.support.StoredPlace
 import dev.kosuke.routeline.support.TimeText
-import dev.kosuke.routeline.support.WalkSpeed
-import kotlinx.coroutines.delay
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlin.math.ceil
+
+private const val TIGHT_TRANSFER_SECONDS = 180.0
+private const val RECENT_TRIPS_SHOWN = 8
+private const val DAY_MILLIS = 86_400_000L
+
+private val SavedStar = Color(0xFFF59E0B)
+private val StopoverPurple = Color(0xFF9333EA)
 
 private sealed class PickerTarget {
     data object From : PickerTarget()
     data object To : PickerTarget()
+    data object Home : PickerTarget()
+    data object Work : PickerTarget()
+    data object AddPlace : PickerTarget()
     data class Via(val viaId: String) : PickerTarget()
 }
 
-/**
- * Multi-stop trip planner screen with place search (offline stops + saved places + Madison-bounded
- * Android Geocoder), depart/arrive time picker, planner options, saved/recent trips, and journey cards.
- */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+/** What the planner shows. */
+data class PlanState(
+    val from: PlaceChoice,
+    val to: PlaceChoice?,
+    val vias: List<PlanVia>,
+    val timeMode: PlanTimeMode,
+    val targetInstant: Instant,
+    val journeys: List<Journey>,
+    val hasSearched: Boolean,
+    val needsLocation: Boolean,
+    val isPlanning: Boolean,
+    val isLoadingMore: Boolean,
+    val noEarlier: Boolean,
+    val noLater: Boolean,
+    val timetableReady: Boolean,
+    val isSavedTrip: Boolean,
+) {
+    val canSearch: Boolean get() = to != null && vias.all { it.place != null }
+}
+
+/** What the rider can do in the planner. */
+data class PlanActions(
+    val setFrom: (PlaceChoice) -> Unit,
+    val setTo: (PlaceChoice) -> Unit,
+    val swap: () -> Unit,
+    val addVia: () -> Unit,
+    val setViaPlace: (String, PlaceChoice) -> Unit,
+    val setViaDwell: (String, Int) -> Unit,
+    val removeVia: (String) -> Unit,
+    val setTimeMode: (PlanTimeMode) -> Unit,
+    val setTargetInstant: (Instant) -> Unit,
+    val toggleSaved: () -> Unit,
+    val openTrip: (SavedTrip) -> Unit,
+    val search: () -> Unit,
+    val loadEarlier: () -> Unit,
+    val loadLater: () -> Unit,
+    val openJourney: (Journey, String, String) -> Unit,
+    val savePlace: (PlanPoint, PlaceKind) -> Unit,
+    val removePlace: (String) -> Unit,
+    val directionsTo: (PlanPoint) -> Unit,
+    val directionsFrom: (PlanPoint) -> Unit,
+    val editPlaces: () -> Unit,
+    val removeTrip: (String) -> Unit,
+    val moveTrip: (Int, Int) -> Unit,
+    val updatePreferences: ((Preferences) -> Preferences) -> Unit,
+    val requestLocationPermission: () -> Unit,
+    val turnOnLocation: () -> Unit,
+    val close: () -> Unit,
+)
+
+/** Where do you want to go? Pick two places and get journeys that take live delays into account. */
 @Composable
 fun PlanScreen(
-    from: PlaceChoice,
-    to: PlaceChoice?,
-    vias: List<PlanVia>,
-    timeMode: PlanTimeMode,
-    targetInstant: Instant,
-    journeys: List<Journey>,
-    hasSearched: Boolean,
-    needsLocation: Boolean,
-    isPlanning: Boolean,
-    isSavedTrip: Boolean,
+    state: PlanState,
+    actions: PlanActions,
     overlay: MapOverlay?,
     preferences: Preferences,
-    nearbyStopIds: List<String>,
     timeText: TimeText,
-    isDark: Boolean,
+    now: Instant,
+    isOnline: Boolean,
+    locationDenied: Boolean,
     showCloseButton: Boolean,
-    onSetFrom: (PlaceChoice) -> Unit,
-    onSetTo: (PlaceChoice?) -> Unit,
-    onSwap: () -> Unit,
-    onAddVia: () -> Unit,
-    onUpdateViaPlace: (String, PlaceChoice?) -> Unit,
-    onUpdateViaDwell: (String, Int) -> Unit,
-    onRemoveVia: (String) -> Unit,
-    onSetTimeMode: (PlanTimeMode) -> Unit,
-    onSetTargetInstant: (Instant) -> Unit,
-    onToggleSaveTrip: () -> Unit,
-    onOpenSavedTrip: (SavedTrip) -> Unit,
-    onSearch: () -> Unit,
-    onLoadEarlier: () -> Unit,
-    onLoadLater: () -> Unit,
-    onOpenJourney: (Journey, String, String) -> Unit,
-    onSavePlace: (PlanPoint, PlaceKind) -> Unit,
-    onRemovePlace: (String) -> Unit,
-    onUpdatePreferences: ((Preferences) -> Preferences) -> Unit,
-    onRequestLocationPermission: () -> Unit,
-    onTurnOnLocation: () -> Unit,
-    onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val myLocLabel = stringResource(R.string.plan_my_location)
-    var pickerTarget by remember { mutableStateOf<PickerTarget?>(null) }
-    var showTimePicker by remember { mutableStateOf(false) }
-    var showOptionsDialog by remember { mutableStateOf(false) }
+    val myLocation = stringResource(R.string.plan_my_location)
+    var picking by remember { mutableStateOf<PickerTarget?>(null) }
+    var showOptions by remember { mutableStateOf(false) }
+    var showAllRecents by rememberSaveable { mutableStateOf(false) }
 
-    val sortedJourneys = remember(journeys, preferences.journeySort) {
-        PlanOrdering.sorted(journeys, preferences.journeySort)
+    val sorted = remember(state.journeys, preferences.journeySort) {
+        PlanOrdering.sorted(state.journeys, preferences.journeySort)
     }
-    val highlights = remember(sortedJourneys) {
-        PlanOrdering.highlights(sortedJourneys)
+    val highlights = remember(state.journeys) { PlanOrdering.highlights(state.journeys) }
+    val fromLabel = state.from.displayName(myLocation)
+    val toLabel = state.to?.displayName(myLocation).orEmpty()
+    // Recent trips that are not already kept with the star.
+    val recents = preferences.recentTrips.filterNot { recent ->
+        preferences.savedTrips.any { it.matches(recent.from, recent.to, recent.vias) }
     }
-    val hasActiveVia = vias.any { it.place != null }
-    val fromLabel = from.displayName(myLocLabel)
-    val toLabel = to?.displayName(myLocLabel) ?: stringResource(R.string.plan_choose_destination)
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Header
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             Text(
                 text = stringResource(R.string.plan_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { heading() },
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
-            if (to != null) {
-                IconButton(onClick = onToggleSaveTrip) {
-                    Icon(
-                        imageVector = if (isSavedTrip) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                        contentDescription = stringResource(
-                            if (isSavedTrip) R.string.plan_unsave_trip else R.string.plan_save_trip,
-                        ),
-                        tint = if (isSavedTrip) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            IconButton(onClick = { showOptionsDialog = true }) {
-                Icon(
-                    imageVector = Icons.Default.Tune,
-                    contentDescription = stringResource(R.string.plan_options),
-                )
+            IconButton(onClick = { showOptions = true }) {
+                Icon(Icons.Default.Tune, contentDescription = stringResource(R.string.plan_options))
             }
             if (showCloseButton) {
-                IconButton(onClick = onClose) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = stringResource(R.string.action_close),
-                    )
+                IconButton(onClick = actions.close) {
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close))
                 }
             }
         }
-
         HorizontalDivider()
 
         LazyColumn(
@@ -223,474 +240,699 @@ fun PlanScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            // Origin / Vias / Destination Card
-            item(key = "endpoints") {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    tonalElevation = 2.dp,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(12.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                EndpointField(
-                                    label = stringResource(R.string.plan_from),
-                                    value = fromLabel,
-                                    isPlaceholder = false,
-                                    onClick = { pickerTarget = PickerTarget.From },
-                                )
-                                EndpointField(
-                                    label = stringResource(R.string.plan_to),
-                                    value = toLabel,
-                                    isPlaceholder = to == null,
-                                    onClick = { pickerTarget = PickerTarget.To },
-                                )
-                            }
-                            if (to != null) {
-                                IconButton(onClick = onSwap) {
-                                    Icon(
-                                        imageVector = Icons.Default.SwapVert,
-                                        contentDescription = stringResource(R.string.plan_swap),
-                                    )
-                                }
-                            }
-                        }
-
-                        for (via in vias) {
-                            ViaEditorRow(
-                                via = via,
-                                myLocationLabel = myLocLabel,
-                                onPickPlace = { pickerTarget = PickerTarget.Via(via.id) },
-                                onSelectDwell = { mins -> onUpdateViaDwell(via.id, mins) },
-                                onRemove = { onRemoveVia(via.id) },
+            item(key = "places") {
+                SavedPlaceChips(preferences, actions, onPick = { picking = it })
+            }
+            if (preferences.savedTrips.isNotEmpty()) {
+                item(key = "saved-trips") {
+                    SettingsSection(stringResource(R.string.plan_saved_trips)) {
+                        val trips = preferences.savedTrips
+                        trips.forEachIndexed { index, trip ->
+                            TripRow(
+                                title = trip.title(myLocation),
+                                icon = Icons.Default.Star,
+                                tint = SavedStar,
+                                onClick = { actions.openTrip(trip) },
+                                menu = buildList {
+                                    if (index > 0) add(R.string.action_move_up to { actions.moveTrip(index, index - 1) })
+                                    if (index < trips.lastIndex) {
+                                        add(R.string.action_move_down to { actions.moveTrip(index, index + 1) })
+                                    }
+                                    add(R.string.action_remove to { actions.removeTrip(trip.id) })
+                                },
                             )
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            if (vias.size < MAX_VIA_STOPS) {
-                                TextButton(onClick = onAddVia) {
-                                    Icon(
-                                        imageVector = Icons.Default.Add,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(text = stringResource(R.string.plan_add_via))
-                                }
-                            } else {
-                                Spacer(modifier = Modifier.width(1.dp))
-                            }
-                            if (to != null) {
-                                Button(onClick = onSearch, enabled = !isPlanning) {
-                                    Text(text = stringResource(R.string.plan_search_button))
-                                }
-                            }
                         }
                     }
                 }
             }
-
-            // Time mode selector
-            item(key = "time-mode") {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    FilterChip(
-                        selected = timeMode == PlanTimeMode.LEAVE_NOW,
-                        onClick = { onSetTimeMode(PlanTimeMode.LEAVE_NOW) },
-                        label = { Text(stringResource(R.string.plan_leave_now)) },
-                    )
-                    FilterChip(
-                        selected = timeMode == PlanTimeMode.DEPART_AT,
-                        onClick = {
-                            onSetTimeMode(PlanTimeMode.DEPART_AT)
-                            showTimePicker = true
-                        },
-                        label = {
-                            val t = if (timeMode == PlanTimeMode.DEPART_AT) {
-                                " \u00B7 ${timeText.clock(targetInstant)}"
-                            } else {
-                                ""
-                            }
-                            Text(stringResource(R.string.plan_depart_at) + t)
-                        },
-                    )
-                    FilterChip(
-                        selected = timeMode == PlanTimeMode.ARRIVE_BY,
-                        onClick = {
-                            onSetTimeMode(PlanTimeMode.ARRIVE_BY)
-                            showTimePicker = true
-                        },
-                        label = {
-                            val t = if (timeMode == PlanTimeMode.ARRIVE_BY) {
-                                " \u00B7 ${timeText.clock(targetInstant)}"
-                            } else {
-                                ""
-                            }
-                            Text(stringResource(R.string.plan_arrive_by) + t)
-                        },
-                    )
-                    if (timeMode != PlanTimeMode.LEAVE_NOW) {
-                        OutlinedButton(
-                            onClick = { showTimePicker = true },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Schedule,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(timeText.clock(targetInstant))
-                        }
-                    }
-                }
+            item(key = "inputs") {
+                Inputs(state, actions, preferences, timeText, onPick = { picking = it })
             }
 
-            if (isPlanning) {
-                item(key = "planning-spinner") {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 16.dp),
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                }
-            }
-
-            if (needsLocation && to != null && !isPlanning) {
-                item(key = "plan-needs-location") {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Text(
-                                text = stringResource(R.string.plan_location_unavailable),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            TextButton(onClick = onTurnOnLocation) {
-                                Text(stringResource(R.string.plan_turn_on_location))
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Results
-            if (hasSearched && to != null && !isPlanning) {
-                if (sortedJourneys.isEmpty()) {
-                    item(key = "plan-empty") {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.plan_no_results),
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(14.dp),
-                            )
-                        }
-                    }
-                } else {
-                    item(key = "sort-chips") {
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            val sorts = listOf(
-                                JourneySort.ARRIVAL to R.string.plan_sort_arrival,
-                                JourneySort.DEPARTURE to R.string.plan_sort_departure,
-                                JourneySort.FEWEST_TRANSFERS to R.string.plan_sort_transfers,
-                                JourneySort.LEAST_WALKING to R.string.plan_sort_walk,
-                            )
-                            items(sorts) { (sort, labelRes) ->
-                                FilterChip(
-                                    selected = preferences.journeySort == sort,
-                                    onClick = {
-                                        onUpdatePreferences { it.copy(journeySort = sort) }
-                                    },
-                                    label = { Text(stringResource(labelRes)) },
-                                )
-                            }
-                        }
-                    }
-
-                    if (!hasActiveVia) {
-                        item(key = "earlier-btn") {
-                            OutlinedButton(
-                                onClick = onLoadEarlier,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(stringResource(R.string.plan_earlier))
-                            }
-                        }
-                    }
-
-                    items(sortedJourneys, key = { it.id }) { journey ->
-                        JourneyResultCard(
-                            journey = journey,
-                            highlights = highlights[journey.id].orEmpty(),
-                            overlay = overlay,
-                            preferences = preferences,
-                            timeText = timeText,
-                            isDark = isDark,
-                            onClick = { onOpenJourney(journey, fromLabel, toLabel) },
+            when {
+                state.isPlanning -> item(key = "searching") {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Text(
+                            stringResource(R.string.plan_finding),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-
-                    if (!hasActiveVia) {
-                        item(key = "later-btn") {
-                            OutlinedButton(
-                                onClick = onLoadLater,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(stringResource(R.string.plan_later))
+                }
+                state.needsLocation -> item(key = "needs-location") {
+                    Column {
+                        Warning(stringResource(R.string.plan_location_unavailable))
+                        TextButton(onClick = actions.turnOnLocation) {
+                            Text(stringResource(R.string.plan_turn_on_location))
+                        }
+                    }
+                }
+                !state.timetableReady && state.canSearch -> item(key = "no-timetable") {
+                    Warning(stringResource(R.string.plan_timetable_not_loaded))
+                }
+                state.hasSearched -> {
+                    if (sorted.isEmpty()) {
+                        item(key = "none") {
+                            Column {
+                                Text(
+                                    stringResource(R.string.plan_no_results),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                if (preferences.accessibleOnly || preferences.maxTransfers < 3) {
+                                    TextButton(onClick = { showOptions = true }) {
+                                        Text(stringResource(R.string.plan_review_options))
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        item(key = "routes-header") { RoutesHeader(preferences, actions) }
+                        if (!state.noEarlier) {
+                            item(key = "earlier") {
+                                MoreButton(
+                                    stringResource(R.string.plan_earlier),
+                                    Icons.Default.ArrowUpward,
+                                    state.isLoadingMore,
+                                    actions.loadEarlier,
+                                )
+                            }
+                        }
+                        items(sorted, key = { it.id }) { journey ->
+                            JourneyCard(
+                                journey = journey,
+                                highlights = highlights[journey.id].orEmpty(),
+                                overlay = overlay,
+                                preferences = preferences,
+                                timeText = timeText,
+                                now = now,
+                                onClick = { actions.openJourney(journey, fromLabel, toLabel) },
+                            )
+                        }
+                        if (!state.noLater) {
+                            item(key = "later") {
+                                MoreButton(
+                                    stringResource(R.string.plan_later),
+                                    Icons.Default.ArrowDownward,
+                                    state.isLoadingMore,
+                                    actions.loadLater,
+                                )
                             }
                         }
                     }
                 }
-            }
-
-            // Saved trips & recent trips shortcuts
-            if (preferences.savedTrips.isNotEmpty()) {
-                item(key = "saved-trips-hdr") {
-                    Text(
-                        text = stringResource(R.string.plan_saved_trips),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                }
-                items(preferences.savedTrips, key = { "saved-${it.id}" }) { saved ->
-                    SavedTripRow(
-                        saved = saved,
-                        myLocationLabel = myLocLabel,
-                        icon = Icons.Default.Bookmark,
-                        onClick = { onOpenSavedTrip(saved) },
-                    )
-                }
-            }
-
-            if (preferences.recentTrips.isNotEmpty() && !hasSearched) {
-                item(key = "recent-trips-hdr") {
-                    Text(
-                        text = stringResource(R.string.plan_recent_trips),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                }
-                items(preferences.recentTrips.take(10), key = { "recent-${it.id}" }) { recent ->
-                    SavedTripRow(
-                        saved = recent,
-                        myLocationLabel = myLocLabel,
-                        icon = Icons.Default.History,
-                        onClick = { onOpenSavedTrip(recent) },
-                    )
+                else -> {
+                    if (preferences.savedTrips.isEmpty() && recents.isEmpty()) {
+                        item(key = "idle") { SheetNote(stringResource(R.string.plan_idle)) }
+                    }
+                    if (recents.isNotEmpty()) {
+                        item(key = "recents") {
+                            SettingsSection(stringResource(R.string.plan_recent_trips)) {
+                                for (trip in if (showAllRecents) recents else recents.take(RECENT_TRIPS_SHOWN)) {
+                                    TripRow(
+                                        title = trip.title(myLocation),
+                                        icon = Icons.Default.History,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        onClick = { actions.openTrip(trip) },
+                                    )
+                                }
+                                if (recents.size > RECENT_TRIPS_SHOWN) {
+                                    TextButton(onClick = { showAllRecents = !showAllRecents }) {
+                                        Text(
+                                            if (showAllRecents) {
+                                                stringResource(R.string.plan_show_fewer)
+                                            } else {
+                                                stringResource(R.string.plan_show_all, recents.size)
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 
-    // Place Picker Dialog
-    val activeTarget = pickerTarget
-    if (activeTarget != null) {
+    picking?.let { target ->
         PlacePickerDialog(
-            title = stringResource(R.string.plan_picker_title),
-            allowsMyLocation = true,
+            title = stringResource(
+                when (target) {
+                    PickerTarget.From -> R.string.plan_pick_start
+                    PickerTarget.To -> R.string.plan_pick_destination
+                    PickerTarget.Home -> R.string.plan_picker_home
+                    PickerTarget.Work -> R.string.plan_picker_work
+                    PickerTarget.AddPlace -> R.string.plan_pick_save
+                    is PickerTarget.Via -> R.string.plan_via_placeholder
+                },
+            ),
+            allowsMyLocation = target == PickerTarget.From || target == PickerTarget.To,
             overlay = overlay,
             preferences = preferences,
-            nearbyStopIds = nearbyStopIds,
-            isDark = isDark,
-            onRequestLocationPermission = onRequestLocationPermission,
-            onSavePlace = onSavePlace,
-            onRemovePlace = onRemovePlace,
-            onPick = { chosen ->
-                when (activeTarget) {
-                    PickerTarget.From -> onSetFrom(chosen)
-                    PickerTarget.To -> onSetTo(chosen)
-                    is PickerTarget.Via -> onUpdateViaPlace(activeTarget.viaId, chosen)
+            isOnline = isOnline,
+            locationDenied = locationDenied,
+            onRequestLocationPermission = actions.requestLocationPermission,
+            onSavePlace = actions.savePlace,
+            onPick = { choice ->
+                picking = null
+                val point = (choice as? PlaceChoice.Point)?.point
+                when (target) {
+                    PickerTarget.From -> actions.setFrom(choice)
+                    PickerTarget.To -> actions.setTo(choice)
+                    is PickerTarget.Via -> actions.setViaPlace(target.viaId, choice)
+                    PickerTarget.Home -> point?.let { actions.savePlace(it, PlaceKind.HOME) }
+                    PickerTarget.Work -> point?.let { actions.savePlace(it, PlaceKind.WORK) }
+                    PickerTarget.AddPlace -> point?.let { actions.savePlace(it, PlaceKind.OTHER) }
                 }
-                pickerTarget = null
             },
-            onDismiss = { pickerTarget = null },
+            onDismiss = { picking = null },
         )
     }
 
-    // Time Picker Dialog
-    if (showTimePicker) {
-        val zoned = targetInstant.atZone(timeText.zoneId)
-        val pickerState = rememberTimePickerState(
-            initialHour = zoned.hour,
-            initialMinute = zoned.minute,
-            is24Hour = timeText.use24Hour,
-        )
+    if (showOptions) {
+        // Closing the options plans again when results are showing.
+        val close = {
+            showOptions = false
+            if (state.hasSearched) actions.search()
+        }
         AlertDialog(
-            onDismissRequest = { showTimePicker = false },
-            title = { Text(stringResource(R.string.plan_pick_time)) },
+            onDismissRequest = close,
+            title = { Text(stringResource(R.string.plan_options)) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    TimePicker(state = pickerState)
+                    PlanOptionsForm(preferences, actions.updatePreferences)
                 }
+            },
+            confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.action_done)) } },
+        )
+    }
+}
+
+@Composable
+private fun Warning(text: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(Icons.Default.Warning, contentDescription = null, tint = StatusColors.late, modifier = Modifier.size(20.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = StatusColors.late)
+    }
+}
+
+/** Home, work and the other saved places, one tap from directions to them. */
+@Composable
+private fun SavedPlaceChips(preferences: Preferences, actions: PlanActions, onPick: (PickerTarget) -> Unit) {
+    val places = preferences.savedPlaces
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.settings_saved_places),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            TextButton(onClick = actions.editPlaces) { Text(stringResource(R.string.plan_edit)) }
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        ) {
+            for ((kind, target) in listOf(PlaceKind.HOME to PickerTarget.Home, PlaceKind.WORK to PickerTarget.Work)) {
+                val place = places.firstOrNull { it.kind == kind }
+                if (place != null) {
+                    SavedPlaceChip(place, actions, onChange = { onPick(target) })
+                } else {
+                    Chip(
+                        icon = kind.icon(),
+                        text = stringResource(
+                            if (kind == PlaceKind.HOME) R.string.plan_set_home else R.string.plan_set_work,
+                        ),
+                        filled = false,
+                        onClick = { onPick(target) },
+                    )
+                }
+            }
+            for (place in places.filter { it.kind == PlaceKind.OTHER }) {
+                SavedPlaceChip(place, actions, onChange = null)
+            }
+            Chip(
+                icon = Icons.Default.Add,
+                text = stringResource(R.string.plan_add_place),
+                filled = false,
+                onClick = { onPick(PickerTarget.AddPlace) },
+            )
+        }
+    }
+}
+
+/** A saved place: a tap plans the way there; a long press offers the rest. */
+@Composable
+private fun SavedPlaceChip(place: StoredPlace, actions: PlanActions, onChange: (() -> Unit)?) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        Chip(
+            icon = place.kind.icon(),
+            text = place.name,
+            filled = true,
+            onClick = { actions.directionsTo(place.toPlanPoint()) },
+            onLongClick = { menu = true },
+        )
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            val entries = buildList {
+                add(R.string.plan_directions_from to { actions.directionsFrom(place.toPlanPoint()) })
+                if (onChange != null) add(R.string.plan_change to onChange)
+                add(R.string.plan_edit to actions.editPlaces)
+                add(R.string.action_remove to { actions.removePlace(place.id) })
+            }
+            for ((label, action) in entries) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    onClick = {
+                        menu = false
+                        action()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Chip(icon: ImageVector, text: String, filled: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
+    val outline = MaterialTheme.colorScheme.outline
+    val color = if (filled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .clip(CircleShape)
+            .then(
+                if (filled) {
+                    Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
+                } else {
+                    // A dashed outline marks a place that is still to be chosen.
+                    Modifier.drawBehind {
+                        drawRoundRect(
+                            color = outline,
+                            cornerRadius = CornerRadius(size.height / 2),
+                            style = Stroke(
+                                width = 1.dp.toPx(),
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())),
+                            ),
+                        )
+                    }
+                },
+            )
+            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
+            .heightIn(min = 40.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        Text(text, style = MaterialTheme.typography.labelLarge, color = color)
+    }
+}
+
+@Composable
+private fun TripRow(
+    title: String,
+    icon: ImageVector,
+    tint: Color,
+    onClick: () -> Unit,
+    menu: List<Pair<Int, () -> Unit>> = emptyList(),
+) {
+    var open by remember { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(vertical = 4.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(
+            title,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (menu.isNotEmpty()) {
+            Box {
+                IconButton(onClick = { open = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.action_more_for, title))
+                }
+                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                    for ((label, action) in menu) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(label)) },
+                            onClick = {
+                                open = false
+                                action()
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Inputs(
+    state: PlanState,
+    actions: PlanActions,
+    preferences: Preferences,
+    timeText: TimeText,
+    onPick: (PickerTarget) -> Unit,
+) {
+    val myLocation = stringResource(R.string.plan_my_location)
+    SettingsSection(null) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    PlaceButton(
+                        marker = { Box(Modifier.size(10.dp).background(Color(0xFF2563EB), CircleShape)) },
+                        title = stringResource(R.string.plan_from),
+                        choice = state.from,
+                        myLocation = myLocation,
+                        onSave = actions.savePlace,
+                        onClick = { onPick(PickerTarget.From) },
+                    )
+                    for (via in state.vias) {
+                        HorizontalDivider(modifier = Modifier.padding(start = 28.dp))
+                        ViaRow(via, actions, myLocation, onClick = { onPick(PickerTarget.Via(via.id)) })
+                    }
+                    HorizontalDivider(modifier = Modifier.padding(start = 28.dp))
+                    PlaceButton(
+                        marker = {
+                            Icon(Icons.Default.Place, contentDescription = null, tint = Color(0xFFDC2626), modifier = Modifier.size(18.dp))
+                        },
+                        title = stringResource(R.string.plan_to),
+                        choice = state.to,
+                        myLocation = myLocation,
+                        onSave = actions.savePlace,
+                        onClick = { onPick(PickerTarget.To) },
+                    )
+                }
+                IconButton(onClick = actions.swap) {
+                    Icon(Icons.Default.SwapVert, contentDescription = stringResource(R.string.plan_swap))
+                }
+            }
+            if (state.vias.size < MAX_VIA_STOPS) {
+                TextButton(onClick = actions.addVia) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.plan_add_via))
+                }
+            }
+
+            val modes = listOf(
+                PlanTimeMode.LEAVE_NOW to R.string.plan_leave_now,
+                PlanTimeMode.DEPART_AT to R.string.plan_depart_at,
+                PlanTimeMode.ARRIVE_BY to R.string.plan_arrive_by,
+            )
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                modes.forEachIndexed { index, (mode, label) ->
+                    SegmentedButton(
+                        selected = state.timeMode == mode,
+                        onClick = { actions.setTimeMode(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(index, modes.size),
+                        icon = {},
+                    ) {
+                        Text(stringResource(label), style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+            if (state.timeMode != PlanTimeMode.LEAVE_NOW) {
+                DateAndTime(state.targetInstant, timeText, actions.setTargetInstant)
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = actions.search,
+                    enabled = state.canSearch && !state.isPlanning,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.plan_search_button), fontWeight = FontWeight.SemiBold)
+                }
+                if (state.canSearch) {
+                    OutlinedButton(onClick = actions.toggleSaved, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                        Icon(
+                            imageVector = if (state.isSavedTrip) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                            contentDescription = stringResource(
+                                if (state.isSavedTrip) R.string.plan_unsave_trip else R.string.plan_save_trip,
+                            ),
+                            tint = if (state.isSavedTrip) SavedStar else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PlaceButton(
+    marker: @Composable () -> Unit,
+    title: String,
+    choice: PlaceChoice?,
+    myLocation: String,
+    onSave: (PlanPoint, PlaceKind) -> Unit,
+    onClick: () -> Unit,
+) {
+    val button: @Composable ((() -> Unit)?) -> Unit = { openMenu ->
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = openMenu,
+                    onLongClickLabel = if (openMenu != null) stringResource(R.string.plan_picker_save_place) else null,
+                )
+                .heightIn(min = 48.dp)
+                .padding(vertical = 6.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.width(18.dp)) { marker() }
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text(title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = choice?.displayName(myLocation) ?: stringResource(R.string.plan_choose_destination),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (choice == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+    val point = (choice as? PlaceChoice.Point)?.point
+    if (point != null) {
+        SaveablePlace(point, onSave) { openMenu -> button(openMenu) }
+    } else {
+        button(null)
+    }
+}
+
+/** A stop on the way: where, how long to stay, and a button to take it out. */
+@Composable
+private fun ViaRow(via: PlanVia, actions: PlanActions, myLocation: String, onClick: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.width(18.dp)) {
+            Icon(
+                Icons.Outlined.Circle,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(10.dp),
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp)) {
+                Text(
+                    stringResource(R.string.plan_via_title),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = via.place?.displayName(myLocation) ?: stringResource(R.string.plan_choose_destination),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (via.place == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Box {
+                TextButton(onClick = { menu = true }, contentPadding = PaddingValues(0.dp)) {
+                    Text(
+                        stringResource(R.string.plan_stay_for, stringResource(R.string.plan_dwell_minutes, via.dwellMinutes)),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    for (minutes in PlanVia.DWELL_CHOICES) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.plan_dwell_minutes, minutes)) },
+                            trailingIcon = if (minutes == via.dwellMinutes) {
+                                { Icon(Icons.Default.Check, contentDescription = stringResource(R.string.a11y_selected)) }
+                            } else {
+                                null
+                            },
+                            onClick = {
+                                menu = false
+                                actions.setViaDwell(via.id, minutes)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        IconButton(onClick = { actions.removeVia(via.id) }) {
+            Icon(
+                Icons.Default.RemoveCircle,
+                contentDescription = stringResource(R.string.plan_remove_via),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** The day and time to leave at or to arrive by. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DateAndTime(instant: Instant, timeText: TimeText, onChange: (Instant) -> Unit) {
+    var pickingDate by remember { mutableStateOf(false) }
+    var pickingTime by remember { mutableStateOf(false) }
+    val local = instant.atZone(timeText.zoneId)
+    val dateText = local.toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.plan_time_label), modifier = Modifier.weight(1f))
+        OutlinedButton(onClick = { pickingDate = true }) { Text(dateText) }
+        OutlinedButton(onClick = { pickingTime = true }) { Text(timeText.clock(instant)) }
+    }
+
+    if (pickingDate) {
+        // The date picker counts days as midnights in UTC.
+        val today = LocalDate.now(timeText.zoneId).toEpochDay() * DAY_MILLIS
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = local.toLocalDate().toEpochDay() * DAY_MILLIS,
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis >= today
+            },
+        )
+        DatePickerDialog(
+            onDismissRequest = { pickingDate = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        state.selectedDateMillis?.let {
+                            onChange(local.with(LocalDate.ofEpochDay(it / DAY_MILLIS)).toInstant())
+                        }
+                        pickingDate = false
+                    },
+                ) { Text(stringResource(R.string.action_done)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pickingDate = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        ) {
+            DatePicker(state = state)
+        }
+    }
+
+    if (pickingTime) {
+        val state = rememberTimePickerState(local.hour, local.minute, timeText.use24Hour)
+        AlertDialog(
+            onDismissRequest = { pickingTime = false },
+            title = { Text(stringResource(R.string.plan_pick_time)) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) { TimePicker(state = state) }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val nextZoned = zoned.with(LocalTime.of(pickerState.hour, pickerState.minute))
-                        onSetTargetInstant(nextZoned.toInstant())
-                        showTimePicker = false
+                        onChange(local.with(LocalTime.of(state.hour, state.minute)).toInstant())
+                        pickingTime = false
                     },
-                ) {
-                    Text(stringResource(R.string.action_done))
-                }
+                ) { Text(stringResource(R.string.action_done)) }
             },
             dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
+                TextButton(onClick = { pickingTime = false }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
     }
+}
 
-    // Planner Options Dialog
-    if (showOptionsDialog) {
-        PlannerOptionsDialog(
-            preferences = preferences,
-            onUpdatePreferences = onUpdatePreferences,
-            onDismiss = { showOptionsDialog = false },
+@Composable
+private fun RoutesHeader(preferences: Preferences, actions: PlanActions) {
+    var menu by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = stringResource(R.string.plan_routes_header),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f).semantics { heading() },
         )
-    }
-}
-
-@Composable
-private fun EndpointField(
-    label: String,
-    value: String,
-    isPlaceholder: Boolean,
-    onClick: () -> Unit,
-) {
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .semantics(mergeDescendants = true) {},
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.width(46.dp),
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (isPlaceholder) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+        Box {
+            TextButton(onClick = { menu = true }) {
+                Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.plan_sort))
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                val sorts = listOf(
+                    JourneySort.DEPARTURE to R.string.plan_sort_departure,
+                    JourneySort.ARRIVAL to R.string.plan_sort_arrival,
+                    JourneySort.FEWEST_TRANSFERS to R.string.plan_sort_transfers,
+                    JourneySort.LEAST_WALKING to R.string.plan_sort_walk,
+                )
+                for ((sort, label) in sorts) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(label)) },
+                        trailingIcon = if (preferences.journeySort == sort) {
+                            { Icon(Icons.Default.Check, contentDescription = stringResource(R.string.a11y_selected)) }
+                        } else {
+                            null
+                        },
+                        onClick = {
+                            menu = false
+                            actions.updatePreferences { it.copy(journeySort = sort) }
+                        },
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun ViaEditorRow(
-    via: PlanVia,
-    myLocationLabel: String,
-    onPickPlace: () -> Unit,
-    onSelectDwell: (Int) -> Unit,
-    onRemove: () -> Unit,
-) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
-            .padding(8.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                text = via.place?.displayName(myLocationLabel)
-                    ?: stringResource(R.string.plan_via_placeholder),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = if (via.place == null) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable(onClick = onPickPlace)
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-            )
-            IconButton(onClick = onRemove) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = stringResource(R.string.action_remove),
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+private fun MoreButton(text: String, icon: ImageVector, busy: Boolean, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+        if (busy) {
+            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(6.dp))
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(PlanVia.DWELL_CHOICES) { mins ->
-                FilterChip(
-                    selected = via.dwellMinutes == mins,
-                    onClick = { onSelectDwell(mins) },
-                    label = { Text(stringResource(R.string.plan_dwell_minutes, mins)) },
-                )
-            }
-        }
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(text)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun JourneyResultCard(
+private fun JourneyCard(
     journey: Journey,
     highlights: List<JourneyHighlight>,
     overlay: MapOverlay?,
     preferences: Preferences,
     timeText: TimeText,
-    isDark: Boolean,
+    now: Instant,
     onClick: () -> Unit,
 ) {
+    val grey = MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
         shape = RoundedCornerShape(14.dp),
         tonalElevation = 2.dp,
@@ -700,477 +942,129 @@ private fun JourneyResultCard(
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) {},
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(14.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(14.dp)) {
+            if (highlights.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (highlight in highlights) {
+                        Text(
+                            text = stringResource(
+                                when (highlight) {
+                                    JourneyHighlight.FASTEST -> R.string.plan_hl_fastest
+                                    JourneyHighlight.FEWEST_TRANSFERS -> R.string.plan_hl_transfers
+                                    JourneyHighlight.LEAST_WALKING -> R.string.plan_hl_walk
+                                },
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier
+                                .background(MaterialTheme.colorScheme.primary, CircleShape)
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = timeText.clockRange(journey.departure, journey.arrival),
+                    text = "${timeText.clock(journey.departure)} \u2192 ${timeText.clock(journey.arrival)}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                if (journey.usesLiveData) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF16A34A)),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                }
                 Text(
                     text = localizedDuration(journey.durationSeconds),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = grey,
                 )
             }
 
-            if (highlights.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    for (hl in highlights) {
-                        val label = when (hl) {
-                            JourneyHighlight.FASTEST -> stringResource(R.string.plan_hl_fastest)
-                            JourneyHighlight.FEWEST_TRANSFERS -> stringResource(R.string.plan_hl_transfers)
-                            JourneyHighlight.LEAST_WALKING -> stringResource(R.string.plan_hl_walk)
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            // The legs in order: walks in minutes, buses by their badge.
+            val stayAfter = journey.stopovers.map { it.afterLeg }.toSet()
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                journey.legs.forEachIndexed { index, leg ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (index > 0) {
+                            val stayed = index - 1 in stayAfter
+                            Icon(
+                                if (stayed) Icons.Default.Place else Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = if (stayed) StopoverPurple else MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.size(14.dp),
                             )
+                            Spacer(Modifier.width(6.dp))
                         }
-                    }
-                }
-            }
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                for (leg in journey.legs) {
-                    when (leg) {
-                        is JourneyLeg.Walk -> {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                        when (leg) {
+                            is JourneyLeg.Walk -> {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.DirectionsWalk,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    Icons.AutoMirrored.Filled.DirectionsWalk,
+                                    contentDescription = stringResource(R.string.plan_walk_leg),
+                                    tint = grey,
                                     modifier = Modifier.size(16.dp),
                                 )
+                                val seconds = leg.leg.end.epochSecond - leg.leg.start.epochSecond
                                 Text(
-                                    text = TimeText.distance(leg.leg.meters, RegionUnits.imperial),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    ceil(seconds / 60.0).toInt().toString(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = grey,
                                 )
                             }
-                        }
-                        is JourneyLeg.Ride -> {
-                            RouteBadge(
+                            is JourneyLeg.Ride -> RouteBadge(
                                 routeId = leg.leg.routeId,
                                 overlay = overlay,
                                 palette = preferences.routePalette,
+                                compact = true,
                             )
                         }
                     }
                 }
             }
 
-            val transferText = if (journey.transfers == 0) {
-                stringResource(R.string.plan_transfers_none)
-            } else {
-                pluralStringResource(R.plurals.plan_transfers_count, journey.transfers, journey.transfers)
-            }
-            Text(
-                text = "$transferText \u00B7 ${stringResource(R.string.plan_walk_summary, TimeText.distance(journey.walkingMeters, RegionUnits.imperial))}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SavedTripRow(
-    saved: SavedTrip,
-    myLocationLabel: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit,
-) {
-    val fromName = saved.from.toChoice().displayName(myLocationLabel)
-    val toName = saved.to.toChoice().displayName(myLocationLabel)
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        tonalElevation = 1.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .semantics(mergeDescendants = true) {},
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(12.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = "$fromName \u2192 $toName",
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-internal fun PlacePickerDialog(
-    title: String,
-    allowsMyLocation: Boolean,
-    overlay: MapOverlay?,
-    preferences: Preferences,
-    nearbyStopIds: List<String>,
-    isDark: Boolean,
-    onRequestLocationPermission: () -> Unit,
-    onSavePlace: (PlanPoint, PlaceKind) -> Unit,
-    onRemovePlace: (String) -> Unit,
-    onPick: (PlaceChoice) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val context = LocalContext.current
-    val geocoder = remember(context) { MadisonPlaceGeocoder(context) }
-    var query by remember { mutableStateOf("") }
-    var geoResults by remember { mutableStateOf<List<PlanPoint>>(emptyList()) }
-    var isGeocoding by remember { mutableStateOf(false) }
-
-    val trimmed = query.trim()
-    LaunchedEffect(trimmed) {
-        if (trimmed.length < 3) {
-            geoResults = emptyList()
-            isGeocoding = false
-            return@LaunchedEffect
-        }
-        delay(350L)
-        isGeocoding = true
-        geoResults = geocoder.search(trimmed)
-        isGeocoding = false
-    }
-
-    val matchingStops = remember(trimmed, overlay, nearbyStopIds) {
-        if (trimmed.isEmpty() || overlay == null) {
-            nearbyStopIds.mapNotNull { overlay?.stops?.get(it) }
-        } else {
-            overlay.data.stops.filter {
-                it.name.contains(trimmed, ignoreCase = true) ||
-                    it.code.contains(trimmed, ignoreCase = true)
-            }.take(40)
-        }
-    }
-
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            tonalElevation = 8.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 580.dp),
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close))
-                    }
-                }
-
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    singleLine = true,
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = if (query.isNotEmpty()) {
-                        {
-                            IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.action_close))
-                            }
-                        }
-                    } else {
-                        null
-                    },
-                    placeholder = { Text(stringResource(R.string.plan_picker_search_hint)) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                )
-
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    if (trimmed.isEmpty() && allowsMyLocation) {
-                        item(key = "my-loc") {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable {
-                                        onRequestLocationPermission()
-                                        onPick(PlaceChoice.MyLocation)
-                                    }
-                                    .padding(10.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.MyLocation,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Text(
-                                    text = stringResource(R.string.plan_my_location),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
-                        }
-
-                    }
-                    if (trimmed.isEmpty()) {
-                        if (preferences.savedPlaces.isNotEmpty()) {
-                            item(key = "saved-hdr") {
-                                Text(
-                                    text = stringResource(R.string.plan_picker_saved_places),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
-                                )
-                            }
-                            items(preferences.savedPlaces, key = { "sp-${it.id}" }) { sp ->
-                                val icon = when (sp.kind) {
-                                    PlaceKind.HOME -> Icons.Default.Home
-                                    PlaceKind.WORK -> Icons.Default.Work
-                                    PlaceKind.OTHER -> Icons.Default.Place
-                                }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .clickable { onPick(PlaceChoice.Point(sp.toPlanPoint())) }
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                ) {
-                                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(sp.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                        if (sp.kind != PlaceKind.OTHER) {
-                                            Text(
-                                                text = stringResource(
-                                                    if (sp.kind == PlaceKind.HOME) R.string.plan_picker_home else R.string.plan_picker_work,
-                                                ),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                    }
-                                    IconButton(onClick = { onRemovePlace(sp.id) }) {
-                                        Icon(
-                                            imageVector = Icons.Default.Delete,
-                                            contentDescription = stringResource(R.string.action_remove),
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if (isGeocoding) {
-                        item(key = "geocoding-loading") {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(8.dp),
-                            ) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(R.string.plan_picker_geocoder_places),
-                                    style = MaterialTheme.typography.labelSmall,
-                                )
-                            }
-                        }
-                    }
-
-                    if (geoResults.isNotEmpty()) {
-                        item(key = "geo-hdr") {
-                            Text(
-                                text = stringResource(R.string.plan_picker_geocoder_places),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
-                            )
-                        }
-                        items(geoResults.size, key = { "geo-$it-${geoResults[it].name}" }) { idx ->
-                            val pt = geoResults[idx]
-                            PickablePointRow(
-                                point = pt,
-                                subtitle = null,
-                                onPick = { onPick(PlaceChoice.Point(pt)) },
-                                onSaveAs = { kind -> onSavePlace(pt, kind) },
-                            )
-                        }
-                    }
-
-                    if (matchingStops.isNotEmpty()) {
-                        item(key = "stops-hdr") {
-                            Text(
-                                text = stringResource(R.string.plan_picker_stops),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
-                            )
-                        }
-                        items(matchingStops, key = { "stop-${it.id}" }) { stop ->
-                            val pt = PlanPoint(
-                                name = stop.name,
-                                coordinate = Coordinate(stop.latitude, stop.longitude),
-                                stopId = stop.id,
-                            )
-                            val sub = stop.code.takeIf { it.isNotEmpty() }?.let {
-                                stringResource(R.string.stop_code_format, it)
-                            }
-                            PickablePointRow(
-                                point = pt,
-                                subtitle = sub,
-                                onPick = { onPick(PlaceChoice.Point(pt)) },
-                                onSaveAs = { kind -> onSavePlace(pt, kind) },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PickablePointRow(
-    point: PlanPoint,
-    subtitle: String?,
-    onPick: () -> Unit,
-    onSaveAs: (PlaceKind) -> Unit,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onPick)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-    ) {
-        Icon(
-            imageVector = Icons.Default.LocationOn,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = point.name,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle != null) {
+            if (journey.stopovers.isNotEmpty()) {
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = stringResource(R.string.plan_stops_named, journey.stopovers.joinToString(", ") { it.place.name }),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = StopoverPurple,
                 )
             }
-        }
-        var saveMenuExpanded by remember { mutableStateOf(false) }
-        Box {
-            IconButton(onClick = { saveMenuExpanded = true }) {
-                Icon(
-                    imageVector = Icons.Default.BookmarkAdd,
-                    contentDescription = stringResource(R.string.plan_picker_save_place),
-                    modifier = Modifier.size(18.dp),
+
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = if (journey.transfers == 0) {
+                        stringResource(R.string.plan_transfers_none)
+                    } else {
+                        pluralStringResource(R.plurals.plan_transfers_count, journey.transfers, journey.transfers)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = grey,
                 )
+                if (journey.walkingMeters > 0) {
+                    Text(
+                        text = "\u00B7 " + stringResource(
+                            R.string.plan_walk_summary,
+                            TimeText.distance(journey.walkingMeters, RegionUnits.imperial),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = grey,
+                    )
+                }
+                if (journey.usesLiveData) {
+                    Mark(Icons.Default.Sensors, stringResource(R.string.label_live), StatusColors.onTime)
+                }
+                if (journey.transferBuffersSeconds.any { it < TIGHT_TRANSFER_SECONDS }) {
+                    Mark(Icons.Default.Warning, stringResource(R.string.plan_tight_transfer), StatusColors.late)
+                }
             }
-            DropdownMenu(
-                expanded = saveMenuExpanded,
-                onDismissRequest = { saveMenuExpanded = false },
-            ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.plan_picker_save_home)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Home,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
+
+            journey.rides.firstOrNull()?.let { first ->
+                val minutes = ((first.depart.epochSecond - now.epochSecond) / 60L).toInt()
+                Text(
+                    text = if (minutes <= 0) {
+                        stringResource(R.string.plan_first_bus_now)
+                    } else {
+                        stringResource(R.string.plan_first_bus_in, minutes, first.fromStop.name)
                     },
-                    onClick = {
-                        saveMenuExpanded = false
-                        onSaveAs(PlaceKind.HOME)
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.plan_picker_save_work)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Work,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    },
-                    onClick = {
-                        saveMenuExpanded = false
-                        onSaveAs(PlaceKind.WORK)
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.plan_picker_save_place)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.BookmarkAdd,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    },
-                    onClick = {
-                        saveMenuExpanded = false
-                        onSaveAs(PlaceKind.OTHER)
-                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = grey,
                 )
             }
         }
@@ -1178,23 +1072,9 @@ private fun PickablePointRow(
 }
 
 @Composable
-private fun PlannerOptionsDialog(
-    preferences: Preferences,
-    onUpdatePreferences: ((Preferences) -> Preferences) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.plan_options)) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                PlanOptionsForm(preferences, onUpdatePreferences)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_done))
-            }
-        },
-    )
+private fun Mark(icon: ImageVector, text: String, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = color)
+    }
 }
