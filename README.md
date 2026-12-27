@@ -6,6 +6,24 @@ A fast, live bus map for Madison, WI (Metro Transit) on Android (Kotlin + Jetpac
 >
 > **iOS Baseline:** `v1.0.0` (`main` at `0e4a434`, 2026-12; includes "My buses" commute notifications, multi-timetable auto-switching and `Settings > Timetables`, `Settings > About` with Privacy Policy & Support links, first-launch loading chip, location-off dialog, live bus GPS age ticker, map-matched launch background, and large-text accessibility polish).
 
+## Compared with the iOS app
+
+The screens, wording and behaviour follow the iOS app. Both apps read the same map, timetable, map style and punctuality files, and save settings, My buses rules, saved places and the data meter in the same JSON shape under the same names. Neither app can export them yet, so nothing moves from one phone to the other by itself.
+
+Where this app differs, and why:
+
+| Difference | Why |
+|---|---|
+| The system back gesture closes a sheet or goes back one step | Android navigation |
+| Sheets have a button that shrinks them to a dock at the foot of the map | The sheets are not iOS sheets with drag detents |
+| Favourites use a star button, and lists are reordered and trimmed from a menu | Used in place of iOS swipe actions and edit mode |
+| A journey opens in a half-height sheet over the map | The map stays in view |
+| A minute in the full timetable opens that trip | Addition |
+| Place names are looked up with the phone's geocoder, which needs a connection | No Apple Maps |
+| Departure reminders are Android alarms, and My buses notices are checked by WorkManager | Android decides when background work runs |
+| Settings are backed up by Android backup | No iCloud |
+| Installed from an APK | No App Store |
+
 ## Privacy
 
 Routeline has no account, no analytics, no ads, and no server of its own. The map tiles live on-device; network requests go only to the City of Madison's public GTFS / GTFS-Realtime feeds (and optional system geocoder when searching for a place by name). See [`PRIVACY.md`](PRIVACY.md).
