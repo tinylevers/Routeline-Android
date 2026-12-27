@@ -366,6 +366,13 @@ fun RootScreen(
                     model.closeSheet()
                 }
             }
+            // The full timetable goes back to the live board it was opened from.
+            (uiState.activeSheet as? ActiveSheet.Stop)?.showFullTimetable == true -> model.toggleFullTimetable(false)
+            // A bus or a trip opened from a stop goes back to it, as its "back to stop" button does.
+            (uiState.activeSheet as? ActiveSheet.Bus)?.returnToStopId != null ->
+                model.selectStop((uiState.activeSheet as ActiveSheet.Bus).returnToStopId!!, fly = true)
+            (uiState.activeSheet as? ActiveSheet.Trip)?.returnToStopId != null ->
+                model.selectStop((uiState.activeSheet as ActiveSheet.Trip).returnToStopId!!, fly = true)
             uiState.activeSheet != null -> model.closeSheet()
             uiState.appMode == AppMode.MAP && uiState.focus.returnTo != null -> model.returnFromFocus()
             uiState.appMode == AppMode.MAP && uiState.focus.isActive -> model.clearFocus()
