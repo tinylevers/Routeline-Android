@@ -502,8 +502,11 @@ private fun HourChart(
             drawText(label, topLeft = Offset(gutter - label.size.width - 6f, y(value) - label.size.height / 2f))
         }
         marks(x, y, slot)
+        // Every third hour, or fewer when large text would run them into each other.
+        val widest = measurer.measure(formatHourLabel(12, timeText), labelStyle).size.width
+        val every = listOf(3, 6, 12).firstOrNull { it * slot > widest * 1.15f } ?: 12
         for (hour in first..last) {
-            if (hour % 3 != 0) continue
+            if (hour % every != 0) continue
             val label = measurer.measure(formatHourLabel(hour, timeText), labelStyle)
             val left = (x(hour) - label.size.width / 2f).coerceIn(0f, size.width - label.size.width)
             drawText(label, topLeft = Offset(left, plotHeight + 4f))
