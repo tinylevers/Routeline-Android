@@ -1442,7 +1442,6 @@ private fun ActiveSheetContent(
                 if (routeId.isNotEmpty()) model.alertsForRoute(routeId) else emptyList()
             }
             BusSheet(
-                vehicleId = activeSheet.vehicleId,
                 vehicle = vehicle,
                 schedule = uiState.schedule,
                 overlay = uiState.overlay,
@@ -1452,10 +1451,8 @@ private fun ActiveSheetContent(
                 alerts = alerts,
                 tripStops = stops,
                 returnToStopId = activeSheet.returnToStopId,
-                now = uiState.now,
                 timeText = timeText,
-                palette = uiState.preferences.routePalette,
-                isDark = isDark,
+                preferences = uiState.preferences,
                 onBackToStop = { stopId -> model.selectStop(stopId, fly = true) },
                 onSelectStop = { stopId -> model.selectStop(stopId, fly = true) },
                 onMinimize = {
@@ -1481,8 +1478,7 @@ private fun ActiveSheetContent(
                 returnToStopId = activeSheet.returnToStopId,
                 now = uiState.now,
                 timeText = timeText,
-                palette = uiState.preferences.routePalette,
-                isDark = isDark,
+                preferences = uiState.preferences,
                 onBackToStop = { stopId -> model.selectStop(stopId, fly = true) },
                 onSelectStop = { stopId -> model.selectStop(stopId, fly = true) },
                 onClose = model::closeSheet,

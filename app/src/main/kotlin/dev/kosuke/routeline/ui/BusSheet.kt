@@ -1,7 +1,6 @@
 package dev.kosuke.routeline.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,36 +18,37 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.ForkRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.kosuke.routeline.R
 import dev.kosuke.routeline.core.NextTrip
 import dev.kosuke.routeline.core.Schedule
@@ -55,22 +56,17 @@ import dev.kosuke.routeline.core.ServiceAlert
 import dev.kosuke.routeline.core.TripStopEta
 import dev.kosuke.routeline.core.VehicleSample
 import dev.kosuke.routeline.map.MapOverlay
-import dev.kosuke.routeline.support.RoutePalette
+import dev.kosuke.routeline.support.Preferences
 import dev.kosuke.routeline.support.TimeText
 import dev.kosuke.routeline.support.prettyHeadsign
-import dev.kosuke.routeline.support.safeSecondsBetween
+import kotlinx.coroutines.delay
 import java.time.Instant
 import kotlin.math.roundToInt
 
-/**
- * Bus detail sheet displaying route badge (or `!` idle badge), headsign, Bus ID, GPS report age,
- * live delay, Next Trip assignment, off-route detour notice, and full trip stops auto-scrolled
- * to the last passed stop.
- */
+/** One bus: where it is going next and when it gets there. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BusSheet(
-    vehicleId: String,
     vehicle: VehicleSample?,
     schedule: Schedule?,
     overlay: MapOverlay?,
@@ -80,335 +76,202 @@ fun BusSheet(
     alerts: List<ServiceAlert>,
     tripStops: List<TripStopEta>,
     returnToStopId: String?,
-    now: Instant,
     timeText: TimeText,
-    palette: RoutePalette,
-    isDark: Boolean,
+    preferences: Preferences,
     onBackToStop: (String) -> Unit,
     onSelectStop: (String) -> Unit,
     onMinimize: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val trip = vehicle?.tripId?.takeIf { it.isNotEmpty() }?.let { schedule?.trips?.get(it) }
-    val routeId = (trip?.routeId ?: vehicle?.routeId).orEmpty()
-    val headsign = trip?.headsign.orEmpty()
     // The bus can drop out of the feed while its sheet is open.
-    val isGone = vehicle == null
-    val isIdle = isGone || vehicle?.tripId.isNullOrBlank()
-    val finiteDelay = delaySeconds?.takeIf { it.isFinite() }
-    val delayText = localizedDelay(finiteDelay?.roundToInt())
+    if (vehicle == null) {
+        UnavailableNotice(stringResource(R.string.bus_gone_title), onClose, modifier)
+        return
+    }
+    val trip = vehicle.tripId.takeIf { it.isNotEmpty() }?.let { schedule?.trips?.get(it) }
+    val onTrip = vehicle.tripId.isNotEmpty()
+    val routeId = trip?.routeId ?: vehicle.routeId
+    val delay = delaySeconds?.takeIf { it.isFinite() }?.roundToInt()
+    val large = LocalDensity.current.fontScale >= 1.5f
+    val detail = DelayDetail(preferences.showDelayDetails, preferences.showScheduledTimes)
+    val summary = nextTrip?.let { nextTripSummary(it, overlay, timeText) }
 
     val listState = rememberLazyListState()
-    val prefixItems = (if (isOffRoute) 1 else 0) +
-        alerts.size +
-        (if (isIdle && !isGone) 1 else 0) +
-        (if (nextTrip != null) 1 else 0) +
-        (if (tripStops.isNotEmpty()) 1 else 0)
-    LaunchedEffect(vehicle?.tripId, tripStops.size, prefixItems) {
-        val lastPassedIdx = tripStops.indexOfLast { it.passed }
-        if (lastPassedIdx > 0) {
-            listState.scrollToItem(prefixItems + lastPassedIdx)
+    val offRouteRows = if (isOffRoute) 1 + alerts.size else 0
+    // The list starts on the last stop passed, so that the next one is near the top.
+    LaunchedEffect(vehicle.id, vehicle.tripId, tripStops.isNotEmpty()) {
+        if (tripStops.isNotEmpty()) listState.scrollToItem(offRouteRows + anchorStopIndex(tripStops))
+    }
+
+    val badge: @Composable () -> Unit = {
+        if (onTrip) {
+            RouteBadge(routeId = routeId, overlay = overlay, palette = preferences.routePalette)
+        } else {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 34.dp, minHeight = 28.dp)
+                    .background(StatusColors.late, RoundedCornerShape(8.dp)),
+            ) {
+                Text("!", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
+        }
+    }
+    val titles: @Composable (Modifier) -> Unit = { column ->
+        Column(modifier = column, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = if (onTrip) trip?.headsign.orEmpty().prettyHeadsign() else stringResource(R.string.bus_idle_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = if (large) 4 else 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.bus_id_format, vehicle.vehicleId.ifBlank { vehicle.label }),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                vehicle.timestamp?.let { PositionAge(it) }
+            }
+            // How far this bus is from its timetable right now.
+            val delayLabel = localizedDelay(delay)
+            if (delayLabel != null) {
+                val color = StatusColors.delay(delay) ?: MaterialTheme.colorScheme.onSurfaceVariant
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Sensors, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(delayLabel, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = color)
+                }
+            }
+            if (onTrip && summary != null) {
+                Text(
+                    text = stringResource(R.string.bus_next_trip, summary),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+    val buttons: @Composable () -> Unit = {
+        Row {
+            IconButton(onClick = onMinimize) {
+                Icon(Icons.Default.KeyboardArrowDown, contentDescription = stringResource(R.string.action_minimize))
+            }
+            IconButton(onClick = onClose) {
+                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close))
+            }
         }
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        if (returnToStopId != null) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
-            ) {
-                TextButton(onClick = { onBackToStop(returnToStopId) }) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = null,
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = stringResource(R.string.action_back_to_stop))
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+            // With large text the badge and the buttons share a row, and the name and the details have the whole width.
+            if (large) {
+                Row(verticalAlignment = Alignment.Top) {
+                    badge()
+                    Spacer(Modifier.weight(1f))
+                    buttons()
+                }
+                titles(Modifier)
+            } else {
+                Row(verticalAlignment = Alignment.Top) {
+                    badge()
+                    Spacer(Modifier.width(12.dp))
+                    titles(Modifier.weight(1f))
+                    buttons()
                 }
             }
-        }
-
-        // Header
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-        ) {
-            RouteBadge(
-                routeId = if (isIdle) "!" else routeId,
-                overlay = overlay,
-                palette = palette,
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (isGone) {
-                        stringResource(R.string.bus_gone_title)
-                    } else if (isIdle) {
-                        stringResource(R.string.bus_idle_title)
-                    } else {
-                        headsign.prettyHeadsign()
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.bus_id_format, vehicle?.label?.ifBlank { vehicleId } ?: vehicleId),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (vehicle?.timestamp != null) {
-                        BusAgeText(timestamp = vehicle.timestamp!!, fallbackNow = now)
-                    }
-                    if (delayText != null) {
-                        val d = delaySeconds ?: 0.0
-                        val delayColor = when {
-                            d > 300.0 -> Color(0xFFDC2626)
-                            d < -120.0 -> Color(0xFF2563EB)
-                            else -> Color(0xFF16A34A)
-                        }
-                        Text(
-                            text = "\u00B7 $delayText",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = delayColor,
-                        )
-                    }
-                }
-            }
-
-            IconButton(onClick = onMinimize) {
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = stringResource(R.string.action_minimize),
-                )
-            }
-            IconButton(onClick = onClose) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = stringResource(R.string.action_close),
-                )
+            if (returnToStopId != null) {
+                BackToStopButton(overlay?.stops?.get(returnToStopId)?.name) { onBackToStop(returnToStopId) }
             }
         }
 
         HorizontalDivider()
 
-        LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(bottom = 24.dp),
-            modifier = Modifier.fillMaxSize(),
-        ) {
+        LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
             if (isOffRoute) {
                 item(key = "off-route-notice") {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFFFEF3C7))
-                            .padding(10.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Warning,
-                            contentDescription = null,
-                            tint = Color(0xFFB45309),
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.bus_off_route_notice),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color(0xFF92400E),
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
+                    NoticeRow(Icons.Default.ForkRight, stringResource(R.string.bus_off_route_notice), StatusColors.late)
                 }
+                itemsIndexed(alerts, key = { _, alert -> "bus-alert-${alert.id}" }) { _, alert -> AlertRow(alert) }
             }
-
-            if (alerts.isNotEmpty()) {
-                itemsIndexed(alerts, key = { _, a -> "bus-alert-${a.id}" }) { _, alert ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f))
-                            .padding(10.dp),
-                    ) {
-                        Text(
-                            text = alert.header.ifBlank { stringResource(R.string.service_alert_fallback) },
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                        if (alert.detail.isNotBlank()) {
-                            Text(
-                                text = alert.detail,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (isIdle && !isGone) {
+            if (!onTrip) {
+                // A bus with no trip in the feed. If the trip updates already give it one, it is waiting for it, often at
+                // a terminal about to go the other way.
                 item(key = "idle-notice") {
-                    Text(
-                        text = stringResource(R.string.bus_idle_notice),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    )
-                }
-            }
-
-            if (nextTrip != null) {
-                item(key = "next-trip-card") {
-                    val firstStopName = overlay?.stops?.get(nextTrip.firstStopId)?.name ?: nextTrip.firstStopId
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f))
-                            .padding(12.dp),
-                    ) {
-                        RouteBadge(
-                            routeId = nextTrip.routeId,
-                            overlay = overlay,
-                            palette = palette,
+                    if (summary != null) {
+                        NoticeRow(
+                            Icons.Default.Schedule,
+                            stringResource(R.string.bus_waiting_to_start, summary),
+                            MaterialTheme.colorScheme.onSurface,
                         )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${stringResource(R.string.bus_next_trip_title)}: ${nextTrip.headsign.prettyHeadsign()}",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = "$firstStopName \u00B7 ${timeText.clock(nextTrip.departure)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            )
-                        }
+                        SheetNote(stringResource(R.string.bus_waiting_note))
+                    } else {
+                        NoticeRow(Icons.Default.ErrorOutline, stringResource(R.string.bus_idle_notice), StatusColors.late)
                     }
                 }
+            } else if (tripStops.isEmpty()) {
+                item(key = "no-stops") { SheetNote(stringResource(R.string.bus_no_stops)) }
             }
-
-            if (tripStops.isNotEmpty()) {
-                item(key = "stops-heading") {
-                    Text(
-                        text = stringResource(R.string.bus_stops_heading),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                }
-
-                itemsIndexed(tripStops, key = { _, s -> "stop-${s.sequence}" }) { index, eta ->
-                    val stopInfo = overlay?.stops?.get(eta.stopId)
-                    val isNextStop = !eta.passed && (index == 0 || tripStops[index - 1].passed)
-                    TripStopRow(
-                        eta = eta,
-                        stopName = stopInfo?.name ?: eta.stopId,
-                        isNextStop = isNextStop,
-                        timeText = timeText,
-                        onClick = { onSelectStop(eta.stopId) },
-                    )
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                    )
-                }
+            // Every stop to the terminal; the ones the bus has passed are grey.
+            itemsIndexed(tripStops, key = { _, stop -> "stop-${stop.sequence}" }) { _, eta ->
+                TripStopRow(
+                    eta = eta,
+                    stopName = overlay?.stops?.get(eta.stopId)?.name ?: eta.stopId,
+                    detail = detail,
+                    timeText = timeText,
+                    onClick = { onSelectStop(eta.stopId) },
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
             }
         }
     }
 }
 
+/** "B Fitchburg/Caddis · Southbound · 3:08 PM @ Capitol Square". */
 @Composable
-internal fun TripStopRow(
-    eta: TripStopEta,
-    stopName: String,
-    isNextStop: Boolean,
-    timeText: TimeText,
-    onClick: () -> Unit,
-) {
+private fun nextTripSummary(next: NextTrip, overlay: MapOverlay?, timeText: TimeText): String {
+    val route = overlay?.routes?.get(next.routeId)?.shortName ?: next.routeId
+    val stop = overlay?.stops?.get(next.firstStopId)?.name
+    val departure = timeText.clock(next.departure)
+    return listOfNotNull(
+        "$route ${next.headsign.prettyHeadsign()}",
+        next.directionName.takeIf { it.isNotEmpty() }?.let { localizedDirectionName(it) },
+        if (stop != null) "$departure @ $stop" else departure,
+    ).joinToString(" \u00B7 ")
+}
+
+@Composable
+private fun NoticeRow(icon: ImageVector, text: String, color: Color) {
     Row(
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .alpha(if (eta.passed) 0.48f else 1.0f)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .semantics(mergeDescendants = true) {},
     ) {
-        Box(
-            modifier = Modifier
-                .size(if (isNextStop) 11.dp else 8.dp)
-                .clip(CircleShape)
-                .background(
-                    when {
-                        isNextStop -> MaterialTheme.colorScheme.primary
-                        eta.passed -> MaterialTheme.colorScheme.outline
-                        else -> MaterialTheme.colorScheme.secondary
-                    },
-                ),
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = stopName,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (isNextStop) FontWeight.Bold else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = timeText.clock(eta.expected),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (eta.predicted != null) FontWeight.Bold else FontWeight.Normal,
-            color = if (eta.predicted != null) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        )
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = color)
     }
 }
 
+/** How old the bus's position is, counting up every second while the sheet is open. */
 @Composable
-private fun BusAgeText(timestamp: Instant, fallbackNow: Instant) {
-    var tick by remember(timestamp) { mutableLongStateOf(0L) }
+private fun PositionAge(timestamp: Instant) {
+    var now by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(timestamp) {
-        while (isActive) {
+        while (true) {
+            now = Instant.now()
             delay(1_000L)
-            tick++
         }
     }
-    val ageSec = remember(timestamp, fallbackNow, tick) {
-        val ref = Instant.now().let { current -> if (current.isAfter(fallbackNow)) current else fallbackNow }
-        safeSecondsBetween(timestamp, ref).takeIf { it.isFinite() }?.coerceAtLeast(0.0)?.roundToInt()
-    }
-    if (ageSec != null) {
-        Text(
-            text = "\u00B7 ${stringResource(R.string.bus_age_seconds_ago, ageSec)}",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    val seconds = (now.epochSecond - timestamp.epochSecond).coerceAtLeast(0L).toInt()
+    Text(
+        text = "\u00B7 " + stringResource(R.string.bus_age_seconds_ago, seconds),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }

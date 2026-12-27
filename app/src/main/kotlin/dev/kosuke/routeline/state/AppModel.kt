@@ -2608,9 +2608,7 @@ class AppModel(
 
     fun alertsForRoute(routeId: String): List<ServiceAlert> {
         val state = _uiState.value
-        return state.alerts.filter { alert ->
-            (alert.isActive(state.now) || alert.isUpcoming(state.now)) && routeId in alert.routeIds
-        }
+        return state.alerts.filter { alert -> alert.isActive(state.now) && routeId in alert.routeIds }
     }
 
     fun tripStops(

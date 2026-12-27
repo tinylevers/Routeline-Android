@@ -64,7 +64,7 @@
   <string name="compass_eastbound">Eastbound</string>
   <string name="compass_southbound">Southbound</string>
   <string name="compass_westbound">Westbound</string>
-  <string name="bus_age_seconds_ago">%1$ds ago</string>
+  <string name="bus_age_seconds_ago">position %1$d s old</string>
   <string name="service_alert_fallback">Service alert</string>
   <string name="direction_fallback">Direction %1$d</string>
   <string name="live_summary_title">Live Fleet Summary</string>
@@ -124,19 +124,27 @@
   <string name="arrival_live">Live</string>
   <string name="arrival_scheduled">Scheduled</string>
   <string name="arrival_cancelled">Cancelled</string>
-  <string name="arrival_unconfirmed">No bus seen yet \u00B7 due %1$d min ago</string>
   <string name="timetable_back_to_live">Live board</string>
   <string name="timetable_all_routes">All</string>
   <string name="timetable_no_trips">No scheduled trips for this day</string>
 
   <!-- Bus & Trip Sheet -->
-  <string name="bus_id_format">Bus #%1$s</string>
-  <string name="bus_idle_title">Idle / Layover Bus</string>
-  <string name="bus_idle_notice">Not currently assigned to an active trip.</string>
-  <string name="bus_off_route_notice">Off regular route \u00B7 possible detour</string>
-  <string name="bus_next_trip_title">Next trip</string>
-  <string name="bus_stops_heading">Trip stops</string>
-  <string name="trip_untracked_notice">Timetable only \u00B7 no position yet</string>
+  <string name="bus_id_format">Bus %1$s</string>
+  <string name="bus_idle_title">Not on a trip</string>
+  <string name="bus_idle_notice">This bus is not on a scheduled trip, so do not count on boarding it.</string>
+  <string name="bus_off_route_notice">This bus is away from its usual route. A detour is likely.</string>
+  <string name="trip_missing">This trip is not in the timetable</string>
+  <string name="trip_timetable_only">Timetable only</string>
+  <string name="trip_no_bus_seen">No bus seen yet · due %1$d min ago</string>
+  <string name="trip_no_stops">No stops are known for this trip.</string>
+  <string name="trip_stop_expected">Expected %1$s</string>
+  <string name="trip_stop_passed">The bus has passed this stop</string>
+  <string name="action_back_to_stop_named">Back to %1$s</string>
+  <string name="bus_next_trip">Next trip: %1$s</string>
+  <string name="bus_waiting_to_start">Waiting to start: %1$s</string>
+  <string name="bus_waiting_note">Until then it is not taking passengers on a scheduled trip.</string>
+  <string name="bus_no_stops">No stops are known for this bus.</string>
+  <string name="trip_untracked_notice">Timetable only · no position yet</string>
 
   <!-- Dock -->
   <string name="dock_close_stop">Close docked stop</string>

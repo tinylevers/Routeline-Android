@@ -63,7 +63,7 @@
   <string name="compass_eastbound">東行き</string>
   <string name="compass_southbound">南行き</string>
   <string name="compass_westbound">西行き</string>
-  <string name="bus_age_seconds_ago">%1$d秒前</string>
+  <string name="bus_age_seconds_ago">位置は%1$d秒前</string>
   <string name="service_alert_fallback">運行情報</string>
   <string name="direction_fallback">方向 %1$d</string>
   <string name="live_summary_title">運行状況サマリー</string>
@@ -121,18 +121,26 @@
   <string name="arrival_live">ライブ</string>
   <string name="arrival_scheduled">時刻表どおり</string>
   <string name="arrival_cancelled">運休</string>
-  <string name="arrival_unconfirmed">バス位置未確認 \u00B7 予定から%1$d分経過</string>
   <string name="timetable_back_to_live">発車標に戻る</string>
   <string name="timetable_all_routes">すべて</string>
   <string name="timetable_no_trips">この日の運行予定はありません</string>
 
   <!-- Bus & Trip Sheet -->
-  <string name="bus_id_format">車両 #%1$s</string>
-  <string name="bus_idle_title">待機・回送バス</string>
-  <string name="bus_idle_notice">現在運行中の便には割り当てられていません．</string>
-  <string name="bus_off_route_notice">通常ルート外 \u00B7 迂回運行の可能性があります</string>
-  <string name="bus_next_trip_title">次の担当便</string>
-  <string name="bus_stops_heading">停車停留所</string>
+  <string name="bus_id_format">バス %1$s</string>
+  <string name="bus_idle_title">運行外のバス</string>
+  <string name="bus_idle_notice">このバスは時刻表の運行に就いていないので，乗れるとは限りません．</string>
+  <string name="bus_off_route_notice">このバスは通常の経路から外れています．迂回している可能性があります．</string>
+  <string name="trip_missing">この便は時刻表にありません</string>
+  <string name="trip_timetable_only">時刻表のみ</string>
+  <string name="trip_no_bus_seen">バスはまだ確認できていません · 予定は%1$d分前</string>
+  <string name="trip_no_stops">この便の停留所は不明です．</string>
+  <string name="trip_stop_expected">予測 %1$s</string>
+  <string name="trip_stop_passed">バスはこの停留所を通過しました</string>
+  <string name="action_back_to_stop_named">%1$s に戻る</string>
+  <string name="bus_next_trip">次の運行: %1$s</string>
+  <string name="bus_waiting_to_start">発車待ち: %1$s</string>
+  <string name="bus_waiting_note">それまでは時刻表の運行には就いていません．</string>
+  <string name="bus_no_stops">このバスの停留所は不明です．</string>
   <string name="trip_untracked_notice">時刻表のみ · 位置はまだありません</string>
 
   <!-- Dock -->
