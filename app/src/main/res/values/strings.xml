@@ -41,6 +41,8 @@
 
   <!-- Live Summary & Status -->
   <string name="status_connecting">Connecting\u2026</string>
+  <string name="status_no_buses">No buses running</string>
+  <string name="status_feed_error">City feed not answering</string>
   <string name="status_offline_age">Offline \u00B7 positions %1$d s old</string>
   <string name="status_feed_error_age">City feed not answering \u00B7 positions %1$d s old</string>
   <string name="status_feed_delayed">Delayed \u00B7 positions %1$d s old</string>

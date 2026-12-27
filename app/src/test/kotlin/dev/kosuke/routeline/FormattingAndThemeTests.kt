@@ -106,6 +106,11 @@ class FormattingAndThemeTests {
         assertEquals(LiveStatusText.Line.Delayed(125), LiveStatusText.line(125.0, 90, offline = false, failing = false))
         assertEquals(LiveStatusText.Line.Failing(125), LiveStatusText.line(125.0, 90, offline = false, failing = true))
         assertEquals(LiveStatusText.Line.Connecting, LiveStatusText.line(null, 0, offline = false, failing = false))
+        assertEquals(
+            LiveStatusText.Line.NoBuses,
+            LiveStatusText.line(null, 0, offline = false, failing = false, answered = true),
+        )
+        assertEquals(LiveStatusText.Line.NotAnswering, LiveStatusText.line(null, 0, offline = false, failing = true))
         assertEquals(LiveStatusText.Line.Live(90, 20), LiveStatusText.line(20.0, 90, offline = false, failing = false))
 
         assertTrue(NetworkStatusClassifier.isConnectivityError(UnknownHostException("no dns")))

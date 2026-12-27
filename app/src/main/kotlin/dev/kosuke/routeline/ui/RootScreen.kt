@@ -563,6 +563,7 @@ fun RootScreen(
                         vehicles = uiState.vehicles,
                         isOnline = uiState.isOnline,
                         isFailing = uiState.isFeedFailing,
+                        hasAnswered = uiState.lastVehicleSuccessAt != null,
                         onClick = { model.setShowLiveSummary(true) },
                     )
                 }
@@ -1652,13 +1653,15 @@ private fun LiveStatusPill(
     vehicles: List<VehicleSample>,
     isOnline: Boolean,
     isFailing: Boolean,
+    hasAnswered: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val age = LiveStatusText.positionAge(vehicles, rememberEverySecond())
-    val line = LiveStatusText.line(age, vehicles.size, offline = !isOnline, failing = isFailing)
+    val line = LiveStatusText.line(age, vehicles.size, offline = !isOnline, failing = isFailing, answered = hasAnswered)
     val color = when {
-        age == null && isOnline -> Color(0xFF94A3B8)
+        age == null && isOnline && !isFailing && !hasAnswered -> Color(0xFF94A3B8)
+        line == LiveStatusText.Line.NoBuses -> Color(0xFF16A34A)
         !isOnline || isFailing || (age ?: 0.0) > LiveStatusText.LATE_SECONDS -> Color(0xFFF59E0B)
         else -> Color(0xFF16A34A)
     }

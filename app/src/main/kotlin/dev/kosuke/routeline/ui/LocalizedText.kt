@@ -27,6 +27,8 @@ internal fun localizedStatusLine(line: LiveStatusText.Line): String = when (line
     LiveStatusText.Line.Offline -> stringResource(R.string.status_offline)
     is LiveStatusText.Line.OfflineAged -> stringResource(R.string.status_offline_age, line.seconds)
     LiveStatusText.Line.Connecting -> stringResource(R.string.status_connecting)
+    LiveStatusText.Line.NoBuses -> stringResource(R.string.status_no_buses)
+    LiveStatusText.Line.NotAnswering -> stringResource(R.string.status_feed_error)
     is LiveStatusText.Line.Failing -> stringResource(R.string.status_feed_error_age, line.seconds)
     is LiveStatusText.Line.Delayed -> stringResource(R.string.status_feed_delayed, line.seconds)
     is LiveStatusText.Line.Live ->
