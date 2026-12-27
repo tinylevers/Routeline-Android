@@ -6,7 +6,7 @@ Routeline has no account, no analytics, no advertising, and no server of its own
 
 - **Location** (optional): read only while the app is on screen, to show where you are on the map, list nearby stops, and plan trips from your position. It is not sent to the author or to any server. The last map view, which may be centred on you, is saved with your settings.
 - **Settings, favourites, saved places, saved/recent trips, My buses commute rules, pinned timetable choice, language choice, and the local data meter**: stored only in app-private storage.
-- **Notifications** (optional): evaluated and scheduled on the device with WorkManager; no push notification server is used.
+- **Notifications** (optional): evaluated and scheduled on the device, with WorkManager and, for departure reminders, Android alarms; no push notification server is used.
 
 ## What goes over the network
 

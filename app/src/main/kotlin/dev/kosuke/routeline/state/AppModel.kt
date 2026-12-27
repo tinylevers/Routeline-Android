@@ -931,7 +931,9 @@ class AppModel(
         // full GTFS schedules are never resident in heap simultaneously; keep a recovery fallback.
         val previousSchedule = _uiState.value.schedule
         cachedPlanner = null
-        _uiState.update { it.copy(schedule = null) }
+        // "Loading", so that the gap is not taken for a timetable that could not be read.
+        val wasLoading = _uiState.value.isLoadingSchedule
+        _uiState.update { it.copy(schedule = null, isLoadingSchedule = true) }
 
         val loaded = try {
             val schedule = Schedule.loadZip(gtfsZip.toPath())
@@ -944,7 +946,7 @@ class AppModel(
         }
         if (loaded == null) {
             // Restore previous schedule if replacement failed to load so the app never stays blank.
-            _uiState.update { it.copy(schedule = previousSchedule) }
+            _uiState.update { it.copy(schedule = previousSchedule, isLoadingSchedule = wasLoading) }
             return false
         }
 
@@ -953,6 +955,7 @@ class AppModel(
             it.copy(
                 schedule = updatedSchedule,
                 overlay = newOverlay,
+                isLoadingSchedule = wasLoading,
             )
         }
         refreshNearbyStops()
@@ -1035,7 +1038,10 @@ class AppModel(
     fun onForeground() {
         networkMonitor.refreshState()
         locationController.start()
-        _uiState.update { it.copy(scheduledReminderIds = reminderLedger.pending(Instant.now())) }
+        val waiting = reminderLedger.pending(Instant.now())
+        // Android drops the alarms of an app that was force-stopped, so set them again.
+        waiting.forEach { DepartureReminderScheduler.setAlarm(appContext, it) }
+        _uiState.update { it.copy(scheduledReminderIds = waiting.mapTo(mutableSetOf()) { r -> r.journeyId }) }
         // The app can stay alive for days, so a launch is not the only time to look for a new timetable.
         // The download itself is limited to once a day.
         // This also retries a first download that failed.
@@ -2514,18 +2520,18 @@ class AppModel(
             return false
         }
         val overlay = _uiState.value.overlay
-        val fireAt = DepartureReminderScheduler.schedule(
+        val reminder = DepartureReminderScheduler.schedule(
             context = appContext,
             journey = journey,
             timeText = timeText,
             routeName = { rId -> overlay?.routes?.get(rId)?.shortName ?: rId },
             leadMinutes = _uiState.value.preferences.reminderLeadMinutes,
         )
-        if (fireAt != null) {
-            reminderLedger.add(journey.id, fireAt)
+        if (reminder != null) {
+            reminderLedger.add(reminder)
             _uiState.update { it.copy(scheduledReminderIds = it.scheduledReminderIds + journey.id) }
         }
-        return fireAt != null
+        return reminder != null
     }
 
     fun refreshNearbyStops() {
