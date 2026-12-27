@@ -241,7 +241,6 @@ fun StopSheet(
         if (showFullTimetable && schedule != null) {
             TimetableView(
                 stopId = stop.id,
-                routesAtStop = allRoutesAtStop,
                 schedule = schedule,
                 overlay = overlay,
                 predictions = predictions,
@@ -249,7 +248,8 @@ fun StopSheet(
                 now = now,
                 timeText = timeText,
                 palette = preferences.routePalette,
-                isDark = isDark,
+                hiddenRoutes = if (showHiddenRoutes) emptySet() else preferences.hiddenRoutes,
+                showDelays = preferences.showDelayDetails && preferences.showScheduledTimes,
                 onBackToLive = { onToggleFullTimetable(false) },
                 onSelectEntry = onSelectTimetableEntry,
                 modifier = Modifier.fillMaxSize(),

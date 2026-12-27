@@ -114,8 +114,8 @@
   <string name="arrival_scheduled">時刻表どおり</string>
   <string name="arrival_cancelled">運休</string>
   <string name="timetable_back_to_live">発車標に戻る</string>
-  <string name="timetable_all_routes">すべて</string>
-  <string name="timetable_no_trips">この日の運行予定はありません</string>
+  <string name="timetable_all_routes">すべての路線</string>
+  <string name="timetable_no_trips">この日は運行がありません．</string>
 
   <!-- Bus & Trip Sheet -->
   <string name="bus_id_format">バス %1$s</string>
@@ -643,4 +643,9 @@
   <string name="timetable_chip_mismatch">バスが今の時刻表と合いません</string>
   <string name="timetable_chip_updating">時刻表を更新しています…</string>
   <string name="timetable_mismatch_body">今のバス %2$d 台中，この時刻表にあるのは %1$d 台だけです．市が新しい時刻表を公開した可能性があります．</string>
+  <string name="timetable_today">今日</string>
+  <string name="timetable_tomorrow">明日</string>
+  <string name="timetable_day">日付</string>
+  <string name="timetable_route_label">路線</string>
+  <string name="timetable_route">路線 %1$s</string>
 </resources>

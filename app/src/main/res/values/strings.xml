@@ -117,8 +117,8 @@
   <string name="arrival_scheduled">Scheduled</string>
   <string name="arrival_cancelled">Cancelled</string>
   <string name="timetable_back_to_live">Live board</string>
-  <string name="timetable_all_routes">All</string>
-  <string name="timetable_no_trips">No scheduled trips for this day</string>
+  <string name="timetable_all_routes">All routes</string>
+  <string name="timetable_no_trips">No service on this day.</string>
 
   <!-- Bus & Trip Sheet -->
   <string name="bus_id_format">Bus %1$s</string>
@@ -656,4 +656,9 @@
   <string name="timetable_chip_mismatch">Buses do not match this timetable</string>
   <string name="timetable_chip_updating">Updating the timetable…</string>
   <string name="timetable_mismatch_body">Only %1$d of %2$d buses are in it. The City may have published a new timetable.</string>
+  <string name="timetable_today">Today</string>
+  <string name="timetable_tomorrow">Tomorrow</string>
+  <string name="timetable_day">Day</string>
+  <string name="timetable_route_label">Route</string>
+  <string name="timetable_route">Route %1$s</string>
 </resources>
