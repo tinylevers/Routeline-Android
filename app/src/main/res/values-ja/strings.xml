@@ -353,7 +353,7 @@
   <string name="licenses_osm_title">OpenStreetMap &amp; Protomaps</string>
   <string name="licenses_osm_body">オフライン地図データ © OpenStreetMap contributors (ODbL 1.0)．Protomaps PMTilesおよびスタイルを利用しています．</string>
   <string name="licenses_mmt_title">マディソン市 Metro Transit</string>
-  <string name="licenses_mmt_body">時刻表および GTFS-Realtime リアルタイムバス位置・予測・運行情報データはマディソン市 Metro Transit により提供されています．</string>
+  <string name="licenses_mmt_body">時刻表とバスの位置: Data provided under license granted by City of Madison, WI, Metro Transit.（マディソン市 Metro Transit から許諾を受けて提供されたデータ）．Routeline は市や Metro Transit とは無関係の個人のアプリです．</string>
   <string name="licenses_software">オープンソースソフトウェア＆フォント</string>
   <string name="licenses_gpl_warranty">Routeline は GNU General Public License v3.0 に基づき無保証で配布されるフリーソフトウェアです．</string>
 

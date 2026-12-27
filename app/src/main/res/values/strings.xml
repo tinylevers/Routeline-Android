@@ -362,7 +362,7 @@
   <string name="licenses_osm_title">OpenStreetMap &amp; Protomaps</string>
   <string name="licenses_osm_body">Offline map data © OpenStreetMap contributors (ODbL 1.0), packaged with Protomaps PMTiles &amp; basemap styles.</string>
   <string name="licenses_mmt_title">City of Madison Metro Transit</string>
-  <string name="licenses_mmt_body">Timetable and GTFS-Realtime live vehicle, prediction, and alert feeds provided by City of Madison Metro Transit.</string>
+  <string name="licenses_mmt_body">Timetables and live positions: Data provided under license granted by City of Madison, WI, Metro Transit. Routeline is independent of the City and Metro Transit.</string>
   <string name="licenses_software">Open-Source Software &amp; Fonts</string>
   <string name="licenses_gpl_warranty">Routeline is free software distributed under the GNU General Public License v3.0 WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.</string>
 
