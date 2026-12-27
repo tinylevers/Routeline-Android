@@ -180,6 +180,7 @@ data class TimetableMismatch(
     val betterRole: TimetableRole?,
     val betterStart: ServiceDate?,
     val betterEnd: ServiceDate?,
+    val betterRate: LinkRate? = null,
 )
 
 /** Feedback message shown after a manual "Check for a new timetable" tap. */
@@ -278,6 +279,8 @@ data class AppUiState(
     val planNoLater: Boolean = false,
     val planIsLoadingMore: Boolean = false,
     val isRefreshingTimetable: Boolean = false,
+    /** The kept timetable being put into use, while its schedule loads. */
+    val switchingTimetable: TimetableRole? = null,
     val scheduledReminderIds: Set<String> = emptySet(),
     val nearbyStopIds: List<String> = emptyList(),
     val stopBoardEarlierSeconds: Long = 0L,
@@ -703,6 +706,7 @@ class AppModel(
                                     betterRole = betterRole,
                                     betterStart = betterIdx?.start,
                                     betterEnd = betterIdx?.end,
+                                    betterRate = verdict.better?.let { otherRates.getOrNull(it) },
                                 ),
                             )
                         }
@@ -753,6 +757,7 @@ class AppModel(
             TimetableRole.ACTIVE -> return
         }
 
+        _uiState.update { it.copy(switchingTimetable = role) }
         val previousPin = _uiState.value.pinnedTimetable
         val hadActive = activeFile.isFile && activeFile.length() > 0L
         moveFileAtomic(targetFile, swapTimetableFile)
@@ -785,6 +790,7 @@ class AppModel(
             }
         }
         loadTimetableIndicesUnlocked()
+        _uiState.update { it.copy(switchingTimetable = null) }
     }
 
     fun chooseTimetableAutomatically() {

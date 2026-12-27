@@ -372,19 +372,11 @@
   <string name="licenses_gpl_warranty">Routeline is free software distributed under the GNU General Public License v3.0 WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.</string>
 
   <!-- Data & Polling Settings -->
-  <string name="data_settings_title">Mobile data settings</string>
-  <string name="data_positions_always_live">Bus positions: Always live</string>
-  <string name="data_positions_always_live_desc">Vehicle positions follow the city feed in real time and are never slowed down by mobile data saving.</string>
+  <string name="data_settings_title">Mobile data</string>
   <string name="data_save_mobile_data">Save mobile data</string>
-  <string name="data_save_mobile_data_desc">Slows background trip-prediction refreshes on cellular networks</string>
-  <string name="data_predictions_wifi">Predictions on Wi-Fi</string>
-  <string name="data_predictions_mobile">Predictions on Mobile</string>
-  <string name="data_timetable_wifi_only">Timetable updates only on Wi-Fi</string>
-  <string name="data_meter_title">Data usage meter</string>
-  <string name="data_meter_wifi">Wi-Fi</string>
-  <string name="data_meter_mobile">Mobile</string>
-  <string name="data_meter_total">Total: %1$s</string>
-  <string name="data_meter_reset">Reset meter</string>
+  <string name="data_timetable_wifi_only">Only on Wi-Fi</string>
+  <string name="data_meter_total">Total</string>
+  <string name="data_meter_reset">Reset the meter</string>
   <string name="prediction_refresh_automatic">Automatic</string>
   <string name="prediction_refresh_30s">Every 30s</string>
   <string name="prediction_refresh_1m">Every 1 min</string>
@@ -392,9 +384,9 @@
   <string name="prediction_refresh_5m">Every 5 min</string>
   <string name="prediction_refresh_manual">Manual</string>
   <string name="data_kind_positions">Bus positions</string>
-  <string name="data_kind_predictions">Trip predictions</string>
+  <string name="data_kind_predictions">Arrival predictions</string>
   <string name="data_kind_alerts">Service alerts</string>
-  <string name="data_kind_timetable">Timetable archive</string>
+  <string name="data_kind_timetable">Timetable</string>
 
   <!-- v1.0.0: My buses (Commute Watch) -->
   <string name="my_buses_section_title">My buses</string>
@@ -429,10 +421,10 @@
 
   <!-- v1.0.0: Multi-timetable management & mismatch chip -->
   <string name="timetables_title">Timetables</string>
-  <string name="timetables_on_device">Timetables on this device</string>
-  <string name="timetables_role_active">In use now</string>
-  <string name="timetables_role_next">Waiting to start</string>
-  <string name="timetables_role_previous">Previous timetable</string>
+  <string name="timetables_on_device">On this phone</string>
+  <string name="timetables_role_active">The timetable Routeline uses now</string>
+  <string name="timetables_role_next">Kept for later (the City published it)</string>
+  <string name="timetables_role_previous">The one before</string>
   <string name="timetables_in_use_badge">In use</string>
   <string name="timetables_matches_buses">Matches %1$d of %2$d buses now</string>
   <string name="timetables_use_this">Use this one</string>
@@ -449,18 +441,13 @@
   <string name="timetables_result_failed">Could not reach the server.</string>
   <string name="timetables_stored_count">%1$d saved</string>
   <string name="timetables_not_in_active">Not in this timetable</string>
-  <string name="timetables_missing_favorites">Favorite stops not found: %1$d</string>
-  <string name="timetables_missing_my_buses">My buses stops not found: %1$d</string>
-  <string name="timetables_missing_saved_trips">Saved trips with removed stops: %1$d</string>
+  <string name="timetables_missing_favorites">Favorite stops</string>
+  <string name="timetables_missing_saved_trips">Saved trips</string>
   <string name="timetables_missing_note">Transit seasons occasionally move or retire stops. Your saved items stay intact if you switch back.</string>
-  <string name="timetable_chip_switch">Switch timetable</string>
-  <string name="timetable_chip_outdated">Timetable may be out of date</string>
-  <string name="timetable_mismatch_title">Buses don\u2019t match this timetable</string>
-  <string name="timetable_mismatch_body_switch">Only %1$d of %2$d live buses match the timetable in use. The saved timetable (%3$s) matches them instead.</string>
-  <string name="timetable_mismatch_body_update">Only %1$d of %2$d live buses match the timetable in use. Metro Transit may have published a new timetable.</string>
-  <string name="timetable_mismatch_switch">Switch timetable</string>
-  <string name="timetable_mismatch_update">Update timetable</string>
-  <string name="timetable_mismatch_keep">Keep current</string>
+  <string name="timetable_mismatch_title">The buses on the map are not in this timetable</string>
+  <string name="timetable_mismatch_switch">Switch to the timetable of %1$s (%2$d of %3$d buses match)</string>
+  <string name="timetable_mismatch_update">Update the timetable</string>
+  <string name="timetable_mismatch_keep">Keep this timetable</string>
 
   <!-- v1.0.0: About links, Loading chip, Location denied -->
   <string name="about_title">About</string>
@@ -658,4 +645,15 @@
   <string name="my_buses_routes_note">With none chosen, every route counts.</string>
   <string name="my_buses_days_none">No days</string>
   <string name="my_buses_delete">Delete this bus</string>
+  <string name="data_always_live">Always live</string>
+  <string name="data_on_wifi">On Wi-Fi</string>
+  <string name="data_on_mobile">On mobile data</string>
+  <string name="data_meter_since">Data used since %1$s</string>
+  <string name="data_meter_split">Wi-Fi %1$s · Mobile %2$s</string>
+  <string name="data_meter_reset_confirm">Reset the data meter?</string>
+  <string name="data_meter_reset_action">Reset</string>
+  <string name="timetables_putting_into_use">Putting it into use…</string>
+  <string name="timetable_chip_mismatch">Buses do not match this timetable</string>
+  <string name="timetable_chip_updating">Updating the timetable…</string>
+  <string name="timetable_mismatch_body">Only %1$d of %2$d buses are in it. The City may have published a new timetable.</string>
 </resources>

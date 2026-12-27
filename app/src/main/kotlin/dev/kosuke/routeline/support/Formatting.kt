@@ -209,10 +209,11 @@ class TimeText(
             return if (minA == minB) "$minA min" else "$minA\u2013$minB min"
         }
 
+        /** Decimal units, as the iOS app and the phone's own data usage screens count. */
         fun formatBytes(bytes: Long): String = when {
-            bytes < 1_024L -> "$bytes B"
-            bytes < 1_024L * 1_024L -> String.format(Locale.US, "%.1f KB", bytes / 1_024.0)
-            else -> String.format(Locale.US, "%.2f MB", bytes / (1_024.0 * 1_024.0))
+            bytes < 1_000L -> "$bytes B"
+            bytes < 999_500L -> String.format(Locale.US, "%.0f KB", bytes / 1_000.0)
+            else -> String.format(Locale.US, "%.1f MB", bytes / 1_000_000.0)
         }
     }
 }

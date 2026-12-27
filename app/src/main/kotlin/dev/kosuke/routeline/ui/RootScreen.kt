@@ -1,9 +1,5 @@
 package dev.kosuke.routeline.ui
 
-import dev.kosuke.routeline.core.ServiceStatusBuilder
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -31,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -83,7 +80,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -95,14 +95,15 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.kosuke.routeline.R
 import dev.kosuke.routeline.applyAppLanguage
-import dev.kosuke.routeline.core.StopBoard
-import dev.kosuke.routeline.core.VehicleSample
 import dev.kosuke.routeline.core.Arrival
 import dev.kosuke.routeline.core.Coordinate
 import dev.kosuke.routeline.core.FleetCounts
 import dev.kosuke.routeline.core.PlanPoint
-import dev.kosuke.routeline.map.FocusReturn
+import dev.kosuke.routeline.core.ServiceStatusBuilder
+import dev.kosuke.routeline.core.StopBoard
+import dev.kosuke.routeline.core.VehicleSample
 import dev.kosuke.routeline.map.BusHighlight
+import dev.kosuke.routeline.map.FocusReturn
 import dev.kosuke.routeline.map.MapContainer
 import dev.kosuke.routeline.map.MapDefaults
 import dev.kosuke.routeline.map.MapFocus
@@ -111,22 +112,23 @@ import dev.kosuke.routeline.map.MapState
 import dev.kosuke.routeline.plan.PlaceChoice
 import dev.kosuke.routeline.state.ActiveSheet
 import dev.kosuke.routeline.state.AppModel
-import dev.kosuke.routeline.state.SettingsPage
 import dev.kosuke.routeline.state.AppUiState
+import dev.kosuke.routeline.state.SettingsPage
 import dev.kosuke.routeline.state.TimetableMismatch
-import dev.kosuke.routeline.support.LiveStatusText
+import dev.kosuke.routeline.state.TimetableRole
 import dev.kosuke.routeline.support.AppLanguage
 import dev.kosuke.routeline.support.AppearanceMode
+import dev.kosuke.routeline.support.LiveStatusText
 import dev.kosuke.routeline.support.RoutePalette
 import dev.kosuke.routeline.support.TimeText
 import dev.kosuke.routeline.support.prettyHeadsign
 import dev.kosuke.routeline.support.safeSecondsBetween
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 /**
  * Root map screen keeping ONE single [MapContainer] permanently mounted across all mode changes,
@@ -559,7 +561,7 @@ fun RootScreen(
 
                 if (uiState.timetableMismatch != null) {
                     TimetableChip(
-                        mismatch = uiState.timetableMismatch!!,
+                        isUpdating = uiState.isRefreshingTimetable || uiState.switchingTimetable != null,
                         onClick = { showTimetableMismatchDialog = true },
                     )
                 }
@@ -953,6 +955,7 @@ fun RootScreen(
                 }
                 uiState.showTimetables -> {
                     TimetablesScreen(
+                        switching = uiState.switchingTimetable,
                         storedTimetables = uiState.storedTimetables,
                         pinnedTimetable = uiState.pinnedTimetable,
                         isRefreshingTimetable = uiState.isRefreshingTimetable,
@@ -1056,65 +1059,15 @@ fun RootScreen(
 
     val mismatch = uiState.timetableMismatch
     if (showTimetableMismatchDialog && mismatch != null) {
-        val fallbackBetterLabel = when (mismatch.betterRole) {
-            dev.kosuke.routeline.state.TimetableRole.NEXT -> stringResource(R.string.timetables_role_next)
-            dev.kosuke.routeline.state.TimetableRole.PREVIOUS -> stringResource(R.string.timetables_role_previous)
-            else -> null
-        }
-        val betterLabel = formatServiceDateRange(mismatch.betterStart, mismatch.betterEnd) ?: fallbackBetterLabel
-        AlertDialog(
-            onDismissRequest = { showTimetableMismatchDialog = false },
-            title = { Text(stringResource(R.string.timetable_mismatch_title)) },
-            text = {
-                Text(
-                    text = if (mismatch.betterRole != null && betterLabel != null) {
-                        stringResource(
-                            R.string.timetable_mismatch_body_switch,
-                            mismatch.active.matched,
-                            mismatch.active.total,
-                            betterLabel,
-                        )
-                    } else {
-                        stringResource(
-                            R.string.timetable_mismatch_body_update,
-                            mismatch.active.matched,
-                            mismatch.active.total,
-                        )
-                    },
-                )
+        TimetableMismatchDialog(
+            mismatch = mismatch,
+            onSwitch = { role ->
+                // The buses say which one is right, so this is not a pin: the next change of season still moves on by itself.
+                model.switchTimetable(role, byHand = false)
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showTimetableMismatchDialog = false
-                        if (mismatch.betterRole != null) {
-                            model.switchTimetable(mismatch.betterRole, byHand = true)
-                        } else {
-                            model.refreshTimetableNow()
-                        }
-                    },
-                ) {
-                    Text(
-                        stringResource(
-                            if (mismatch.betterRole != null) {
-                                R.string.timetable_mismatch_switch
-                            } else {
-                                R.string.timetable_mismatch_update
-                            },
-                        ),
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showTimetableMismatchDialog = false
-                        model.dismissTimetableMismatch()
-                    },
-                ) {
-                    Text(stringResource(R.string.timetable_mismatch_keep))
-                }
-            },
+            onUpdate = model::refreshTimetableNow,
+            onKeep = model::dismissTimetableMismatch,
+            onDismiss = { showTimetableMismatchDialog = false },
         )
     }
 
@@ -1772,15 +1725,10 @@ private fun LoadingChip(modifier: Modifier = Modifier) {
 
 @Composable
 private fun TimetableChip(
-    mismatch: TimetableMismatch,
+    isUpdating: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val label = if (mismatch.betterRole != null) {
-        stringResource(R.string.timetable_chip_switch)
-    } else {
-        stringResource(R.string.timetable_chip_outdated)
-    }
     Surface(
         shape = RoundedCornerShape(999.dp),
         color = MaterialTheme.colorScheme.tertiaryContainer,
@@ -1788,21 +1736,25 @@ private fun TimetableChip(
         shadowElevation = 4.dp,
         modifier = modifier
             .clip(RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick),
+            .clickable(enabled = !isUpdating, onClick = onClick),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.heightIn(min = 36.dp).padding(horizontal = 12.dp, vertical = 7.dp),
         ) {
-            Icon(
-                imageVector = Icons.Default.Warning,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                modifier = Modifier.size(15.dp),
-            )
+            if (isUpdating) {
+                CircularProgressIndicator(modifier = Modifier.size(15.dp), strokeWidth = 2.dp)
+            } else {
+                Icon(
+                    imageVector = Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = StatusColors.late,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
             Text(
-                text = label,
+                text = stringResource(if (isUpdating) R.string.timetable_chip_updating else R.string.timetable_chip_mismatch),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -1811,4 +1763,62 @@ private fun TimetableChip(
             )
         }
     }
+}
+
+/** What can be done when the buses on the map are not in the timetable in use. */
+@Composable
+private fun TimetableMismatchDialog(
+    mismatch: TimetableMismatch,
+    onSwitch: (TimetableRole) -> Unit,
+    onUpdate: () -> Unit,
+    onKeep: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val better = mismatch.betterRole
+    val period = formatServiceDateRange(mismatch.betterStart, null)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.timetable_mismatch_title)) },
+        text = {
+            Text(stringResource(R.string.timetable_mismatch_body, mismatch.active.matched, mismatch.active.total))
+        },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                if (better != null && period != null) {
+                    TextButton(
+                        onClick = {
+                            onDismiss()
+                            onSwitch(better)
+                        },
+                    ) {
+                        Text(
+                            stringResource(
+                                R.string.timetable_mismatch_switch,
+                                period,
+                                mismatch.betterRate?.matched ?: 0,
+                                mismatch.betterRate?.total ?: 0,
+                            ),
+                            textAlign = TextAlign.End,
+                        )
+                    }
+                }
+                TextButton(
+                    onClick = {
+                        onDismiss()
+                        onUpdate()
+                    },
+                ) {
+                    Text(stringResource(R.string.timetable_mismatch_update))
+                }
+                TextButton(
+                    onClick = {
+                        onDismiss()
+                        onKeep()
+                    },
+                ) {
+                    Text(stringResource(R.string.timetable_mismatch_keep))
+                }
+            }
+        },
+    )
 }

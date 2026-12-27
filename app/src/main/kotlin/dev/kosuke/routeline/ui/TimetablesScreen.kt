@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,7 +30,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -58,6 +58,7 @@ fun TimetablesScreen(
     pinnedTimetable: String?,
     isRefreshingTimetable: Boolean,
     updateResult: TimetableUpdateResult?,
+    switching: TimetableRole?,
     schedule: Schedule?,
     preferences: Preferences,
     onSwitchTimetable: (TimetableRole) -> Unit,
@@ -139,6 +140,7 @@ fun TimetablesScreen(
             items(storedTimetables, key = { it.role.name }) { item ->
                 TimetableCard(
                     item = item,
+                    switching = switching,
                     onUse = { onSwitchTimetable(item.role) },
                 )
             }
@@ -172,11 +174,16 @@ fun TimetablesScreen(
                                     },
                                 ),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (pinnedTimetable == null) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    StatusColors.late
+                                },
                             )
                         }
                         if (pinnedTimetable != null) {
                             OutlinedButton(
+                                enabled = switching == null,
                                 onClick = onChooseAutomatically,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
@@ -204,7 +211,7 @@ fun TimetablesScreen(
                     ) {
                         OutlinedButton(
                             onClick = onRefreshTimetable,
-                            enabled = !isRefreshingTimetable,
+                            enabled = !isRefreshingTimetable && switching == null,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
@@ -256,23 +263,13 @@ fun TimetablesScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.padding(14.dp),
                         ) {
-                            if (missingSummary.favorites > 0) {
-                                Text(
-                                    text = stringResource(R.string.timetables_missing_favorites, missingSummary.favorites),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                            if (missingSummary.myBuses > 0) {
-                                Text(
-                                    text = stringResource(R.string.timetables_missing_my_buses, missingSummary.myBuses),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                            if (missingSummary.savedTrips > 0) {
-                                Text(
-                                    text = stringResource(R.string.timetables_missing_saved_trips, missingSummary.savedTrips),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
+                            val rows = listOf(
+                                R.string.timetables_missing_favorites to missingSummary.favorites,
+                                R.string.my_buses_section_title to missingSummary.myBuses,
+                                R.string.timetables_missing_saved_trips to missingSummary.savedTrips,
+                            )
+                            for ((label, count) in rows) {
+                                if (count > 0) SettingValueRow(stringResource(label), count.toString())
                             }
                             Text(
                                 text = stringResource(R.string.timetables_missing_note),
@@ -291,6 +288,7 @@ fun TimetablesScreen(
 @Composable
 private fun TimetableCard(
     item: StoredTimetable,
+    switching: TimetableRole?,
     onUse: () -> Unit,
 ) {
     val dateRange = formatServiceDateRange(item.index.start, item.index.end)
@@ -320,36 +318,30 @@ private fun TimetableCard(
                     fontWeight = FontWeight.Bold,
                 )
                 if (item.role == TimetableRole.ACTIVE) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.timetables_in_use_badge),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.timetables_in_use_badge),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = StatusColors.onTime,
+                    )
                 }
             }
 
-            val metaParts = buildList {
-                add(roleLabel)
-                if (item.index.feedVersion.isNotBlank()) add("v${item.index.feedVersion}")
+            for (line in listOf(item.index.feedVersion, roleLabel)) {
+                if (line.isNotBlank()) {
+                    Text(
+                        text = line,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            Text(
-                text = metaParts.joinToString(" \u00B7 "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
 
             if (item.rate.total > 0) {
                 val matchColor = when {
                     item.rate.total < LinkHealth.FEWEST_BUSES -> MaterialTheme.colorScheme.onSurfaceVariant
-                    item.rate.share >= LinkHealth.HEALTHY_SHARE -> Color(0xFF16A34A)
-                    else -> Color(0xFFD97706)
+                    item.rate.share >= LinkHealth.HEALTHY_SHARE -> StatusColors.onTime
+                    else -> StatusColors.late
                 }
                 Text(
                     text = stringResource(R.string.timetables_matches_buses, item.rate.matched, item.rate.total),
@@ -359,10 +351,18 @@ private fun TimetableCard(
                 )
             }
 
-            if (item.role != TimetableRole.ACTIVE) {
-                Spacer(modifier = Modifier.width(4.dp))
+            if (switching == item.role) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text(stringResource(R.string.timetables_putting_into_use), style = MaterialTheme.typography.bodySmall)
+                }
+            } else if (item.role != TimetableRole.ACTIVE) {
                 Button(
                     onClick = onUse,
+                    enabled = switching == null,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(R.string.timetables_use_this))
