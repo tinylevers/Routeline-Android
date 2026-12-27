@@ -123,9 +123,9 @@ class MapLayers(
         val scale = density.coerceAtLeast(1f)
         style.addImage("route-arrow", createRouteArrowBitmap(scale))
         style.addImage("stop-arrow", createStopArrowBitmap(scale))
-        style.addImage("bus-ring-0", createDashedRingBitmap(scale, 0xFF0E4A7B.toInt()))
-        style.addImage("bus-ring-1", createDashedRingBitmap(scale, 0xFF0F766E.toInt()))
-        style.addImage("bus-ring-x", createDashedRingBitmap(scale, 0xFF64748B.toInt()))
+        style.addImage("bus-ring-0", createDashedRingBitmap(scale, 0xFFFFFFFF.toInt()))
+        style.addImage("bus-ring-1", createDashedRingBitmap(scale, 0xFF0D0D0D.toInt()))
+        style.addImage("bus-ring-x", createDashedRingBitmap(scale, 0xFF808080.toInt()))
     }
 
     private fun setupSourcesAndLayers() {
@@ -350,7 +350,7 @@ class MapLayers(
             PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
             PropertyFactory.textColor("#1E293B"),
             PropertyFactory.textHaloColor("#FFFFFF"),
-            PropertyFactory.textHaloWidth(1.2f),
+            PropertyFactory.textHaloWidth(1.6f),
             PropertyFactory.textOptional(true),
         ).apply { minZoom = 15.0f }
         style.addLayer(stopNames)
@@ -405,17 +405,14 @@ class MapLayers(
         style.addSource(GeoJsonSource(SRC_BUS_IDLE, FeatureCollection.fromFeatures(emptyArray())))
         style.addLayer(
             CircleLayer("bus-idle-ring", SRC_BUS_IDLE).withProperties(
-                PropertyFactory.circleColor("#FFFFFF"),
-                PropertyFactory.circleRadius(12.5f),
-                PropertyFactory.circleOpacity(0.9f),
+                PropertyFactory.circleColor("#FF9500"),
+                PropertyFactory.circleRadius(14.9f),
             ),
         )
         style.addLayer(
             CircleLayer("bus-idle-dot", SRC_BUS_IDLE).withProperties(
-                PropertyFactory.circleColor("#64748B"),
-                PropertyFactory.circleStrokeColor("#FFFFFF"),
-                PropertyFactory.circleStrokeWidth(1.8f),
-                PropertyFactory.circleRadius(10.0f),
+                PropertyFactory.circleColor("#DBDBDB"),
+                PropertyFactory.circleRadius(12.4f),
             ),
         )
         style.addLayer(
@@ -426,7 +423,7 @@ class MapLayers(
                 PropertyFactory.textColor("#FFFFFF"),
                 PropertyFactory.textAllowOverlap(true),
                 PropertyFactory.textIgnorePlacement(true),
-            ),
+            ).apply { minZoom = 11f },
         )
         style.addLayer(
             SymbolLayer("bus-idle-tag", SRC_BUS_IDLE)
@@ -435,13 +432,12 @@ class MapLayers(
                     PropertyFactory.textField(Expression.get("tag")),
                     PropertyFactory.textFont(arrayOf("Noto Sans Medium")),
                     PropertyFactory.textSize(9.5f),
-                    PropertyFactory.textOffset(arrayOf(0f, 1.55f)),
-                    PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
+                    PropertyFactory.textOffset(arrayOf(0f, 1.7f)),
                     PropertyFactory.textColor("#334155"),
                     PropertyFactory.textHaloColor("#FFFFFF"),
-                    PropertyFactory.textHaloWidth(1.2f),
+                    PropertyFactory.textHaloWidth(1.6f),
                     PropertyFactory.textAllowOverlap(true),
-                ),
+                ).apply { minZoom = 12.8f },
         )
         busLayerIds.add("bus-idle-dot")
         busLayerIds.add("bus-idle-label")
@@ -449,9 +445,9 @@ class MapLayers(
         style.addSource(GeoJsonSource(SRC_BUS_OFF_ROUTE, FeatureCollection.fromFeatures(emptyArray())))
         style.addLayer(
             CircleLayer(LAYER_OFF_ROUTE, SRC_BUS_OFF_ROUTE).withProperties(
-                PropertyFactory.circleColor("rgba(245, 158, 11, 0.18)"),
-                PropertyFactory.circleStrokeColor("#D97706"),
-                PropertyFactory.circleStrokeWidth(2.0f),
+                PropertyFactory.circleColor("rgba(0, 0, 0, 0)"),
+                PropertyFactory.circleStrokeColor("#FF9500"),
+                PropertyFactory.circleStrokeWidth(3f),
                 PropertyFactory.circleRadius(17.5f),
             ),
         )
@@ -461,9 +457,9 @@ class MapLayers(
             CircleLayer(LAYER_BUS_LATE, SRC_BUS_HIGHLIGHTS)
                 .withFilter(Expression.eq(Expression.get("hl"), Expression.literal("late")))
                 .withProperties(
-                    PropertyFactory.circleColor("rgba(220, 38, 38, 0.18)"),
-                    PropertyFactory.circleStrokeColor("#DC2626"),
-                    PropertyFactory.circleStrokeWidth(2.2f),
+                    PropertyFactory.circleColor("rgba(0, 0, 0, 0)"),
+                    PropertyFactory.circleStrokeColor("#FF3B30"),
+                    PropertyFactory.circleStrokeWidth(4f),
                     PropertyFactory.circleRadius(17.5f),
                 ),
         )
@@ -471,9 +467,9 @@ class MapLayers(
             CircleLayer(LAYER_BUS_EARLY, SRC_BUS_HIGHLIGHTS)
                 .withFilter(Expression.eq(Expression.get("hl"), Expression.literal("early")))
                 .withProperties(
-                    PropertyFactory.circleColor("rgba(37, 99, 235, 0.18)"),
-                    PropertyFactory.circleStrokeColor("#2563EB"),
-                    PropertyFactory.circleStrokeWidth(2.2f),
+                    PropertyFactory.circleColor("rgba(0, 0, 0, 0)"),
+                    PropertyFactory.circleStrokeColor("#007AFF"),
+                    PropertyFactory.circleStrokeWidth(4f),
                     PropertyFactory.circleRadius(17.5f),
                 ),
         )
@@ -500,8 +496,15 @@ class MapLayers(
                 CircleLayer(ringId, bSrcId)
                     .withFilter(Expression.eq(Expression.get("estimated"), Expression.literal(false)))
                     .withProperties(
-                        PropertyFactory.circleColor("#FFFFFF"),
-                        PropertyFactory.circleRadius(14.5f),
+                        PropertyFactory.circleColor(
+                            Expression.match(
+                                Expression.get("dir"),
+                                Expression.literal("#808080"),
+                                Expression.stop(1, "#FFFFFF"),
+                                Expression.stop(0, "#0D0D0D"),
+                            ),
+                        ),
+                        PropertyFactory.circleRadius(15.5f),
                     ),
             )
 
@@ -509,9 +512,7 @@ class MapLayers(
             style.addLayer(
                 CircleLayer(dotId, bSrcId).withProperties(
                     PropertyFactory.circleColor(routeCssColor),
-                    PropertyFactory.circleStrokeColor("#FFFFFF"),
-                    PropertyFactory.circleStrokeWidth(2.0f),
-                    PropertyFactory.circleRadius(12.5f),
+                    PropertyFactory.circleRadius(13f),
                 ),
             )
 
@@ -524,7 +525,7 @@ class MapLayers(
                     PropertyFactory.textColor("#FFFFFF"),
                     PropertyFactory.textAllowOverlap(true),
                     PropertyFactory.textIgnorePlacement(true),
-                ),
+                ).apply { minZoom = 12.3f },
             )
 
             val tagId = "bus-tag-${route.id}"
@@ -535,13 +536,12 @@ class MapLayers(
                         PropertyFactory.textField(Expression.get("tag")),
                         PropertyFactory.textFont(arrayOf("Noto Sans Medium")),
                         PropertyFactory.textSize(9.5f),
-                        PropertyFactory.textOffset(arrayOf(0f, 1.55f)),
-                        PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
+                        PropertyFactory.textOffset(arrayOf(1.1f, 1.0f)),
                         PropertyFactory.textColor("#1E293B"),
                         PropertyFactory.textHaloColor("#FFFFFF"),
-                        PropertyFactory.textHaloWidth(1.2f),
+                        PropertyFactory.textHaloWidth(1.6f),
                         PropertyFactory.textAllowOverlap(true),
-                    ),
+                    ).apply { minZoom = 12.8f },
             )
 
             busLayerIds.add(dotId)
@@ -560,35 +560,14 @@ class MapLayers(
 
         style.addSource(GeoJsonSource(SRC_SELECTED_BUS, FeatureCollection.fromFeatures(emptyArray())))
         style.addLayer(
-            SymbolLayer(LAYER_SELECTED_BUS_ESTIMATE, SRC_SELECTED_BUS)
-                .withFilter(Expression.eq(Expression.get("estimated"), Expression.literal(true)))
-                .withProperties(
-                    PropertyFactory.iconImage(Expression.get("ringImg")),
-                    PropertyFactory.iconSize(1.2f),
-                    PropertyFactory.iconAllowOverlap(true),
-                    PropertyFactory.iconIgnorePlacement(true),
-                ),
-        )
-        style.addLayer(
             CircleLayer(LAYER_SELECTED_BUS, SRC_SELECTED_BUS).withProperties(
-                PropertyFactory.circleColor(Expression.get("fill")),
-                PropertyFactory.circleStrokeColor("#FFFFFF"),
-                PropertyFactory.circleStrokeWidth(3.2f),
-                PropertyFactory.circleRadius(15.5f),
-            ),
-        )
-        style.addLayer(
-            SymbolLayer(LAYER_SELECTED_BUS_LABEL, SRC_SELECTED_BUS).withProperties(
-                PropertyFactory.textField(Expression.get("label")),
-                PropertyFactory.textFont(arrayOf("Noto Sans Medium")),
-                PropertyFactory.textSize(11.5f),
-                PropertyFactory.textColor(Expression.get("text")),
-                PropertyFactory.textAllowOverlap(true),
-                PropertyFactory.textIgnorePlacement(true),
+                PropertyFactory.circleColor("rgba(0, 0, 0, 0)"),
+                PropertyFactory.circleStrokeColor("#007AFF"),
+                PropertyFactory.circleStrokeWidth(3f),
+                PropertyFactory.circleRadius(19f),
             ),
         )
         busLayerIds.add(LAYER_SELECTED_BUS)
-        busLayerIds.add(LAYER_SELECTED_BUS_LABEL)
     }
 
     private fun createRouteCasingLayer(
@@ -736,8 +715,9 @@ class MapLayers(
         val theme = MapTheme.forMode(state.prefs.isDark)
         val casingHex = RouteColors.toCssHex(theme.routeCasing)
         val radius = state.prefs.markerSize.dp.toFloat()
-        val ringScale = (radius / 13.0f).coerceAtLeast(0.75f)
-        val selectedRingScale = ((radius + 2.5f) / 13.0f).coerceAtLeast(0.9f)
+        // The dashed ring's picture has a radius of 15.5 at scale 1.
+        val ringScale = (radius + 2.5f) / 15.5f
+        val idleRadius = radius * 0.95f
         val singleFocusedRoute = state.focus.routes.singleOrNull()
         val hasDirectionOrPatternFocus =
             singleFocusedRoute != null && (state.focus.direction != null || state.focus.headsign != null)
@@ -873,23 +853,25 @@ class MapLayers(
             }
 
             style.getLayerAs<SymbolLayer>("bus-estimate-${route.id}")?.setProperties(
-                PropertyFactory.iconSize(ringScale),
+                PropertyFactory.iconSize(busSize(ringScale)),
             )
             style.getLayerAs<CircleLayer>("bus-dot-${route.id}")?.setProperties(
                 PropertyFactory.circleColor(fillHex),
-                PropertyFactory.circleRadius(radius),
+                PropertyFactory.circleRadius(busSize(radius)),
             )
             style.getLayerAs<CircleLayer>("bus-ring-${route.id}")?.setProperties(
-                PropertyFactory.circleRadius(radius + 2.0f),
+                PropertyFactory.circleRadius(busSize(radius + 2.5f)),
             )
             val busLabelVis = if (state.prefs.showRouteNameOnBuses) Property.VISIBLE else Property.NONE
             val labelTextHex = RouteColors.toCssHex(theme.labelText)
             val labelHaloHex = RouteColors.toCssHex(theme.labelHalo)
             style.getLayerAs<SymbolLayer>("bus-label-${route.id}")?.setProperties(
                 PropertyFactory.textColor(textHex),
+                PropertyFactory.textSize(busSize(radius * 1.05f)),
                 PropertyFactory.visibility(busLabelVis),
             )
             style.getLayerAs<SymbolLayer>("bus-tag-${route.id}")?.setProperties(
+                PropertyFactory.textSize(busSize(radius * 0.95f)),
                 PropertyFactory.textColor(labelTextHex),
                 PropertyFactory.textHaloColor(labelHaloHex),
             )
@@ -898,34 +880,39 @@ class MapLayers(
         val labelTextHex = RouteColors.toCssHex(theme.labelText)
         val labelHaloHex = RouteColors.toCssHex(theme.labelHalo)
         val busLabelVis = if (state.prefs.showRouteNameOnBuses) Property.VISIBLE else Property.NONE
+        style.getLayerAs<CircleLayer>("bus-idle-ring")?.setProperties(
+            PropertyFactory.circleRadius(busSize(idleRadius + 2.5f)),
+        )
+        style.getLayerAs<CircleLayer>("bus-idle-dot")?.setProperties(
+            PropertyFactory.circleColor(if (state.prefs.isDark) "#575757" else "#DBDBDB"),
+            PropertyFactory.circleRadius(busSize(idleRadius)),
+        )
         style.getLayerAs<SymbolLayer>("bus-idle-label")?.setProperties(
+            PropertyFactory.textColor(if (state.prefs.isDark) "#FFFFFF" else "#262626"),
+            PropertyFactory.textSize(busSize(idleRadius * 1.1f)),
             PropertyFactory.visibility(busLabelVis),
         )
         style.getLayerAs<SymbolLayer>("bus-idle-tag")?.setProperties(
+            PropertyFactory.textSize(busSize(idleRadius * 0.95f)),
             PropertyFactory.textColor(labelTextHex),
             PropertyFactory.textHaloColor(labelHaloHex),
         )
-        style.getLayerAs<SymbolLayer>(LAYER_SELECTED_BUS_LABEL)?.setProperties(
-            PropertyFactory.visibility(busLabelVis),
-        )
-
-        style.getLayerAs<SymbolLayer>(LAYER_SELECTED_BUS_ESTIMATE)?.setProperties(
-            PropertyFactory.iconSize(selectedRingScale),
-        )
         style.getLayerAs<CircleLayer>(LAYER_SELECTED_BUS)?.setProperties(
-            PropertyFactory.circleRadius(radius + 2.5f),
+            PropertyFactory.circleRadius(busSize(radius + 6f)),
         )
         style.getLayerAs<CircleLayer>(LAYER_BUS_STALE)?.setProperties(
-            PropertyFactory.circleRadius(radius + 1.0f),
+            PropertyFactory.circleColor(RouteColors.toCssHex(theme.stopFill)),
+            PropertyFactory.circleOpacity(0.6f),
+            PropertyFactory.circleRadius(busSize(radius + 2.5f)),
         )
         style.getLayerAs<CircleLayer>(LAYER_OFF_ROUTE)?.setProperties(
-            PropertyFactory.circleRadius(radius + 4.5f),
+            PropertyFactory.circleRadius(busSize(radius + 5f)),
         )
         style.getLayerAs<CircleLayer>(LAYER_BUS_LATE)?.setProperties(
-            PropertyFactory.circleRadius(radius + 4.5f),
+            PropertyFactory.circleRadius(busSize(radius + 6f)),
         )
         style.getLayerAs<CircleLayer>(LAYER_BUS_EARLY)?.setProperties(
-            PropertyFactory.circleRadius(radius + 4.5f),
+            PropertyFactory.circleRadius(busSize(radius + 6f)),
         )
 
         // Focused route arrows
@@ -1124,7 +1111,7 @@ class MapLayers(
 
             val patternNum = BusMetadata.pattern(headsign)
             val badgeLabel = if (patternNum != null) {
-                "${routeInfo.shortName}\u00B7$patternNum"
+                "${routeInfo.shortName}$patternNum"
             } else {
                 routeInfo.shortName
             }
@@ -1136,36 +1123,25 @@ class MapLayers(
                 !(routeId in state.prefs.hiddenRoutes && routeId !in state.focus.routes)
 
             if (isSelected) {
-                val look = RouteLook.make(routeInfo, state)
-                selectedFeatures.add(
-                    Feature.fromGeometry(pt).apply {
-                        addStringProperty("id", v.id)
-                        addStringProperty("label", badgeLabel)
-                        addStringProperty("fill", RouteColors.toCssHex(look.fillColor))
-                        addStringProperty("text", RouteColors.toCssHex(look.textColor))
-                        addBooleanProperty("estimated", drawn.estimated)
-                        addStringProperty("ringImg", ringImg)
-                    },
-                )
+                selectedFeatures.add(Feature.fromGeometry(pt).apply { addStringProperty("id", v.id) })
             }
 
             if (!isSelected && !shownNormally) {
                 continue
             }
 
-            if (shownNormally) {
-                val feature = Feature.fromGeometry(pt).apply {
-                    addStringProperty("id", v.id)
-                    addStringProperty("routeId", routeId)
-                    addStringProperty("label", badgeLabel)
-                    addBooleanProperty("estimated", drawn.estimated)
-                    addStringProperty("ringImg", ringImg)
-                    if (headingTag != null) {
-                        addStringProperty("tag", headingTag)
-                    }
+            val feature = Feature.fromGeometry(pt).apply {
+                addStringProperty("id", v.id)
+                addStringProperty("routeId", routeId)
+                addStringProperty("label", badgeLabel)
+                addBooleanProperty("estimated", drawn.estimated)
+                addStringProperty("ringImg", ringImg)
+                addNumberProperty("dir", directionId ?: -1)
+                if (headingTag != null) {
+                    addStringProperty("tag", headingTag)
                 }
-                byRoute.getOrPut(routeId) { ArrayList() }.add(feature)
             }
+            byRoute.getOrPut(routeId) { ArrayList() }.add(feature)
 
             val hl = state.focus.highlightedBuses[v.id]
             val delaySec = vehicleDelays[v.id]?.takeIf { it.isFinite() }
@@ -1200,21 +1176,12 @@ class MapLayers(
             }
         }
 
-        // If the selected vehicle is an idle/layover bus, highlight it on SRC_SELECTED_BUS so it never vanishes.
+        // An out-of-service bus can be the selected one too.
         if (selectedFeatures.isEmpty() && state.selectedVehicleId != null) {
             val selectedIdle = state.idleBuses.firstOrNull { it.vehicleId == state.selectedVehicleId }
             val pt = selectedIdle?.let { safePoint(it.coordinate.longitude, it.coordinate.latitude) }
             if (selectedIdle != null && pt != null) {
-                selectedFeatures.add(
-                    Feature.fromGeometry(pt).apply {
-                        addStringProperty("id", selectedIdle.vehicleId)
-                        addStringProperty("label", selectedIdle.nextRouteShortName ?: "!")
-                        addStringProperty("fill", "#64748B")
-                        addStringProperty("text", "#FFFFFF")
-                        addBooleanProperty("estimated", false)
-                        addStringProperty("ringImg", MapLayersMath.ringImage(null))
-                    },
-                )
+                selectedFeatures.add(Feature.fromGeometry(pt).apply { addStringProperty("id", selectedIdle.vehicleId) })
             }
         }
 
@@ -1237,7 +1204,6 @@ class MapLayers(
                 emptyList()
             } else {
                 state.idleBuses.mapNotNull { idle ->
-                    if (idle.vehicleId == state.selectedVehicleId) return@mapNotNull null
                     val pt = safePoint(idle.coordinate.longitude, idle.coordinate.latitude) ?: return@mapNotNull null
                     Feature.fromGeometry(pt).apply {
                         addStringProperty("id", idle.vehicleId)
@@ -1396,20 +1362,36 @@ class MapLayers(
         return bmp
     }
 
+    /** A ring of twelve dashes. A light ring gets a thin dark edge so that it still shows on a pale map. */
     private fun createDashedRingBitmap(scale: Float, strokeColor: Int): Bitmap {
         val size = (34f * scale).roundToInt().coerceAtLeast(34)
         val bmp = createBitmap(size, size)
         val canvas = Canvas(bmp)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = strokeColor
             style = Paint.Style.STROKE
-            strokeWidth = 2.2f * scale
-            pathEffect = DashPathEffect(floatArrayOf(4.2f * scale, 3.0f * scale), 0f)
+            pathEffect = DashPathEffect(floatArrayOf(4.3f * scale, 3.1f * scale), 0f)
         }
-        val radius = (size * 0.5f) - (2.4f * scale)
+        val radius = (size * 0.5f) - (2.9f * scale)
+        if (strokeColor == 0xFFFFFFFF.toInt()) {
+            paint.color = 0x661A1A1A
+            paint.strokeWidth = 3.6f * scale
+            canvas.drawCircle(size * 0.5f, size * 0.5f, radius, paint)
+        }
+        paint.color = strokeColor
+        paint.strokeWidth = 2.8f * scale
         canvas.drawCircle(size * 0.5f, size * 0.5f, radius, paint)
         return bmp
     }
+
+    /** A bus-sized radius or text size: [size] at full scale, shrinking with the map as on iOS. */
+    private fun busSize(size: Float): Expression = Expression.interpolate(
+        Expression.linear(),
+        Expression.zoom(),
+        Expression.stop(10, size * 0.3f),
+        Expression.stop(12, size * 0.55f),
+        Expression.stop(14, size * 0.9f),
+        Expression.stop(15, size),
+    )
 
     private companion object {
         const val SRC_USER = "user-location-src"
@@ -1454,9 +1436,7 @@ class MapLayers(
         const val LAYER_BUS_LATE = "bus-late"
         const val LAYER_BUS_EARLY = "bus-early"
         const val LAYER_BUS_STALE = "bus-stale"
-        const val LAYER_SELECTED_BUS_ESTIMATE = "selected-bus-estimate"
         const val LAYER_SELECTED_BUS = "selected-bus"
-        const val LAYER_SELECTED_BUS_LABEL = "selected-bus-label"
 
         fun routeSourceId(routeId: String): String = "route-src-$routeId"
         fun routeCasingLayerId(routeId: String): String = "route-casing-$routeId"

@@ -226,7 +226,8 @@ private fun DirectionLine(
             ServiceStatusBuilder.fleetCounts(it, vehicles, vehicleDelays, routeId, variant.direction, headsign)
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    // A status too long to sit beside the direction moves under it whole, instead of squeezing into a narrow column.
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         Icon(
             directionArrow(variant.directionName),
             contentDescription = null,
