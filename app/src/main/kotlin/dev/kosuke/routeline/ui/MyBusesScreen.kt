@@ -432,7 +432,6 @@ private fun MyBusRuleCard(
                                 routeId = routeId,
                                 overlay = overlay,
                                 palette = preferences.routePalette,
-                                isDark = isDark,
                             )
                         }
                     }
@@ -589,7 +588,6 @@ private fun WatchRuleEditorDialog(
                                             routeId = route.id,
                                             overlay = overlay,
                                             palette = preferences.routePalette,
-                                            isDark = isDark,
                                         )
                                     },
                                 )
@@ -920,7 +918,6 @@ private fun WatchStopPickerDialog(
                                                 routeId = rId,
                                                 overlay = overlay,
                                                 palette = preferences.routePalette,
-                                                isDark = isDark,
                                             )
                                         }
                                     }

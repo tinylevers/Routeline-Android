@@ -54,11 +54,9 @@ import dev.kosuke.routeline.core.Schedule
 import dev.kosuke.routeline.core.ServiceAlert
 import dev.kosuke.routeline.core.TripStopEta
 import dev.kosuke.routeline.core.VehicleSample
-import dev.kosuke.routeline.map.BusMetadata
 import dev.kosuke.routeline.map.MapOverlay
 import dev.kosuke.routeline.support.RoutePalette
 import dev.kosuke.routeline.support.TimeText
-import dev.kosuke.routeline.support.formatDestinationHeadsign
 import dev.kosuke.routeline.support.prettyHeadsign
 import dev.kosuke.routeline.support.safeSecondsBetween
 import java.time.Instant
@@ -95,7 +93,6 @@ fun BusSheet(
     val trip = vehicle?.tripId?.takeIf { it.isNotEmpty() }?.let { schedule?.trips?.get(it) }
     val routeId = (trip?.routeId ?: vehicle?.routeId).orEmpty()
     val headsign = trip?.headsign.orEmpty()
-    val patternNum = BusMetadata.pattern(headsign)
     // The bus can drop out of the feed while its sheet is open.
     val isGone = vehicle == null
     val isIdle = isGone || vehicle?.tripId.isNullOrBlank()
@@ -145,8 +142,6 @@ fun BusSheet(
                 routeId = if (isIdle) "!" else routeId,
                 overlay = overlay,
                 palette = palette,
-                isDark = isDark,
-                patternSuffix = patternNum,
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -156,7 +151,7 @@ fun BusSheet(
                     } else if (isIdle) {
                         stringResource(R.string.bus_idle_title)
                     } else {
-                        headsign.formatDestinationHeadsign(patternNum != null)
+                        headsign.prettyHeadsign()
                     },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
@@ -298,7 +293,6 @@ fun BusSheet(
                             routeId = nextTrip.routeId,
                             overlay = overlay,
                             palette = palette,
-                            isDark = isDark,
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(

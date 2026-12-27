@@ -278,7 +278,6 @@ fun InfoScreen(
                                             routeId = arr.routeId,
                                             overlay = overlay,
                                             palette = preferences.routePalette,
-                                            isDark = isDark,
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
@@ -446,7 +445,6 @@ fun InfoScreen(
                             routeId = trip.routeId,
                             overlay = overlay,
                             palette = preferences.routePalette,
-                            isDark = isDark,
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -575,7 +573,6 @@ private fun AlertCard(
                             routeId = rId,
                             overlay = overlay,
                             palette = palette,
-                            isDark = isDark,
                         )
                     }
                 }
@@ -662,7 +659,6 @@ private fun DelayRouteRow(
                 routeId = row.routeId,
                 overlay = overlay,
                 palette = palette,
-                isDark = isDark,
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {

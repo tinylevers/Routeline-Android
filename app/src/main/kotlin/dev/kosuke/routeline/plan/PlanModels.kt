@@ -136,6 +136,7 @@ object JourneySummaryFormatter {
         routeName: (String) -> String,
         strings: Strings,
         stopName: (PlanPoint) -> String = { it.name },
+        imperialUnits: Boolean = false,
     ): List<String> {
         val output = mutableListOf<String>()
         val headerRange = timeText.clockRange(journey.departure, journey.arrival)
@@ -147,7 +148,7 @@ object JourneySummaryFormatter {
             when (val leg = journey.legs[index]) {
                 is JourneyLeg.Walk -> {
                     val walk = leg.leg
-                    val dist = TimeText.distance(walk.meters)
+                    val dist = TimeText.distance(walk.meters, imperialUnits)
                     val dur = strings.duration(
                         (walk.end.epochSecond - walk.start.epochSecond).toDouble().coerceAtLeast(60.0),
                     )

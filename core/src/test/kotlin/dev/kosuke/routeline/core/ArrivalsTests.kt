@@ -318,4 +318,34 @@ class ArrivalsTests {
         assertNull(t1s[1].predicted)
         assertNull(t1s[1].vehicle)
     }
+
+    @Test
+    fun aBoardShowsWhatIsComingWithinItsWindow(@TempDir dir: Path) {
+        val schedule = makeFeed(dir)
+        val board = StopBoard.build(
+            schedule, "s1", monday(schedule, 7, 50), StopBoard.DEFAULT_WINDOW_SECONDS, 0L, emptyList(), emptyList(),
+        )
+        assertEquals(listOf("t1"), board.arrivals.map { it.tripId })
+        assertFalse(board.isLater)
+    }
+
+    @Test
+    fun aBoardWithNothingComingShowsWhenServiceResumes(@TempDir dir: Path) {
+        val schedule = makeFeed(dir)
+        val board = StopBoard.build(
+            schedule, "s1", monday(schedule, 12, 0), StopBoard.DEFAULT_WINDOW_SECONDS, 0L, emptyList(), emptyList(),
+        )
+        assertEquals("t2", board.arrivals.first().tripId)
+        assertTrue(board.isLater)
+    }
+
+    @Test
+    fun aBoardReachesAnHourFurtherBackAndThreeHoursFurtherOnAtATime() {
+        assertEquals(3600L, StopBoard.earlier(0L))
+        assertEquals(StopBoard.LONGEST_EARLIER_SECONDS, StopBoard.earlier(StopBoard.LONGEST_EARLIER_SECONDS))
+        assertEquals(6L * 3600L, StopBoard.later(StopBoard.DEFAULT_WINDOW_SECONDS))
+        assertEquals(StopBoard.LONGEST_WINDOW_SECONDS, StopBoard.later(StopBoard.LONGEST_WINDOW_SECONDS))
+        assertEquals(40, StopBoard.rowLimit(StopBoard.DEFAULT_WINDOW_SECONDS))
+        assertEquals(80, StopBoard.rowLimit(6L * 3600L))
+    }
 }

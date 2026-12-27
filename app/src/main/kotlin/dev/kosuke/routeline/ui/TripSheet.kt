@@ -32,11 +32,10 @@ import androidx.compose.ui.unit.dp
 import dev.kosuke.routeline.R
 import dev.kosuke.routeline.core.Schedule
 import dev.kosuke.routeline.core.TripStopEta
-import dev.kosuke.routeline.map.BusMetadata
 import dev.kosuke.routeline.map.MapOverlay
 import dev.kosuke.routeline.support.RoutePalette
 import dev.kosuke.routeline.support.TimeText
-import dev.kosuke.routeline.support.formatDestinationHeadsign
+import dev.kosuke.routeline.support.prettyHeadsign
 import java.time.Instant
 import kotlin.math.abs
 
@@ -63,7 +62,6 @@ fun TripSheet(
     val trip = schedule?.trips?.get(tripId)
     val routeId = trip?.routeId.orEmpty()
     val headsign = trip?.headsign.orEmpty()
-    val patternNum = BusMetadata.pattern(headsign)
 
     val firstStop = tripStops.firstOrNull()
     val dueMinutesAgo = firstStop?.let {
@@ -100,13 +98,11 @@ fun TripSheet(
                 routeId = routeId,
                 overlay = overlay,
                 palette = palette,
-                isDark = isDark,
-                patternSuffix = patternNum,
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = headsign.formatDestinationHeadsign(patternNum != null),
+                    text = headsign.prettyHeadsign(),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,

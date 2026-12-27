@@ -136,15 +136,17 @@ class TimeText(
         private val HOUR_12: DateTimeFormatter = DateTimeFormatter.ofPattern("h a", Locale.US)
         private val MINUTE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("mm", Locale.US)
 
+        /** Whole minutes off the timetable, either way, with half a minute counting as one. */
+        fun delayMinutes(seconds: Int): Int = (abs(seconds.toLong()) / 60.0).roundToInt()
+
         /** Human-readable schedule adherence label (`"On time"`, `"2 min late"`, `"3 min early"`). */
         fun delay(seconds: Int?): String? {
             if (seconds == null) return null
-            if (abs(seconds.toLong()) < 30L) return "On time"
-            val mins = (seconds / 60.0).roundToInt()
+            val mins = delayMinutes(seconds)
             return when {
-                mins > 0 -> "$mins min late"
-                mins < 0 -> "${-mins} min early"
-                else -> "On time"
+                mins == 0 -> "On time"
+                seconds > 0 -> "$mins min late"
+                else -> "$mins min early"
             }
         }
 
@@ -173,14 +175,29 @@ class TimeText(
             else -> duration(minutes * 60.0)
         }
 
-        fun distance(meters: Double): String {
-            if (!meters.isFinite() || meters <= 0.0) return "0 m"
-            return if (meters < 1_000.0) {
-                "${meters.roundToInt()} m"
-            } else {
-                String.format(Locale.US, "%.1f km", meters / 1_000.0)
+        /**
+         * A distance in the units of the phone's region, as the iOS app shows it: metres then kilometres, or with
+         * [imperial] units feet, yards and then miles. Short distances are rounded to 10 m so they do not flicker.
+         */
+        fun distance(meters: Double, imperial: Boolean = false): String {
+            val safe = if (meters.isFinite()) meters.coerceAtLeast(0.0) else 0.0
+            val rounded = if (safe < 1_000.0) (safe / 10.0).roundToInt() * 10.0 else safe
+            if (!imperial) {
+                return if (rounded < 1_000.0) "${rounded.roundToInt()} m" else "${oneDecimal(rounded / 1_000.0)} km"
+            }
+            val yards = rounded / METERS_PER_YARD
+            return when {
+                yards < 300.0 -> "${(rounded / METERS_PER_FOOT).roundToInt()} ft"
+                rounded < METERS_PER_MILE / 2 -> "${yards.roundToInt()} yd"
+                else -> "${oneDecimal(rounded / METERS_PER_MILE)} mi"
             }
         }
+
+        private fun oneDecimal(value: Double): String = String.format(Locale.US, "%.1f", value).removeSuffix(".0")
+
+        private const val METERS_PER_FOOT = 0.3048
+        private const val METERS_PER_YARD = 0.9144
+        private const val METERS_PER_MILE = 1_609.344
 
         fun minuteRange(earliest: Instant, latest: Instant, from: Instant): String {
             val minA = maxOf(0, floor((earliest.epochSecond - from.epochSecond) / 60.0).toInt())
@@ -210,12 +227,3 @@ object CompassUi {
 internal fun safeSecondsBetween(from: Instant, to: Instant): Double =
     (to.epochSecond - from.epochSecond).toDouble() +
         (to.nano - from.nano) / 1_000_000_000.0
-
-/**
- * Formats a GTFS headsign for display, stripping a leading numeric pattern prefix (such as
- * `"2-"` in `"2-AIRPORT"`) while preserving hyphenated names like `"UW-MADISON"`.
- */
-internal fun String.formatDestinationHeadsign(hasPatternPrefix: Boolean): String {
-    val body = if (hasPatternPrefix) substringAfter('-', this) else this
-    return body.prettyHeadsign().ifBlank { prettyHeadsign() }
-}

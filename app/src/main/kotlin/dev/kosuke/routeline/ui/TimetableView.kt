@@ -259,7 +259,6 @@ fun TimetableView(
                                                     routeId = dep.routeId,
                                                     overlay = overlay,
                                                     palette = palette,
-                                                    isDark = isDark,
                                                 )
                                             }
                                             Text(

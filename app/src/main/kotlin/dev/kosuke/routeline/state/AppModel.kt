@@ -41,6 +41,7 @@ import dev.kosuke.routeline.core.ServiceAlert
 import dev.kosuke.routeline.core.ServiceDate
 import dev.kosuke.routeline.core.ServiceStatus
 import dev.kosuke.routeline.core.ServiceStatusBuilder
+import dev.kosuke.routeline.core.StopBoard
 import dev.kosuke.routeline.core.StopCodes
 import dev.kosuke.routeline.core.TimetableIndex
 import dev.kosuke.routeline.core.TimetableSwitch
@@ -264,7 +265,7 @@ data class AppUiState(
     val scheduledReminderIds: Set<String> = emptySet(),
     val nearbyStopIds: List<String> = emptyList(),
     val stopBoardEarlierSeconds: Long = 0L,
-    val stopBoardWindowSeconds: Long = 3L * 3_600L,
+    val stopBoardWindowSeconds: Long = StopBoard.DEFAULT_WINDOW_SECONDS,
     val inSessionCamera: CameraSnapshot? = null,
     val cameraRequest: CameraRequest? = null,
     val now: Instant = Instant.now(),
@@ -1578,7 +1579,7 @@ class AppModel(
                 dockedStopId = if (cur.dockedStopId == stopId) null else cur.dockedStopId,
                 dockedJourney = cur.preservingJourneyOnReplace(),
                 stopBoardEarlierSeconds = 0L,
-                stopBoardWindowSeconds = 3L * 3_600L,
+                stopBoardWindowSeconds = StopBoard.DEFAULT_WINDOW_SECONDS,
                 routeChooserCandidates = emptyList(),
                 showSearchSheet = false,
                 cameraRequest = camReq,
@@ -1837,22 +1838,19 @@ class AppModel(
     }
 
     fun showEarlierDepartures() {
-        _uiState.update { cur ->
-            cur.copy(stopBoardEarlierSeconds = (cur.stopBoardEarlierSeconds + 30L * 60L).coerceAtMost(6L * 3_600L))
-        }
+        _uiState.update { it.copy(stopBoardEarlierSeconds = StopBoard.earlier(it.stopBoardEarlierSeconds)) }
     }
 
     fun showLaterDepartures() {
-        _uiState.update { cur ->
-            cur.copy(stopBoardWindowSeconds = (cur.stopBoardWindowSeconds + 2L * 3_600L).coerceAtMost(24L * 3_600L))
-        }
+        _uiState.update { it.copy(stopBoardWindowSeconds = StopBoard.later(it.stopBoardWindowSeconds)) }
     }
 
+    /** Back to the departures around now. */
     fun resetBoard() {
         _uiState.update {
             it.copy(
                 stopBoardEarlierSeconds = 0L,
-                stopBoardWindowSeconds = 3L * 3_600L,
+                stopBoardWindowSeconds = StopBoard.DEFAULT_WINDOW_SECONDS,
             )
         }
     }
@@ -2576,36 +2574,34 @@ class AppModel(
 
     // --- Queries for Active Sheets ---
 
-    fun upcomingArrivals(stopId: String, includeHiddenRoutes: Boolean): List<Arrival> {
+    /** The board of a stop: without the routes the rider hides, unless they asked to see them or are looking at one. */
+    fun stopBoard(stopId: String, includeHiddenRoutes: Boolean): StopBoard.Board {
         val state = _uiState.value
-        val schedule = state.schedule ?: return emptyList()
-        val all = Arrivals.upcoming(
+        val schedule = state.schedule ?: return StopBoard.Board()
+        val board = StopBoard.build(
             schedule = schedule,
             stopId = stopId,
             now = state.now,
             windowSeconds = state.stopBoardWindowSeconds,
+            earlierSeconds = state.stopBoardEarlierSeconds,
             predictions = state.predictions,
             vehicles = state.vehicles,
-            limit = 40,
-            earlierSeconds = state.stopBoardEarlierSeconds,
         )
         val hidden = state.preferences.hiddenRoutes
-        return if (includeHiddenRoutes || hidden.isEmpty()) {
-            all
-        } else {
-            all.filter { it.routeId !in hidden || it.routeId in state.focus.routes }
-        }
+        if (includeHiddenRoutes || hidden.isEmpty()) return board
+        return board.copy(arrivals = board.arrivals.filter { it.routeId !in hidden || it.routeId in state.focus.routes })
     }
 
-    fun alertsForStop(stopId: String, routeIdsAtStop: List<String>): List<ServiceAlert> {
+    /** Alerts in force that concern this stop, directly, by its number in the text, or through a route shown for it. */
+    fun alertsForStop(stopId: String, visibleRouteIds: List<String>): List<ServiceAlert> {
         val state = _uiState.value
         val stopCode = state.overlay?.stops?.get(stopId)?.code.orEmpty()
         return state.alerts.filter { alert ->
-            if (!alert.isActive(state.now) && !alert.isUpcoming(state.now)) return@filter false
+            if (!alert.isActive(state.now)) return@filter false
             val matchesStopId = stopId in alert.stopIds
             val matchesCode = stopCode.isNotEmpty() &&
                 (stopCode in StopCodes.find(alert.header) || stopCode in StopCodes.find(alert.detail))
-            val matchesRoute = alert.routeIds.any { it in routeIdsAtStop }
+            val matchesRoute = alert.routeIds.any { it in visibleRouteIds }
             matchesStopId || matchesCode || matchesRoute
         }
     }

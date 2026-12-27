@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.kosuke.routeline.support.RegionUnits
 import dev.kosuke.routeline.R
 import dev.kosuke.routeline.core.Schedule
 import dev.kosuke.routeline.map.FocusStyle
@@ -394,7 +395,7 @@ fun SettingsSheet(
                     )
                     SettingChipGroup(
                         title = stringResource(R.string.settings_max_walk),
-                        options = listOf(400, 800, 1_200, 2_000).map { it to TimeText.distance(it.toDouble()) },
+                        options = listOf(400, 800, 1_200, 2_000).map { it to TimeText.distance(it.toDouble(), RegionUnits.imperial) },
                         selected = preferences.maxWalkMeters,
                         onSelect = { m -> onUpdatePreferences { it.copy(maxWalkMeters = m) } },
                     )

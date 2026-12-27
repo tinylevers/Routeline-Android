@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.kosuke.routeline.support.RegionUnits
 import dev.kosuke.routeline.R
 import dev.kosuke.routeline.core.Journey
 import dev.kosuke.routeline.core.JourneyLeg
@@ -165,6 +166,7 @@ fun JourneySheet(
                         timeText = timeText,
                         routeName = { rId -> overlay?.routes?.get(rId)?.shortName ?: rId },
                         strings = context.localizedStrings(),
+                        imperialUnits = RegionUnits.imperial,
                     ).joinToString("\n")
                     val sendIntent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
@@ -263,7 +265,7 @@ private fun WalkLegRow(
 ) {
     val walk = leg.leg
     val dur = localizedDuration((walk.end.epochSecond - walk.start.epochSecond).toDouble().coerceAtLeast(60.0))
-    val dist = TimeText.distance(walk.meters)
+    val dist = TimeText.distance(walk.meters, RegionUnits.imperial)
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
@@ -331,7 +333,6 @@ private fun RideLegRow(
                     routeId = ride.routeId,
                     overlay = overlay,
                     palette = palette,
-                    isDark = isDark,
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(

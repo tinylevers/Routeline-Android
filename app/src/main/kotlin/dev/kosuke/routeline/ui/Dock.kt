@@ -2,6 +2,7 @@ package dev.kosuke.routeline.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +39,8 @@ import dev.kosuke.routeline.support.RoutePalette
 import dev.kosuke.routeline.support.prettyHeadsign
 
 /**
- * High-contrast pill badge displaying a route's short name using [RouteColors].
+ * A route's short name on its colour. The quiet palette greys the lines on the map, but badges keep the agency colour so
+ * that routes stay recognisable.
  */
 @Composable
 fun RouteBadge(
@@ -46,36 +48,32 @@ fun RouteBadge(
     overlay: MapOverlay?,
     modifier: Modifier = Modifier,
     palette: RoutePalette = RoutePalette.AGENCY,
-    isDark: Boolean = false,
-    patternSuffix: String? = null,
+    compact: Boolean = false,
 ) {
     val routeInfo: MapOverlayData.RouteInfo? = overlay?.routes?.get(routeId)
     val shortName = routeInfo?.shortName ?: routeId.ifEmpty { "!" }
-    val label = if (!patternSuffix.isNullOrBlank()) "$shortName\u00B7$patternSuffix" else shortName
-    val orderedIds = overlay?.orderedRoutes?.map { it.id }.orEmpty()
-    val rawFill = RouteColors.parseHex(
+    val fillArgb = RouteColors.parseHex(
         RouteColors.fillHex(
             routeId = routeId,
             agencyColorHex = routeInfo?.colorHex ?: RouteColors.DEFAULT_HEX,
-            palette = palette,
-            orderedRouteIds = orderedIds,
+            palette = if (palette == RoutePalette.QUIET) RoutePalette.AGENCY else palette,
+            orderedRouteIds = overlay?.orderedRoutes?.map { it.id }.orEmpty(),
         ),
     )
-    val fillArgb = if (isDark) RouteColors.forDarkMap(rawFill) else rawFill
-    val textArgb = RouteColors.textOn(fillArgb)
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(if (compact) 6.dp else 8.dp))
             .background(Color(fillArgb))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .defaultMinSize(minWidth = if (compact) 24.dp else 34.dp, minHeight = if (compact) 20.dp else 28.dp)
+            .padding(horizontal = if (compact) 6.dp else 9.dp),
     ) {
         Text(
-            text = label,
-            color = Color(textArgb),
+            text = shortName,
+            color = Color(RouteColors.textOn(fillArgb)),
             fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
+            fontSize = if (compact) 12.sp else 15.sp,
             maxLines = 1,
         )
     }
@@ -171,7 +169,6 @@ fun BusChip(
                     routeId = routeId,
                     overlay = overlay,
                     palette = palette,
-                    isDark = isDark,
                 )
             } else {
                 Icon(
@@ -277,7 +274,6 @@ fun JourneyChip(
                     routeId = firstRouteId,
                     overlay = overlay,
                     palette = palette,
-                    isDark = isDark,
                 )
             } else {
                 Icon(

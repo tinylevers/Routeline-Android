@@ -269,7 +269,6 @@ private fun RouteCard(
                     routeId = route.id,
                     overlay = overlay,
                     palette = palette,
-                    isDark = isDark,
                 )
                 if (isAlerted) {
                     Spacer(modifier = Modifier.width(6.dp))

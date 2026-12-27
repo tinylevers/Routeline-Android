@@ -139,7 +139,6 @@ fun PunctualityDetailSheet(
                 routeId = routeId,
                 overlay = overlay,
                 palette = palette,
-                isDark = isDark,
             )
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {

@@ -1,8 +1,8 @@
 package dev.kosuke.routeline.ui
 
-import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,23 +20,28 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Directions
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.East
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.North
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.South
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.West
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +50,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,54 +62,62 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import dev.kosuke.routeline.R
 import dev.kosuke.routeline.core.Arrival
+import dev.kosuke.routeline.core.CardinalDirection
+import dev.kosuke.routeline.core.Compass
+import dev.kosuke.routeline.core.Coordinate
 import dev.kosuke.routeline.core.DayType
+import dev.kosuke.routeline.core.Geometry
 import dev.kosuke.routeline.core.PunctualityTable
 import dev.kosuke.routeline.core.Schedule
 import dev.kosuke.routeline.core.ScheduledDeparture
 import dev.kosuke.routeline.core.ServiceAlert
+import dev.kosuke.routeline.core.StopBoard
 import dev.kosuke.routeline.core.TripPrediction
 import dev.kosuke.routeline.core.VehicleSample
-import dev.kosuke.routeline.map.BusMetadata
 import dev.kosuke.routeline.map.MapOverlay
 import dev.kosuke.routeline.map.MapOverlayData
 import dev.kosuke.routeline.support.ArrivalStyle
 import dev.kosuke.routeline.support.Preferences
+import dev.kosuke.routeline.support.RegionUnits
 import dev.kosuke.routeline.support.RoutePalette
 import dev.kosuke.routeline.support.TimeText
-import dev.kosuke.routeline.support.formatDestinationHeadsign
+import dev.kosuke.routeline.support.prettyHeadsign
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
-import kotlin.math.abs
 import kotlin.math.roundToInt
+
+private const val LARGE_TEXT_SCALE = 1.5f
+private const val SHOW_DISTANCE_UNDER_METERS = 20_000.0
 
 private val RELIABILITY_COLOR_EARLY = Color(0xFF2563EB)
 private val RELIABILITY_COLOR_ON_TIME = Color(0xFF16A34A)
 private val RELIABILITY_COLOR_LATE = Color(0xFFEA580C)
 
 /**
- * Stop detail sheet showing live vs scheduled departures, delay badges, calibrated 90%
- * prediction windows, symmetric earlier/later board controls, service alerts, per-route
- * historical punctuality ("Usually at this stop"), and full 7-day timetable.
+ * The board for one stop: what is coming next, live where possible, service alerts, how punctual its routes usually are,
+ * and a way into the full timetable.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun StopSheet(
     stop: MapOverlayData.StopInfo,
     showFullTimetable: Boolean,
     showHiddenRoutes: Boolean,
-    arrivals: List<Arrival>,
+    board: StopBoard.Board,
     alerts: List<ServiceAlert>,
     schedule: Schedule?,
     overlay: MapOverlay?,
@@ -111,6 +125,7 @@ fun StopSheet(
     predictions: List<TripPrediction>,
     vehicles: List<VehicleSample>,
     preferences: Preferences,
+    userLocation: Coordinate?,
     isFavorite: Boolean,
     hasEarlierWindow: Boolean,
     boardIsExtended: Boolean,
@@ -125,7 +140,7 @@ fun StopSheet(
     onShowEarlier: () -> Unit,
     onShowLater: () -> Unit,
     onResetBoard: () -> Unit,
-    onFocusRoute: (String) -> Unit,
+    onRefresh: () -> Unit,
     onSelectArrival: (Arrival) -> Unit,
     onSelectTimetableEntry: (ScheduledDeparture, Arrival?) -> Unit,
     onMinimize: () -> Unit,
@@ -137,16 +152,12 @@ fun StopSheet(
     val allRoutesAtStop = overlay?.network?.routesByStop?.get(stop.id).orEmpty()
     val hasHiddenRoutesAtStop = allRoutesAtStop.any { it in preferences.hiddenRoutes }
     val visibleRoutesAtStop = remember(allRoutesAtStop, preferences.hiddenRoutes, showHiddenRoutes) {
-        if (showHiddenRoutes || preferences.hiddenRoutes.isEmpty()) {
-            allRoutesAtStop
-        } else {
-            val filtered = allRoutesAtStop.filter { it !in preferences.hiddenRoutes }
-            filtered.ifEmpty { allRoutesAtStop }
-        }
+        if (showHiddenRoutes) allRoutesAtStop else allRoutesAtStop.filter { it !in preferences.hiddenRoutes }
     }
     val boundText = localizedBound(stop.facing)
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    var refreshing by remember(stop.id) { mutableStateOf(false) }
 
     val minuteBucket = now.epochSecond / 60L
     val reliabilityMatches = remember(stop.id, visibleRoutesAtStop, punctuality, minuteBucket, timeText.zoneId) {
@@ -168,92 +179,60 @@ fun StopSheet(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Sheet Header
-        Row(
-            verticalAlignment = Alignment.Top,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stop.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(top = 2.dp),
-                ) {
-                    if (boundText != null) {
-                        Text(
-                            text = boundText,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    if (stop.code.isNotEmpty()) {
-                        Text(
-                            text = if (boundText != null) {
-                                "\u00B7 ${stringResource(R.string.stop_code_format, stop.code)}"
-                            } else {
-                                stringResource(R.string.stop_code_format, stop.code)
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = stop.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) 4 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    StopDetailsLine(stop = stop, boundText = boundText, userLocation = userLocation)
                 }
-                if (visibleRoutesAtStop.isNotEmpty()) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(top = 6.dp),
-                    ) {
-                        for (routeId in visibleRoutesAtStop) {
-                            RouteBadge(
-                                routeId = routeId,
-                                overlay = overlay,
-                                palette = preferences.routePalette,
-                                isDark = isDark,
-                                modifier = Modifier.clickable { onFocusRoute(routeId) },
-                            )
-                        }
-                    }
-                }
-            }
 
-            if (onDirectionsToStop != null) {
-                IconButton(onClick = onDirectionsToStop) {
+                if (onDirectionsToStop != null) {
+                    IconButton(onClick = onDirectionsToStop) {
+                        Icon(
+                            imageVector = Icons.Default.Directions,
+                            contentDescription = stringResource(R.string.stop_directions_to_here),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                IconButton(onClick = onToggleFavorite) {
                     Icon(
-                        imageVector = Icons.Default.Directions,
-                        contentDescription = stringResource(R.string.stop_directions_to_here),
-                        tint = MaterialTheme.colorScheme.primary,
+                        imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                        contentDescription = stringResource(
+                            if (isFavorite) R.string.favorite_remove else R.string.favorite_add,
+                        ),
+                        tint = if (isFavorite) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = onMinimize) {
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = stringResource(R.string.action_minimize),
+                    )
+                }
+                IconButton(onClick = onClose) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.action_close),
                     )
                 }
             }
-            IconButton(onClick = onToggleFavorite) {
-                Icon(
-                    imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                    contentDescription = stringResource(R.string.stop_favorite_toggle),
-                    tint = if (isFavorite) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            IconButton(onClick = onMinimize) {
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = stringResource(R.string.action_minimize),
-                )
-            }
-            IconButton(onClick = onClose) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = stringResource(R.string.action_close),
-                )
+            if (visibleRoutesAtStop.isNotEmpty()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp),
+                ) {
+                    for (routeId in visibleRoutesAtStop) {
+                        RouteBadge(routeId = routeId, overlay = overlay, palette = preferences.routePalette, compact = true)
+                    }
+                }
             }
         }
 
@@ -278,548 +257,488 @@ fun StopSheet(
             return@Column
         }
 
-        val (goneArrivals, upcomingArrivals) = arrivals.partition { it.hasGone(now) }
+        val arrivals = board.arrivals
+        // A stop served in more than one direction (a terminus, a loop) says which way each bus goes.
+        val directions = arrivals.associate { it.tripId to schedule?.trips?.get(it.tripId)?.directionName.orEmpty() }
+        val mixed = directions.values.filter { it.isNotEmpty() }.distinct().size > 1
+        val firstNotGone = arrivals.indexOfFirst { !it.hasGone(now) }
+        val firstComing = arrivals.indexOfFirst { !it.hasGone(now) && !it.isUnconfirmed(now) }
+        val anyGone = arrivals.any { it.hasGone(now) }
 
-        LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(bottom = 28.dp),
+        // Pulling the board down brings it back to the departures around now, with fresh data.
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = {
+                scope.launch {
+                    refreshing = true
+                    handleBackToNow()
+                    onRefresh()
+                    delay(1_000)
+                    refreshing = false
+                }
+            },
             modifier = Modifier.fillMaxSize(),
         ) {
-            // Active Service Alerts (tap to expand)
-            if (alerts.isNotEmpty()) {
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(bottom = 28.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
                 items(alerts, key = { "alert-${it.id}" }) { alert ->
-                    StopAlertBanner(alert = alert)
+                    AlertRow(alert = alert)
+                    HorizontalDivider()
                 }
-            }
 
-            // Earlier departures & Back to now bar (consistent TextButton style)
-            item(key = "earlier-controls") {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                ) {
-                    TextButton(
-                        onClick = onShowEarlier,
+                item(key = "earlier-controls") {
+                    BoardControls(
+                        label = stringResource(
+                            if (hasEarlierWindow) R.string.stop_even_earlier else R.string.stop_earlier_departures,
+                        ),
+                        icon = Icons.Default.KeyboardArrowUp,
                         enabled = canShowEarlier,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.KeyboardArrowUp,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        onClick = onShowEarlier,
+                        onBackToNow = if (boardIsExtended) ::handleBackToNow else null,
+                    )
+                }
+
+                if (arrivals.isEmpty()) {
+                    item(key = "empty-departures") {
                         Text(
                             text = stringResource(
-                                if (hasEarlierWindow) {
-                                    R.string.stop_even_earlier
-                                } else {
-                                    R.string.stop_earlier_departures
-                                },
+                                if (schedule == null) R.string.stop_loading_timetable else R.string.stop_no_departures,
                             ),
-                        )
-                    }
-                    if (boardIsExtended) {
-                        BackToNowButton(onClick = ::handleBackToNow)
-                    }
-                }
-            }
-
-            // Gone departures (when earlier window active)
-            if (goneArrivals.isNotEmpty()) {
-                items(goneArrivals, key = { "gone-${it.id}" }) { arrival ->
-                    ArrivalRow(
-                        arrival = arrival,
-                        overlay = overlay,
-                        punctuality = punctuality,
-                        preferences = preferences,
-                        now = now,
-                        timeText = timeText,
-                        isDark = isDark,
-                        isGone = true,
-                        onClick = { onSelectArrival(arrival) },
-                    )
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    )
-                }
-
-                // "Now" divider
-                item(key = "now-divider") {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
-                    ) {
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            text = "${stringResource(R.string.stop_now_divider)} \u00B7 ${timeText.clock(now)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                        )
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
-
-            // Upcoming departures
-            if (upcomingArrivals.isEmpty() && goneArrivals.isEmpty()) {
-                item(key = "empty-departures") {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 28.dp, horizontal = 16.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.stop_no_departures),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp),
                         )
                     }
                 }
-            } else {
-                items(upcomingArrivals, key = { it.id }) { arrival ->
+
+                itemsIndexed(arrivals, key = { _, arrival -> arrival.id }) { index, arrival ->
+                    // Where "now" is, when earlier departures are shown above it.
+                    if (index == firstNotGone && anyGone) NowMarker(timeText.clock(now))
+                    if (index == firstComing && board.isLater) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                        ) {
+                            Icon(
+                                Icons.Default.Bedtime,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.stop_service_resumes),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     ArrivalRow(
                         arrival = arrival,
+                        direction = if (mixed) directions[arrival.tripId]?.takeIf { it.isNotEmpty() } else null,
                         overlay = overlay,
                         punctuality = punctuality,
                         preferences = preferences,
                         now = now,
                         timeText = timeText,
-                        isDark = isDark,
-                        isGone = false,
                         onClick = { onSelectArrival(arrival) },
                     )
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                 }
-            }
 
-            // Later departures & Back to now bar (matching TextButton style with Earlier)
-            item(key = "later-controls") {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                ) {
-                    TextButton(
-                        onClick = onShowLater,
+                item(key = "later-controls") {
+                    BoardControls(
+                        label = stringResource(R.string.stop_later_departures),
+                        icon = Icons.Default.KeyboardArrowDown,
                         enabled = canShowLater,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.KeyboardArrowDown,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(text = stringResource(R.string.stop_later_departures))
-                    }
-                    if (boardIsExtended) {
-                        BackToNowButton(onClick = ::handleBackToNow)
-                    }
-                }
-            }
-
-            // Per-route stop punctuality section ("Usually at this stop")
-            if (reliabilityMatches.isNotEmpty()) {
-                item(key = "reliability-header") {
-                    HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
-                    Text(
-                        text = stringResource(R.string.stop_usually_at_stop),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
-                            .semantics { heading() },
+                        onClick = onShowLater,
+                        onBackToNow = if (boardIsExtended) ::handleBackToNow else null,
                     )
                 }
 
-                items(reliabilityMatches, key = { (routeId, _) -> "rel-$routeId" }) { (routeId, match) ->
-                    StopReliabilityRow(
-                        routeId = routeId,
-                        match = match,
-                        recordedDays = punctuality.days,
-                        overlay = overlay,
-                        palette = preferences.routePalette,
-                        isDark = isDark,
-                        timeText = timeText,
-                        onClick = if (onOpenPunctuality != null) {
-                            {
-                                onOpenPunctuality(
-                                    routeId,
-                                    stop.id,
-                                    match.dayType,
-                                    match.scope == PunctualityTable.Scope.ROUTE,
+                // How early, on time and late each route has been here at this time of day.
+                if (reliabilityMatches.isNotEmpty()) {
+                    item(key = "reliability-header") {
+                        HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
+                        Text(
+                            text = stringResource(R.string.stop_usually_at_stop),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                                .semantics { heading() },
+                        )
+                    }
+
+                    items(reliabilityMatches, key = { (routeId, _) -> "rel-$routeId" }) { (routeId, match) ->
+                        StopReliabilityRow(
+                            routeId = routeId,
+                            match = match,
+                            recordedDays = punctuality.days,
+                            overlay = overlay,
+                            palette = preferences.routePalette,
+                            timeText = timeText,
+                            onClick = if (onOpenPunctuality != null) {
+                                {
+                                    onOpenPunctuality(
+                                        routeId,
+                                        stop.id,
+                                        match.dayType,
+                                        match.scope == PunctualityTable.Scope.ROUTE,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                        )
+                    }
+
+                    item(key = "reliability-footer") {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.stop_reliability_footer),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (punctuality.days in 1..6) {
+                                Text(
+                                    text = pluralStringResource(
+                                        R.plurals.stop_reliability_rough_days,
+                                        punctuality.days,
+                                        punctuality.days,
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = RELIABILITY_COLOR_LATE,
                                 )
                             }
-                        } else {
-                            null
-                        },
-                    )
-                }
-
-                item(key = "reliability-footer") {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                    ) {
+                        }
+                    }
+                } else if (punctuality.days > 0 && visibleRoutesAtStop.isNotEmpty()) {
+                    item(key = "reliability-empty") {
+                        HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
                         Text(
-                            text = stringResource(R.string.stop_reliability_footer),
+                            text = stringResource(R.string.stop_reliability_not_enough_history),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         )
-                        if (punctuality.days in 1..6) {
+                    }
+                }
+
+                if (hasHiddenRoutesAtStop) {
+                    item(key = "hidden-routes-toggle") {
+                        HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .toggleable(value = showHiddenRoutes, role = Role.Switch) { onToggleShowHiddenRoutes() }
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                        ) {
                             Text(
-                                text = pluralStringResource(R.plurals.stop_reliability_rough_days, punctuality.days, punctuality.days),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = RELIABILITY_COLOR_LATE,
+                                text = stringResource(R.string.stop_show_hidden_routes),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Switch(checked = showHiddenRoutes, onCheckedChange = null)
+                        }
+                    }
+                }
+
+                if (schedule != null) {
+                    item(key = "full-timetable-row") {
+                        HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onToggleFullTimetable(true) }
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                                .semantics(mergeDescendants = true) {},
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CalendarMonth,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = stringResource(R.string.stop_full_timetable),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                 }
-            } else if (punctuality.days > 0 && visibleRoutesAtStop.isNotEmpty()) {
-                item(key = "reliability-empty") {
-                    HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
-                    Text(
-                        text = stringResource(R.string.stop_reliability_not_enough_history),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                    )
-                }
-            }
-
-            // Show hidden routes toggle (when any route serving this stop is hidden)
-            if (hasHiddenRoutesAtStop) {
-                item(key = "hidden-routes-toggle") {
-                    HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onToggleShowHiddenRoutes)
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.stop_show_hidden_routes),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Switch(
-                            checked = showHiddenRoutes,
-                            onCheckedChange = { onToggleShowHiddenRoutes() },
-                        )
-                    }
-                }
-            }
-
-            // Full 7-day timetable row
-            if (schedule != null) {
-                item(key = "full-timetable-row") {
-                    HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onToggleFullTimetable(true) }
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
-                            .semantics(mergeDescendants = true) {},
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CalendarMonth,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = stringResource(R.string.stop_full_timetable),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
             }
         }
     }
 }
 
+/** Which way the stop faces, its number and how far it is, on one line or wrapped in a narrow panel. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BackToNowButton(onClick: () -> Unit) {
-    TextButton(onClick = onClick) {
-        Icon(
-            imageVector = Icons.Default.Schedule,
-            contentDescription = null,
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(text = stringResource(R.string.stop_back_to_now))
-    }
-}
+private fun StopDetailsLine(stop: MapOverlayData.StopInfo, boundText: String?, userLocation: Coordinate?) {
+    val meters = userLocation?.let { Geometry.distance(it, Coordinate(stop.latitude, stop.longitude)) }
+    val distance = meters?.takeIf { it < SHOW_DISTANCE_UNDER_METERS }?.let { TimeText.distance(it, RegionUnits.imperial) }
+    val details = listOfNotNull(
+        stop.code.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.stop_code_format, it) },
+        distance,
+    ).joinToString(" \u00B7 ")
 
-@Composable
-private fun StopAlertBanner(alert: ServiceAlert) {
-    var expanded by remember(alert.id) { mutableStateOf(false) }
-    val context = LocalContext.current
-    val hasDetail = alert.detail.isNotBlank()
-    val safeUrl = alert.url?.trim()?.takeIf {
-        it.startsWith("https://") || it.startsWith("http://")
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f))
-            .then(if (hasDetail) Modifier.clickable { expanded = !expanded } else Modifier)
-            .padding(10.dp),
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.semantics(mergeDescendants = true) {},
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Icon(
-                imageVector = Icons.Default.Warning,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                text = alert.header.ifBlank { stringResource(R.string.service_alert_fallback) },
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.weight(1f),
-            )
-            if (hasDetail) {
+        if (boundText != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    imageVector = compassArrow(stop.facing),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(14.dp),
                 )
+                Spacer(Modifier.width(3.dp))
+                Text(boundText, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
             }
         }
-        if (expanded && hasDetail) {
+        if (details.isNotEmpty()) {
             Text(
-                text = alert.detail,
+                text = if (boundText != null) "\u00B7 $details" else details,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.padding(top = 6.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (safeUrl != null) {
-                TextButton(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, safeUrl.toUri()))
-                        }
-                    },
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                        contentDescription = null,
-                        modifier = Modifier.size(15.dp),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = stringResource(R.string.info_open_link))
-                }
+        }
+    }
+}
+
+private fun compassArrow(degrees: Int?): ImageVector = when (Compass.direction(degrees)) {
+    CardinalDirection.NORTH -> Icons.Default.North
+    CardinalDirection.EAST -> Icons.Default.East
+    CardinalDirection.SOUTH -> Icons.Default.South
+    CardinalDirection.WEST -> Icons.Default.West
+    null -> Icons.Default.Place
+}
+
+/** The button that reaches further back or forward, and the way back once the board has been extended. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BoardControls(
+    label: String,
+    icon: ImageVector,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    onBackToNow: (() -> Unit)?,
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        TextButton(onClick = onClick, enabled = enabled) {
+            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(label)
+        }
+        if (onBackToNow != null) {
+            TextButton(onClick = onBackToNow) {
+                Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(stringResource(R.string.stop_back_to_now))
             }
         }
     }
 }
 
+/** A line across the board at the current time. */
+@Composable
+private fun NowMarker(clock: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+    ) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), modifier = Modifier.weight(1f))
+        Text(
+            text = stringResource(R.string.stop_now_divider, clock),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 8.dp),
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), modifier = Modifier.weight(1f))
+    }
+}
+
+/**
+ * One departure: the route, where it goes, whether it is live, and its times. With the largest text the times go under the
+ * destination, so that nothing is squeezed.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ArrivalRow(
     arrival: Arrival,
+    direction: String?,
     overlay: MapOverlay?,
     punctuality: PunctualityTable,
     preferences: Preferences,
     now: Instant,
     timeText: TimeText,
-    isDark: Boolean,
-    isGone: Boolean,
     onClick: () -> Unit,
 ) {
-    val isLive = arrival.status == Arrival.Status.LIVE && !arrival.cancelled
-    val isUnconfirmed = arrival.isUnconfirmed(now)
-    val patternNum = BusMetadata.pattern(arrival.headsign)
-    val displayHeadsign = arrival.headsign.formatDestinationHeadsign(patternNum != null)
-    val minutesUntil = arrival.minutes(now)
+    val gone = arrival.hasGone(now)
+    val large = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
 
-    // Calibrated 90% prediction window for live departures
-    val liveRangeText: String? = if (isLive && preferences.showDelayDetails && !isGone) {
-        val leadSeconds = (arrival.expected.epochSecond - now.epochSecond).toDouble()
-        val predWin = if (leadSeconds > 60.0) punctuality.window(leadSeconds) else null
-        if (predWin != null) {
-            val earliest = arrival.expected.plusSeconds(predWin.earliest.toLong())
-            val latest = arrival.expected.plusSeconds(predWin.latest.toLong())
-            if (preferences.arrivalStyle == ArrivalStyle.COUNTDOWN && minutesUntil < 60) {
-                localizedMinuteRange(earliest, latest, now)
-            } else {
-                timeText.clockRange(earliest, latest)
+    val destination: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = arrival.headsign.prettyHeadsign(),
+                    style = MaterialTheme.typography.bodyLarge,
+                    textDecoration = if (arrival.cancelled) TextDecoration.LineThrough else null,
+                    modifier = Modifier.alignByBaseline(),
+                )
+                if (direction != null) {
+                    Text(
+                        text = localizedDirectionName(direction),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.alignByBaseline(),
+                    )
+                }
             }
-        } else {
-            null
+            LiveStatus(
+                arrival = arrival,
+                showDelay = preferences.showDelayDetails,
+                unconfirmed = arrival.isUnconfirmed(now),
+                departed = gone,
+            )
         }
+    }
+    val badge: @Composable () -> Unit = {
+        RouteBadge(routeId = arrival.routeId, overlay = overlay, palette = preferences.routePalette)
+    }
+    val row = Modifier
+        .fillMaxWidth()
+        .clickable(onClick = onClick)
+        .alpha(if (gone) 0.6f else 1f)
+        .padding(horizontal = 16.dp, vertical = 10.dp)
+        .semantics(mergeDescendants = true) {}
+
+    if (large) {
+        Column(modifier = row, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                badge()
+                destination(Modifier.weight(1f))
+            }
+            Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.fillMaxWidth()) {
+                ArrivalTimes(arrival, punctuality, preferences, now, timeText)
+            }
+        }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = row) {
+            badge()
+            Spacer(Modifier.width(12.dp))
+            destination(Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            ArrivalTimes(arrival, punctuality, preferences, now, timeText)
+        }
+    }
+}
+
+/**
+ * The right side of a row: the time of a bus that has gone, of a trip no bus has been seen on, the timetable's time with
+ * the live one under it, or the live time with its range.
+ */
+@Composable
+private fun ArrivalTimes(
+    arrival: Arrival,
+    punctuality: PunctualityTable,
+    preferences: Preferences,
+    now: Instant,
+    timeText: TimeText,
+) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val small = MaterialTheme.typography.labelMedium
+    val large = MaterialTheme.typography.titleLarge
+    val isLive = arrival.status == Arrival.Status.LIVE
+    val minutes = arrival.minutes(now)
+    val countdown = preferences.arrivalStyle == ArrivalStyle.COUNTDOWN && minutes < 60
+
+    // Where the bus has turned up in 9 of 10 past cases for a prediction this far ahead.
+    val window = if (isLive) {
+        punctuality.window((arrival.expected.epochSecond - now.epochSecond).toDouble())
     } else {
         null
     }
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .alpha(if (isGone) 0.55f else 1.0f)
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-            .semantics(mergeDescendants = true) {},
-    ) {
-        RouteBadge(
-            routeId = arrival.routeId,
-            overlay = overlay,
-            palette = preferences.routePalette,
-            isDark = isDark,
-            patternSuffix = patternNum,
-        )
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = displayHeadsign,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                textDecoration = if (arrival.cancelled) TextDecoration.LineThrough else null,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                when {
-                    arrival.cancelled -> {
-                        Text(
-                            text = stringResource(R.string.arrival_cancelled),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    isLive -> {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(RELIABILITY_COLOR_ON_TIME),
-                        )
-                        val delaySec = arrival.delay ?: 0
-                        val delayText = if (preferences.showDelayDetails) {
-                            localizedDelay(arrival.delay) ?: stringResource(R.string.arrival_live)
-                        } else {
-                            stringResource(R.string.arrival_live)
-                        }
-                        val delayColor = if (preferences.showDelayDetails) {
-                            when {
-                                delaySec > 300 -> Color(0xFFDC2626)
-                                delaySec < -120 -> RELIABILITY_COLOR_EARLY
-                                else -> RELIABILITY_COLOR_ON_TIME
-                            }
-                        } else {
-                            RELIABILITY_COLOR_ON_TIME
-                        }
-                        Text(
-                            text = delayText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = delayColor,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        if (preferences.showDelayDetails && (preferences.showScheduledTimes || abs(delaySec) >= 60)) {
-                            Text(
-                                text = "\u00B7 ${stringResource(R.string.arrival_sched_short, timeText.clock(arrival.scheduled))}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    isUnconfirmed -> {
-                        val minsAgo = abs(minutesUntil).coerceAtLeast(1)
-                        Text(
-                            text = stringResource(R.string.arrival_unconfirmed, minsAgo),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFFD97706),
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                    else -> {
-                        Text(
-                            text = "${stringResource(R.string.arrival_scheduled)} \u00B7 ${timeText.clock(arrival.scheduled)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
+    val range = window?.let {
+        val earliest = maxOf(now, arrival.expected.plusSeconds(it.earliest.toLong()))
+        val latest = arrival.expected.plusSeconds(it.latest.toLong())
+        if (countdown) {
+            localizedMinuteRange(earliest, latest, now)
+        } else {
+            timeText.clockRange(earliest, latest).takeIf { timeText.clock(earliest) != timeText.clock(latest) }
         }
+    }
 
-        Spacer(modifier = Modifier.width(8.dp))
-
-        // Right-aligned primary time / countdown + 90% prediction window or clock sub-line
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                text = if (isGone) timeText.clock(arrival.expected) else localizedArrival(arrival, now, timeText),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = if (isLive && !isGone) FontWeight.Bold else FontWeight.Normal,
-                color = when {
-                    arrival.cancelled -> MaterialTheme.colorScheme.error
-                    isGone -> MaterialTheme.colorScheme.onSurfaceVariant
-                    isLive -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.onSurface
-                },
+    Column(horizontalAlignment = Alignment.End) {
+        when {
+            arrival.cancelled -> Text(
+                text = timeText.clock(arrival.scheduled),
+                style = large,
+                color = quiet,
+                textDecoration = TextDecoration.LineThrough,
             )
-            if (!isGone && !arrival.cancelled) {
-                val subLine = when {
-                    liveRangeText != null -> liveRangeText
-                    isLive && preferences.arrivalStyle == ArrivalStyle.COUNTDOWN && minutesUntil < 60 ->
-                        timeText.clock(arrival.expected)
-                    else -> null
-                }
-                if (subLine != null) {
+            arrival.hasGone(now) -> Text(timeText.clock(arrival.expected), style = large, color = quiet)
+            arrival.isUnconfirmed(now) -> {
+                Text(timeText.clock(arrival.scheduled), style = large)
+                val late = ((now.epochSecond - arrival.scheduled.epochSecond) / 60L).toInt()
+                Text(
+                    text = if (late < 1) {
+                        stringResource(R.string.arrival_due_now)
+                    } else {
+                        stringResource(R.string.arrival_due_min_ago, late)
+                    },
+                    style = small,
+                    fontWeight = FontWeight.SemiBold,
+                    color = StatusColors.late,
+                )
+            }
+            preferences.showDelayDetails && preferences.showScheduledTimes -> {
+                // The timetable's time leads: a live time never replaces it.
+                Text(timeText.clock(arrival.scheduled), style = large)
+                if (isLive) {
                     Text(
-                        text = subLine,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = if (countdown) localizedArrival(arrival, now, timeText) else timeText.clock(arrival.expected),
+                        style = small,
+                        fontWeight = FontWeight.SemiBold,
+                        color = StatusColors.delay(arrival.delay) ?: StatusColors.onTime,
                     )
+                } else if (countdown) {
+                    Text(localizedArrival(arrival, now, timeText), style = small, color = quiet)
                 }
+                if (range != null) Text(range, style = MaterialTheme.typography.labelSmall, color = quiet)
+            }
+            else -> {
+                Text(
+                    text = localizedArrival(arrival, now, timeText),
+                    style = large,
+                    fontWeight = if (isLive) FontWeight.SemiBold else FontWeight.Normal,
+                )
+                val below = range ?: if (countdown) timeText.clock(arrival.expected) else null
+                if (below != null) Text(below, style = small, color = quiet)
             }
         }
     }
@@ -836,7 +755,6 @@ private fun StopReliabilityRow(
     recordedDays: Int,
     overlay: MapOverlay?,
     palette: RoutePalette,
-    isDark: Boolean,
     timeText: TimeText,
     onClick: (() -> Unit)?,
 ) {
@@ -888,7 +806,6 @@ private fun StopReliabilityRow(
                         routeId = routeId,
                         overlay = overlay,
                         palette = palette,
-                        isDark = isDark,
                     )
                     ReliabilityBar(
                         earlyShare = cell.earlyShare.toFloat(),

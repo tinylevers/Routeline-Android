@@ -58,7 +58,6 @@
   <string name="arrival_min_short">%1$d min</string>
   <string name="arrival_min_range">%1$d\u2013%2$d min</string>
   <string name="arrival_min_ago">%1$dm ago</string>
-  <string name="arrival_sched_short">sched %1$s</string>
   <string name="duration_hours_short">%1$dh</string>
   <string name="duration_hours_minutes_short">%1$dh %2$dm</string>
   <string name="compass_northbound">Northbound</string>
@@ -84,16 +83,27 @@
   <string name="feed_error_banner">City transit feed temporarily unavailable</string>
 
   <!-- Stop Sheet & Timetable -->
-  <string name="stop_code_format">Stop #%1$s</string>
-  <string name="stop_favorite_toggle">Toggle favorite stop</string>
+  <string name="stop_code_format">Stop %1$s</string>
+  <string name="status_passed">Passed</string>
+  <string name="status_earlier_timetable">Earlier · timetable only</string>
+  <string name="status_no_bus_seen">No bus seen yet</string>
+  <string name="status_scheduled_no_position">Scheduled · no position yet</string>
+  <string name="arrival_due_now">Due now</string>
+  <string name="arrival_due_min_ago">Due %1$d min ago</string>
+  <string name="stop_service_resumes">No more buses for a while. Service resumes:</string>
+  <string name="stop_loading_timetable">Loading timetable…</string>
+  <string name="alert_details_link">Detour details</string>
+  <string name="alert_show_details">Shows details</string>
+  <string name="favorite_add">Add to favorites</string>
+  <string name="favorite_remove">Remove from favorites</string>
   <string name="stop_full_timetable">Full timetable</string>
-  <string name="stop_directions_to_here">Directions</string>
+  <string name="stop_directions_to_here">Directions to here</string>
   <string name="stop_earlier_departures">Earlier departures</string>
   <string name="stop_even_earlier">Even earlier</string>
   <string name="stop_later_departures">Later departures</string>
   <string name="stop_back_to_now">Back to now</string>
-  <string name="stop_now_divider">Now</string>
-  <string name="stop_no_departures">No departures in this time window</string>
+  <string name="stop_now_divider">Now · %1$s</string>
+  <string name="stop_no_departures">No buses are scheduled here soon.</string>
   <string name="stop_show_hidden_routes">Show hidden routes</string>
   <string name="stop_usually_at_stop">Usually at this stop</string>
   <string name="stop_reliability_early_pct">%1$d%% early</string>

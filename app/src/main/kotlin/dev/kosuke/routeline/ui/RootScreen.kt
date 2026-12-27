@@ -91,6 +91,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.kosuke.routeline.R
 import dev.kosuke.routeline.applyAppLanguage
+import dev.kosuke.routeline.core.StopBoard
 import dev.kosuke.routeline.core.Arrival
 import dev.kosuke.routeline.core.Coordinate
 import dev.kosuke.routeline.core.FleetCounts
@@ -1300,7 +1301,7 @@ private fun ActiveSheetContent(
             val stop = uiState.overlay?.stops?.get(activeSheet.stopId)
             if (stop != null) {
                 val routesAtStop = uiState.overlay.network.routesByStop[stop.id].orEmpty()
-                val arrivals = remember(
+                val board = remember(
                     stop.id,
                     activeSheet.showFullTimetable,
                     activeSheet.showHiddenRoutes,
@@ -1314,19 +1315,24 @@ private fun ActiveSheetContent(
                     uiState.focus.routes,
                 ) {
                     if (activeSheet.showFullTimetable) {
-                        emptyList()
+                        StopBoard.Board()
                     } else {
-                        model.upcomingArrivals(stop.id, activeSheet.showHiddenRoutes)
+                        model.stopBoard(stop.id, activeSheet.showHiddenRoutes)
                     }
                 }
-                val alerts = remember(stop.id, routesAtStop, uiState.alerts, uiState.now) {
-                    model.alertsForStop(stop.id, routesAtStop)
+                val alerts = remember(stop.id, routesAtStop, activeSheet.showHiddenRoutes, uiState.preferences.hiddenRoutes, uiState.alerts, uiState.now) {
+                    val shown = if (activeSheet.showHiddenRoutes) {
+                        routesAtStop
+                    } else {
+                        routesAtStop.filter { it !in uiState.preferences.hiddenRoutes }
+                    }
+                    model.alertsForStop(stop.id, shown)
                 }
                 StopSheet(
                     stop = stop,
                     showFullTimetable = activeSheet.showFullTimetable,
                     showHiddenRoutes = activeSheet.showHiddenRoutes,
-                    arrivals = arrivals,
+                    board = board,
                     alerts = alerts,
                     schedule = uiState.schedule,
                     overlay = uiState.overlay,
@@ -1334,12 +1340,13 @@ private fun ActiveSheetContent(
                     predictions = uiState.predictions,
                     vehicles = uiState.vehicles,
                     preferences = uiState.preferences,
+                    userLocation = uiState.userLocation,
                     isFavorite = stop.id in uiState.preferences.favoriteStops,
                     hasEarlierWindow = uiState.stopBoardEarlierSeconds > 0L,
                     boardIsExtended = uiState.stopBoardEarlierSeconds > 0L ||
-                        uiState.stopBoardWindowSeconds > 3L * 3_600L,
-                    canShowEarlier = uiState.stopBoardEarlierSeconds < 6L * 3_600L,
-                    canShowLater = uiState.stopBoardWindowSeconds < 24L * 3_600L,
+                        uiState.stopBoardWindowSeconds > StopBoard.DEFAULT_WINDOW_SECONDS,
+                    canShowEarlier = uiState.stopBoardEarlierSeconds < StopBoard.LONGEST_EARLIER_SECONDS,
+                    canShowLater = uiState.stopBoardWindowSeconds < StopBoard.LONGEST_WINDOW_SECONDS,
                     now = uiState.now,
                     timeText = timeText,
                     isDark = isDark,
@@ -1352,7 +1359,7 @@ private fun ActiveSheetContent(
                     onShowEarlier = model::showEarlierDepartures,
                     onShowLater = model::showLaterDepartures,
                     onResetBoard = model::resetBoard,
-                    onFocusRoute = { rId -> model.focusRoute(rId, fit = true) },
+                    onRefresh = model::refreshNow,
                     onSelectArrival = { arr -> model.selectTrip(arr, returnToStopId = stop.id) },
                     onSelectTimetableEntry = { dep, liveArr ->
                         val target = liveArr ?: Arrival(
@@ -1588,7 +1595,6 @@ private fun MultiRouteFocusChip(
                         routeId = rId,
                         overlay = overlay,
                         palette = palette,
-                        isDark = isDark,
                     )
                 }
             }
@@ -1844,7 +1850,6 @@ private fun FocusChip(
                     routeId = routeId,
                     overlay = overlay,
                     palette = palette,
-                    isDark = isDark,
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Row(
@@ -1991,7 +1996,6 @@ private fun RouteChooser(
                         routeId = rId,
                         overlay = overlay,
                         palette = palette,
-                        isDark = isDark,
                         modifier = Modifier.clickable { onChooseRoute(rId) },
                     )
                 }

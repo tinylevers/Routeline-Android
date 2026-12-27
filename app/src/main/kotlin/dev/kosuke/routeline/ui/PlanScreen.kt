@@ -82,6 +82,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import dev.kosuke.routeline.support.RegionUnits
 import dev.kosuke.routeline.R
 import dev.kosuke.routeline.core.Coordinate
 import dev.kosuke.routeline.core.Journey
@@ -770,7 +771,7 @@ private fun JourneyResultCard(
                                     modifier = Modifier.size(16.dp),
                                 )
                                 Text(
-                                    text = TimeText.distance(leg.leg.meters),
+                                    text = TimeText.distance(leg.leg.meters, RegionUnits.imperial),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -781,7 +782,6 @@ private fun JourneyResultCard(
                                 routeId = leg.leg.routeId,
                                 overlay = overlay,
                                 palette = preferences.routePalette,
-                                isDark = isDark,
                             )
                         }
                     }
@@ -794,7 +794,7 @@ private fun JourneyResultCard(
                 pluralStringResource(R.plurals.plan_transfers_count, journey.transfers, journey.transfers)
             }
             Text(
-                text = "$transferText \u00B7 ${stringResource(R.string.plan_walk_summary, TimeText.distance(journey.walkingMeters))}",
+                text = "$transferText \u00B7 ${stringResource(R.string.plan_walk_summary, TimeText.distance(journey.walkingMeters, RegionUnits.imperial))}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1205,7 +1205,7 @@ private fun PlannerOptionsDialog(
                         FilterChip(
                             selected = preferences.maxWalkMeters == meters,
                             onClick = { onUpdatePreferences { it.copy(maxWalkMeters = meters) } },
-                            label = { Text(TimeText.distance(meters.toDouble())) },
+                            label = { Text(TimeText.distance(meters.toDouble(), RegionUnits.imperial)) },
                         )
                     }
                 }

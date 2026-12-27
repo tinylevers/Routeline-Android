@@ -55,12 +55,11 @@ internal fun localizedStatusPillText(
 @Composable
 internal fun localizedDelay(seconds: Int?): String? {
     if (seconds == null) return null
-    if (abs(seconds.toLong()) < 30L) return stringResource(R.string.delay_on_time)
-    val mins = (seconds / 60.0).roundToInt()
+    val mins = TimeText.delayMinutes(seconds)
     return when {
-        mins > 0 -> stringResource(R.string.delay_min_late, mins)
-        mins < 0 -> stringResource(R.string.delay_min_early, -mins)
-        else -> stringResource(R.string.delay_on_time)
+        mins == 0 -> stringResource(R.string.delay_on_time)
+        seconds > 0 -> stringResource(R.string.delay_min_late, mins)
+        else -> stringResource(R.string.delay_min_early, mins)
     }
 }
 
@@ -97,20 +96,16 @@ internal fun localizedDuration(seconds: Double): String {
     }
 }
 
-/** Localized minute range for calibrated 90% prediction windows. */
+/** "3–6 min" for a bus expected within that range, or `null` when the range is too narrow to add anything. */
 @Composable
 internal fun localizedMinuteRange(
     earliest: Instant,
     latest: Instant,
     from: Instant,
-): String {
-    val minA = maxOf(0, floor((earliest.epochSecond - from.epochSecond) / 60.0).toInt())
-    val minB = maxOf(minA, ceil((latest.epochSecond - from.epochSecond) / 60.0).toInt())
-    return if (minA == minB) {
-        stringResource(R.string.arrival_min_short, minA)
-    } else {
-        stringResource(R.string.arrival_min_range, minA, minB)
-    }
+): String? {
+    val low = maxOf(0, floor((earliest.epochSecond - from.epochSecond) / 60.0).toInt())
+    val high = maxOf(0, ceil((latest.epochSecond - from.epochSecond) / 60.0).toInt())
+    return if (high - low < 2) null else stringResource(R.string.arrival_min_range, low, high)
 }
 
 /** Localized cardinal direction label for a stop's compass heading. */

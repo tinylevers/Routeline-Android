@@ -227,7 +227,6 @@ fun SearchSheet(
                                 routeId = route.id,
                                 overlay = overlay,
                                 palette = preferences.routePalette,
-                                isDark = isDark,
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
@@ -324,7 +323,6 @@ private fun SearchStopRow(
                             routeId = rId,
                             overlay = overlay,
                             palette = palette,
-                            isDark = isDark,
                         )
                     }
                 }

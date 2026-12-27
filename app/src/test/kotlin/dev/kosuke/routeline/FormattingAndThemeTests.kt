@@ -118,4 +118,23 @@ class FormattingAndThemeTests {
         assertFalse(NetworkStatusClassifier.isConnectivityError(CancellationException("cancelled")))
         assertFalse(NetworkStatusClassifier.isConnectivityError(IllegalStateException("other")))
     }
+
+    @Test
+    fun distancesFollowTheUnitsOfTheRegion() {
+        assertEquals("290 m", TimeText.distance(287.0))
+        assertEquals("1 km", TimeText.distance(998.0))
+        assertEquals("1.2 km", TimeText.distance(1_200.0))
+        assertEquals("328 ft", TimeText.distance(101.0, imperial = true))
+        assertEquals("437 yd", TimeText.distance(400.0, imperial = true))
+        assertEquals("0.6 mi", TimeText.distance(990.0, imperial = true))
+        assertEquals("1.2 mi", TimeText.distance(2_000.0, imperial = true))
+    }
+
+    @Test
+    fun halfAMinuteOffTheTimetableCountsAsAMinute() {
+        assertEquals("On time", TimeText.delay(29))
+        assertEquals("1 min late", TimeText.delay(30))
+        assertEquals("1 min early", TimeText.delay(-30))
+        assertEquals("2 min early", TimeText.delay(-90))
+    }
 }
