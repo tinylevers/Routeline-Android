@@ -180,19 +180,21 @@ fun StopSheet(
 
     Column(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+            val title: @Composable (Modifier) -> Unit = { titleModifier ->
+                Column(modifier = titleModifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         text = stop.name,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) 4 else 2,
+                        maxLines = if (largeText) 4 else 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.semantics { heading() },
                     )
                     StopDetailsLine(stop = stop, boundText = boundText, userLocation = userLocation)
                 }
-
+            }
+            val buttons: @Composable () -> Unit = {
                 if (onDirectionsToStop != null) {
                     IconButton(onClick = onDirectionsToStop) {
                         Icon(
@@ -222,6 +224,16 @@ fun StopSheet(
                         imageVector = Icons.Default.Close,
                         contentDescription = stringResource(R.string.action_close),
                     )
+                }
+            }
+            // With large text the buttons go on a row of their own, so that the name has the whole width.
+            if (largeText) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { buttons() }
+                title(Modifier.fillMaxWidth())
+            } else {
+                Row(verticalAlignment = Alignment.Top) {
+                    title(Modifier.weight(1f))
+                    buttons()
                 }
             }
             if (visibleRoutesAtStop.isNotEmpty()) {
@@ -501,8 +513,11 @@ private fun StopDetailsLine(stop: MapOverlayData.StopInfo, boundText: String?, u
         distance,
     ).joinToString(" \u00B7 ")
 
+    // With large text the two parts are a line each, with no separator left hanging between them.
+    val stacked = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
+        maxItemsInEachRow = if (stacked) 1 else Int.MAX_VALUE,
         modifier = Modifier.semantics(mergeDescendants = true) {},
     ) {
         if (boundText != null) {
@@ -518,7 +533,7 @@ private fun StopDetailsLine(stop: MapOverlayData.StopInfo, boundText: String?, u
         }
         if (details.isNotEmpty()) {
             Text(
-                text = if (boundText != null) "\u00B7 $details" else details,
+                text = if (boundText != null && !stacked) "\u00B7 $details" else details,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
