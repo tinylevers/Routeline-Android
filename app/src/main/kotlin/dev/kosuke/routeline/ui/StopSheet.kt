@@ -63,6 +63,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -546,13 +548,22 @@ private fun StopDetailsLine(stop: MapOverlayData.StopInfo, boundText: String?, u
         val both = side.width > 0 && details.isNotEmpty()
         val oneLine = both && side.width + dot.width + rest.width + 2 * gap <= constraints.maxWidth
         val width = if (oneLine) side.width + dot.width + rest.width + 2 * gap else maxOf(side.width, rest.width)
-        val height = if (oneLine) maxOf(side.height, rest.height) else side.height + rest.height
+        // On one line the three sit on a common baseline: Japanese and Latin letters are not the same height.
+        val line = listOf(side, dot, rest)
+        val baselines = line.map { it[FirstBaseline].takeIf { b -> b != AlignmentLine.Unspecified } ?: it.height }
+        val baseline = baselines.max()
+        val height = if (oneLine) {
+            line.indices.maxOf { baseline - baselines[it] + line[it].height }
+        } else {
+            side.height + rest.height
+        }
         layout(width.coerceIn(constraints.minWidth, constraints.maxWidth), height) {
-            side.placeRelative(0, 0)
             if (oneLine) {
-                dot.placeRelative(side.width + gap, 0)
-                rest.placeRelative(side.width + dot.width + 2 * gap, 0)
+                side.placeRelative(0, baseline - baselines[0])
+                dot.placeRelative(side.width + gap, baseline - baselines[1])
+                rest.placeRelative(side.width + dot.width + 2 * gap, baseline - baselines[2])
             } else {
+                side.placeRelative(0, 0)
                 rest.placeRelative(0, side.height)
             }
         }
