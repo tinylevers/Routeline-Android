@@ -100,16 +100,12 @@ class FormattingAndThemeTests {
 
     @Test
     fun offlineStatusNeverReadsLikeADelayAndConnectivityClassification() {
-        val offlineNoBuses = LiveStatusText.pill(ageSeconds = null, buses = 0, offline = true, failing = true, late = true)
-        val offlineWithAge = LiveStatusText.pill(ageSeconds = 125.0, buses = 90, offline = true, failing = true, late = true)
-        val delayed = LiveStatusText.pill(ageSeconds = 125.0, buses = 90, offline = false, failing = false, late = true)
-        val failing = LiveStatusText.pill(ageSeconds = 125.0, buses = 90, offline = false, failing = true, late = true)
-        val connecting = LiveStatusText.pill(ageSeconds = null, buses = 0, offline = false, failing = false, late = false)
-        val live = LiveStatusText.pill(ageSeconds = 20.0, buses = 90, offline = false, failing = false, late = false)
-        assertEquals(6, setOf(offlineNoBuses, offlineWithAge, delayed, failing, connecting, live).size)
-        assertTrue(offlineWithAge.contains("125"))
-        assertTrue(live.contains("90") && live.contains("20"))
-        assertEquals(offlineWithAge, LiveStatusText.pill(ageSeconds = 125.0, buses = 90, offline = true, failing = false, late = false))
+        assertEquals(LiveStatusText.Line.Offline, LiveStatusText.line(null, 0, offline = true, failing = true))
+        assertEquals(LiveStatusText.Line.OfflineAged(125), LiveStatusText.line(125.0, 90, offline = true, failing = false))
+        assertEquals(LiveStatusText.Line.Delayed(125), LiveStatusText.line(125.0, 90, offline = false, failing = false))
+        assertEquals(LiveStatusText.Line.Failing(125), LiveStatusText.line(125.0, 90, offline = false, failing = true))
+        assertEquals(LiveStatusText.Line.Connecting, LiveStatusText.line(null, 0, offline = false, failing = false))
+        assertEquals(LiveStatusText.Line.Live(90, 20), LiveStatusText.line(20.0, 90, offline = false, failing = false))
 
         assertTrue(NetworkStatusClassifier.isConnectivityError(UnknownHostException("no dns")))
         assertTrue(NetworkStatusClassifier.isConnectivityError(ConnectException("unreachable")))

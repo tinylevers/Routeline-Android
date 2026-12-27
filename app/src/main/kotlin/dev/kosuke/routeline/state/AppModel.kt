@@ -80,7 +80,6 @@ import dev.kosuke.routeline.plan.PlanTimeMode
 import dev.kosuke.routeline.plan.PlanVia
 import dev.kosuke.routeline.support.AndroidNetworkMonitor
 import dev.kosuke.routeline.support.DataMeter
-import dev.kosuke.routeline.support.LiveStatusText
 import dev.kosuke.routeline.support.LocationController
 import dev.kosuke.routeline.support.NetworkStatusClassifier
 import dev.kosuke.routeline.support.OkHttpTransport
@@ -233,10 +232,10 @@ data class AppUiState(
     val feedTimestamp: Instant? = null,
     val lastVehicleSuccessAt: Instant? = null,
     val lastPredictionSuccessAt: Instant? = null,
-    val feedAgeSeconds: Double? = null,
+    /** When a feed newer than the one before last arrived, by the phone's clock. */
+    val feedChangedAt: Instant? = null,
     val isFeedFailing: Boolean = false,
     val feedErrorMessage: String? = null,
-    val statusPillText: String = "Connecting\u2026",
     val focus: MapFocus = MapFocus(),
     val activeSheet: ActiveSheet? = null,
     val dockedStopId: String? = null,
@@ -449,10 +448,7 @@ class AppModel(
             networkMonitor.isOnline.collect { online ->
                 val becameOnline = !wasOnline && online
                 wasOnline = online
-                _uiState.update { state ->
-                    val next = state.copy(isOnline = online)
-                    next.copy(statusPillText = computePillText(next))
-                }
+                _uiState.update { it.copy(isOnline = online) }
                 if (becameOnline && !isPausedInBackground) {
                     restartVehicleLoop()
                     restartSlowLoop()
@@ -1131,13 +1127,7 @@ class AppModel(
             while (isActive) {
                 delay(15_000L)
                 val now = adjustedNow()
-                _uiState.update { state ->
-                    val age = state.feedTimestamp?.let { ts ->
-                        safeSecondsBetween(ts, now).takeIf { it.isFinite() }?.coerceAtLeast(0.0)
-                    }
-                    val next = state.copy(now = now, feedAgeSeconds = age)
-                    next.copy(statusPillText = computePillText(next))
-                }
+                _uiState.update { it.copy(now = now) }
                 checkPoll()
             }
         }
@@ -1179,7 +1169,7 @@ class AppModel(
                     vehicles = snap.vehicles,
                     feedTimestamp = feedTs,
                     lastVehicleSuccessAt = Instant.now(),
-                    feedAgeSeconds = ageSec,
+                    feedChangedAt = if (prevFeedTs != null && feedTs.isAfter(prevFeedTs)) Instant.now() else state.feedChangedAt,
                     isFeedFailing = false,
                     feedErrorMessage = null,
                     isOnline = true,
@@ -1201,17 +1191,12 @@ class AppModel(
             val isOffline = NetworkStatusClassifier.isConnectivityError(e) || !networkMonitor.isOnline.value
             val now = Instant.now()
             _uiState.update { state ->
-                val age = state.feedTimestamp?.let { ts ->
-                    safeSecondsBetween(ts, now).takeIf { it.isFinite() }?.coerceAtLeast(0.0)
-                }
-                val next = state.copy(
+                state.copy(
                     isOnline = !isOffline,
                     isFeedFailing = !isOffline,
                     feedErrorMessage = if (isOffline) "Offline" else (e.message ?: "Feed error"),
-                    feedAgeSeconds = age,
                     now = now,
                 )
-                next.copy(statusPillText = computePillText(next))
             }
             10.0
         }
@@ -1517,24 +1502,11 @@ class AppModel(
                     nextTripsByVehicle = nextTrips,
                     offRouteVehicleIds = offRouteIds,
                     alertRoutes = alertRouteIds,
-                    feedAgeSeconds = ageSec,
                     now = now,
                 )
-                next.copy(statusPillText = computePillText(next))
+                next
             }
         }
-    }
-
-    private fun computePillText(state: AppUiState): String {
-        val lateFeed = (state.feedAgeSeconds ?: 0.0) > 75.0
-        val busCount = state.serviceStatus?.busesOnRoad ?: state.vehicles.count { it.tripId.isNotBlank() }
-        return LiveStatusText.pill(
-            ageSeconds = state.feedAgeSeconds,
-            buses = busCount,
-            offline = !state.isOnline,
-            failing = state.isFeedFailing,
-            late = lateFeed,
-        )
     }
 
     // --- Map Tap & Sheet / Focus / Dock Navigation ---

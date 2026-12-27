@@ -1,5 +1,6 @@
 package dev.kosuke.routeline.ui
 
+import dev.kosuke.routeline.support.LiveStatusText
 import java.time.format.DateTimeFormatter
 import dev.kosuke.routeline.core.ServiceOutlook
 import androidx.compose.runtime.Composable
@@ -20,37 +21,16 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/** Localized status pill copy mirroring [dev.kosuke.routeline.support.LiveStatusText.pill]. */
+/** The words of the status line, as [LiveStatusText] decides them. */
 @Composable
-internal fun localizedStatusPillText(
-    ageSeconds: Double?,
-    buses: Int,
-    offline: Boolean,
-    failing: Boolean,
-    late: Boolean,
-): String {
-    val age = ageSeconds?.takeIf { it.isFinite() && it >= 0.0 }?.roundToInt()
-    if (offline) {
-        return if (age != null && buses > 0) {
-            stringResource(R.string.status_offline_age, age)
-        } else {
-            stringResource(R.string.status_offline_timetable)
-        }
-    }
-    if (failing) {
-        return if (age != null && buses > 0) {
-            stringResource(R.string.status_feed_error_age, age)
-        } else {
-            stringResource(R.string.status_feed_unavailable)
-        }
-    }
-    if (age == null) {
-        return stringResource(R.string.status_connecting)
-    }
-    if (late) {
-        return stringResource(R.string.status_feed_delayed, age)
-    }
-    return pluralStringResource(R.plurals.status_buses_age, buses, buses, age)
+internal fun localizedStatusLine(line: LiveStatusText.Line): String = when (line) {
+    LiveStatusText.Line.Offline -> stringResource(R.string.status_offline)
+    is LiveStatusText.Line.OfflineAged -> stringResource(R.string.status_offline_age, line.seconds)
+    LiveStatusText.Line.Connecting -> stringResource(R.string.status_connecting)
+    is LiveStatusText.Line.Failing -> stringResource(R.string.status_feed_error_age, line.seconds)
+    is LiveStatusText.Line.Delayed -> stringResource(R.string.status_feed_delayed, line.seconds)
+    is LiveStatusText.Line.Live ->
+        pluralStringResource(R.plurals.status_buses_age, line.buses, line.buses, line.seconds)
 }
 
 /** Localized schedule adherence text (`On time`, `3 min late`, `2 min early`). */

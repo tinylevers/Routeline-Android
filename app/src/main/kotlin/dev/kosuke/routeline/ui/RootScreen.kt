@@ -1,5 +1,9 @@
 package dev.kosuke.routeline.ui
 
+import dev.kosuke.routeline.core.ServiceStatusBuilder
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -92,6 +96,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.kosuke.routeline.R
 import dev.kosuke.routeline.applyAppLanguage
 import dev.kosuke.routeline.core.StopBoard
+import dev.kosuke.routeline.core.VehicleSample
 import dev.kosuke.routeline.core.Arrival
 import dev.kosuke.routeline.core.Coordinate
 import dev.kosuke.routeline.core.FleetCounts
@@ -109,6 +114,7 @@ import dev.kosuke.routeline.state.AppModel
 import dev.kosuke.routeline.state.SettingsPage
 import dev.kosuke.routeline.state.AppUiState
 import dev.kosuke.routeline.state.TimetableMismatch
+import dev.kosuke.routeline.support.LiveStatusText
 import dev.kosuke.routeline.support.AppLanguage
 import dev.kosuke.routeline.support.AppearanceMode
 import dev.kosuke.routeline.support.RoutePalette
@@ -318,19 +324,11 @@ fun RootScreen(
         mutableStateOf(uiState.activeSheet is ActiveSheet.Punctuality)
     }
 
-    val activeAlertsCount = remember(uiState.alerts, uiState.now) {
-        uiState.alerts.count { it.isActive(uiState.now) }
+    // The ones the service board lists: in force, and about a route that is shown.
+    val activeAlertsCount = uiState.alerts.count { alert ->
+        alert.isActive(uiState.now) &&
+            (alert.routeIds.isEmpty() || alert.routeIds.any { it !in uiState.preferences.hiddenRoutes })
     }
-
-    val busCount = uiState.serviceStatus?.busesOnRoad ?: uiState.vehicles.count { it.tripId.isNotBlank() }
-    val isFeedLate = (uiState.feedAgeSeconds ?: 0.0) > 75.0
-    val localizedStatusText = localizedStatusPillText(
-        ageSeconds = uiState.feedAgeSeconds,
-        buses = busCount,
-        offline = !uiState.isOnline,
-        failing = uiState.isFeedFailing,
-        late = isFeedLate,
-    )
 
     val drawerState = rememberDrawerState(DrawerValue.Closed)
 
@@ -545,15 +543,10 @@ fun RootScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (!isWide) {
-                        MenuButton(
-                            onClick = { scope.launch { drawerState.open() } },
-                            alertCount = activeAlertsCount,
-                        )
+                        MenuButton(onClick = { scope.launch { drawerState.open() } })
                     }
                     LiveStatusPill(
-                        feedTimestamp = uiState.feedTimestamp,
-                        fallbackAgeSeconds = uiState.feedAgeSeconds,
-                        busCount = busCount,
+                        vehicles = uiState.vehicles,
                         isOnline = uiState.isOnline,
                         isFailing = uiState.isFeedFailing,
                         onClick = { model.setShowLiveSummary(true) },
@@ -600,6 +593,11 @@ fun RootScreen(
                 if (uiState.routeChooserCandidates.size > 1) {
                     RouteChooser(
                         routeIds = uiState.routeChooserCandidates,
+                        busCounts = uiState.routeChooserCandidates.associateWith { routeId ->
+                            uiState.schedule?.let {
+                                ServiceStatusBuilder.fleetCounts(it, uiState.vehicles, uiState.vehicleDelays, routeId)
+                            } ?: FleetCounts()
+                        },
                         overlay = uiState.overlay,
                         palette = uiState.preferences.routePalette,
                         isDark = isDark,
@@ -608,8 +606,8 @@ fun RootScreen(
                     )
                 }
 
-                if (uiState.isFeedFailing && uiState.isOnline) {
-                    FailureBanner(onRetry = model::refreshNow)
+                if (!uiState.isLoadingSchedule && uiState.schedule == null) {
+                    FailureBanner(onRetry = model::refreshTimetableNow)
                 }
             }
 
@@ -677,9 +675,10 @@ fun RootScreen(
                     dockedVehicleId = uiState.dockedVehicleId,
                     dockedVehicleRouteId = dockedTrip?.routeId ?: dockedVehicle?.routeId,
                     dockedVehicleHeadsign = dockedTrip?.headsign,
+                    dockedVehicleDelaySeconds = uiState.dockedVehicleId?.let { uiState.vehicleDelays[it] },
                     overlay = uiState.overlay,
                     palette = uiState.preferences.routePalette,
-                    isDark = isDark,
+                    timeText = timeText,
                     onReopenStop = model::reopenDockedStop,
                     onCloseStop = model::closeDockedStop,
                     onReopenBus = model::reopenDockedBus,
@@ -1195,13 +1194,18 @@ fun RootScreen(
 
     // Dialogs
     if (uiState.showLiveSummary) {
-        LiveSummaryCard(
-            statusText = localizedStatusText,
-            fleetCounts = uiState.fleetCounts,
-            isOnline = uiState.isOnline,
-            onRefreshNow = {
-                model.refreshNow()
+        LiveSummary(
+            vehicles = uiState.vehicles,
+            vehicleDelays = uiState.vehicleDelays,
+            isOffline = !uiState.isOnline,
+            isFailing = uiState.isFeedFailing,
+            lastAnswerAt = uiState.lastVehicleSuccessAt,
+            feedChangedAt = uiState.feedChangedAt,
+            estimatesPositions = uiState.preferences.estimateBusPositions,
+            onRefreshNow = model::refreshNow,
+            onServiceInfo = {
                 model.setShowLiveSummary(false)
+                model.setAppMode(AppMode.INFO)
             },
             onDismiss = { model.setShowLiveSummary(false) },
         )
@@ -1583,170 +1587,11 @@ private fun ResponsiveModalDialog(
     }
 }
 
-@Composable
-private fun StatusPill(
-    text: String,
-    isOnline: Boolean,
-    isFailing: Boolean,
-    isLate: Boolean,
-    hasFeed: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val dotColor = when {
-        !isOnline || !hasFeed -> Color(0xFF94A3B8)
-        isFailing || isLate -> Color(0xFFF59E0B)
-        else -> Color(0xFF16A34A)
-    }
-
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        tonalElevation = 6.dp,
-        shadowElevation = 4.dp,
-        modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(9.dp)
-                    .clip(CircleShape)
-                    .background(dotColor),
-            )
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun LiveSummaryCard(
-    statusText: String,
-    fleetCounts: FleetCounts,
-    isOnline: Boolean,
-    onRefreshNow: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            tonalElevation = 6.dp,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = stringResource(R.string.live_summary_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(R.string.action_close),
-                        )
-                    }
-                }
-
-                Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 12.dp),
-                )
-
-                Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                ) {
-                    FleetMetric(
-                        label = stringResource(R.string.live_summary_buses_on_road),
-                        count = fleetCounts.total,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    FleetMetric(
-                        label = stringResource(R.string.live_summary_on_time),
-                        count = fleetCounts.onTime,
-                        color = Color(0xFF16A34A),
-                    )
-                    FleetMetric(
-                        label = stringResource(R.string.live_summary_late),
-                        count = fleetCounts.late,
-                        color = Color(0xFFDC2626),
-                    )
-                    FleetMetric(
-                        label = stringResource(R.string.live_summary_early),
-                        count = fleetCounts.early,
-                        color = Color(0xFF2563EB),
-                    )
-                }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-                Text(
-                    text = if (!isOnline) {
-                        stringResource(R.string.live_summary_offline_note)
-                    } else {
-                        stringResource(R.string.live_summary_dashed_ring_note)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Button(
-                    onClick = onRefreshNow,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(text = stringResource(R.string.live_summary_refresh_now))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FleetMetric(
-    label: String,
-    count: Int,
-    color: Color,
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = color,
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RouteChooser(
     routeIds: List<String>,
+    busCounts: Map<String, FleetCounts>,
     overlay: MapOverlay?,
     palette: RoutePalette,
     isDark: Boolean,
@@ -1788,12 +1633,30 @@ private fun RouteChooser(
                 modifier = Modifier.padding(top = 6.dp),
             ) {
                 for (rId in routeIds) {
-                    RouteBadge(
-                        routeId = rId,
-                        overlay = overlay,
-                        palette = palette,
-                        modifier = Modifier.clickable { onChooseRoute(rId) },
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+                            .clickable { onChooseRoute(rId) }
+                            .heightIn(min = 40.dp)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    ) {
+                        RouteBadge(routeId = rId, overlay = overlay, palette = palette)
+                        val counts = busCounts[rId] ?: FleetCounts()
+                        if (counts.total > 0) {
+                            FleetCountsView(counts)
+                        } else {
+                            val none = stringResource(R.string.route_chooser_no_buses)
+                            Text(
+                                "0",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.clearAndSetSemantics { contentDescription = none },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1824,7 +1687,7 @@ private fun FailureBanner(
                 modifier = Modifier.size(16.dp),
             )
             Text(
-                text = stringResource(R.string.feed_error_banner),
+                text = stringResource(R.string.timetable_load_failed),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.weight(1f, fill = false),
@@ -1839,47 +1702,46 @@ private fun FailureBanner(
     }
 }
 
+/** One line that says how current the buses on the map are. Tapping it opens the details of the live feed. */
 @Composable
 private fun LiveStatusPill(
-    feedTimestamp: Instant?,
-    fallbackAgeSeconds: Double?,
-    busCount: Int,
+    vehicles: List<VehicleSample>,
     isOnline: Boolean,
     isFailing: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var tick by remember(feedTimestamp) { mutableLongStateOf(0L) }
-    LaunchedEffect(feedTimestamp) {
-        if (feedTimestamp != null) {
-            while (isActive) {
-                delay(1_000L)
-                tick++
-            }
+    val age = LiveStatusText.positionAge(vehicles, rememberEverySecond())
+    val line = LiveStatusText.line(age, vehicles.size, offline = !isOnline, failing = isFailing)
+    val color = when {
+        age == null && isOnline -> Color(0xFF94A3B8)
+        !isOnline || isFailing || (age ?: 0.0) > LiveStatusText.LATE_SECONDS -> Color(0xFFF59E0B)
+        else -> Color(0xFF16A34A)
+    }
+    val hint = stringResource(R.string.status_hint)
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        tonalElevation = 6.dp,
+        shadowElevation = 4.dp,
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClickLabel = hint, onClick = onClick),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+        ) {
+            Box(modifier = Modifier.size(9.dp).clip(CircleShape).background(color))
+            Text(
+                text = localizedStatusLine(line),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
-    val ageSeconds = remember(feedTimestamp, fallbackAgeSeconds, tick) {
-        feedTimestamp?.let { ts ->
-            safeSecondsBetween(ts, Instant.now()).takeIf { it.isFinite() }?.coerceAtLeast(0.0)
-        } ?: fallbackAgeSeconds
-    }
-    val isLate = (ageSeconds ?: 0.0) > 75.0
-    val text = localizedStatusPillText(
-        ageSeconds = ageSeconds,
-        buses = busCount,
-        offline = !isOnline,
-        failing = isFailing,
-        late = isLate,
-    )
-    StatusPill(
-        text = text,
-        isOnline = isOnline,
-        isFailing = isFailing,
-        isLate = isLate,
-        hasFeed = feedTimestamp != null,
-        onClick = onClick,
-        modifier = modifier,
-    )
 }
 
 @Composable

@@ -1,40 +1,46 @@
 package dev.kosuke.routeline.support
 
+import dev.kosuke.routeline.core.VehicleSample
+import java.time.Instant
 import kotlin.math.roundToInt
 
 /**
- * Builds the top-left status pill text, ensuring device offline state is never confused with
- * transit feed lag or server errors.
+ * What the status line over the map says. It must say "Offline" whenever the phone has no connection, and not read like a
+ * feed that is merely late.
  */
 object LiveStatusText {
-    fun pill(
-        ageSeconds: Double?,
-        buses: Int,
-        offline: Boolean,
-        failing: Boolean,
-        late: Boolean,
-    ): String {
-        val age = ageSeconds?.takeIf { it.isFinite() && it >= 0.0 }?.roundToInt()
-        if (offline) {
-            return if (age != null && buses > 0) {
-                "Offline \u00B7 last update ${age}s ago"
-            } else {
-                "Offline \u00B7 timetable only"
-            }
+    /** Positions older than this are called delayed. */
+    const val LATE_SECONDS = 90.0
+
+    sealed interface Line {
+        data object Offline : Line
+        data class OfflineAged(val seconds: Int) : Line
+        data object Connecting : Line
+        data class Failing(val seconds: Int) : Line
+        data class Delayed(val seconds: Int) : Line
+        data class Live(val buses: Int, val seconds: Int) : Line
+    }
+
+    /**
+     * [ageSeconds] is how old the positions on screen are (null before the first bus has been seen), [offline] that the
+     * phone has no connection and [failing] that the last request failed for another reason.
+     */
+    fun line(ageSeconds: Double?, buses: Int, offline: Boolean, failing: Boolean): Line {
+        val seconds = ageSeconds?.takeIf { it.isFinite() && it >= 0.0 }?.roundToInt()
+        return when {
+            offline -> seconds?.let { Line.OfflineAged(it) } ?: Line.Offline
+            seconds == null -> Line.Connecting
+            failing -> Line.Failing(seconds)
+            (ageSeconds ?: 0.0) > LATE_SECONDS -> Line.Delayed(seconds)
+            else -> Line.Live(buses, seconds)
         }
-        if (failing) {
-            return if (age != null && buses > 0) {
-                "Feed error \u00B7 ${age}s old"
-            } else {
-                "Feed unavailable \u00B7 timetable only"
-            }
-        }
-        if (age == null) {
-            return "Connecting\u2026"
-        }
-        if (late) {
-            return "Feed delayed \u00B7 ${age}s ago"
-        }
-        return "$buses buses \u00B7 ${age}s ago"
+    }
+
+    /** The age of the middle report, so that one bus that stopped reporting does not age them all. */
+    fun positionAge(vehicles: List<VehicleSample>, now: Instant): Double? {
+        val ages = vehicles.mapNotNull { vehicle ->
+            vehicle.timestamp?.let { (now.toEpochMilli() - it.toEpochMilli()) / 1000.0 }
+        }.sorted()
+        return if (ages.isEmpty()) null else ages[ages.size / 2].coerceAtLeast(0.0)
     }
 }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="app_name">Routeline</string>
-  <string name="app_tagline">Live Madison bus map &amp; trip planner</string>
+  <string name="app_tagline">Madison Metro Transit</string>
 
   <!-- Navigation & Adaptive Layout -->
   <string name="nav_menu">Open navigation menu</string>
@@ -11,7 +11,7 @@
   <string name="nav_routes">Routes</string>
   <string name="nav_find_stop">Find a stop</string>
   <string name="nav_settings">Settings</string>
-  <string name="nav_footer_credit">City of Madison Metro Transit &amp; OpenStreetMap contributors</string>
+  <string name="nav_footer_credit">Data provided under license granted by City of Madison, WI, Metro Transit. Map © OpenStreetMap contributors.</string>
   <string name="wide_put_away">Put away</string>
   <string name="a11y_selected">Selected</string>
 
@@ -23,7 +23,7 @@
   <string name="action_expand">Expand sheet</string>
   <string name="action_collapse">Collapse sheet</string>
   <string name="action_close">Close</string>
-  <string name="action_retry">Retry</string>
+  <string name="action_retry">Try again</string>
   <string name="action_back">Back</string>
   <string name="action_back_to_stop">Back to stop</string>
   <string name="action_cancel">Cancel</string>
@@ -42,14 +42,12 @@
 
   <!-- Live Summary & Status -->
   <string name="status_connecting">Connecting\u2026</string>
-  <string name="status_offline_age">Offline \u00B7 last update %1$ds ago</string>
-  <string name="status_offline_timetable">Offline \u00B7 timetable only</string>
-  <string name="status_feed_error_age">Feed error \u00B7 %1$ds old</string>
-  <string name="status_feed_unavailable">Feed unavailable \u00B7 timetable only</string>
-  <string name="status_feed_delayed">Feed delayed \u00B7 %1$ds ago</string>
+  <string name="status_offline_age">Offline \u00B7 positions %1$d s old</string>
+  <string name="status_feed_error_age">City feed not answering \u00B7 positions %1$d s old</string>
+  <string name="status_feed_delayed">Delayed \u00B7 positions %1$d s old</string>
   <plurals name="status_buses_age">
-    <item quantity="one">%1$d bus \u00B7 %2$ds ago</item>
-    <item quantity="other">%1$d buses \u00B7 %2$ds ago</item>
+    <item quantity="one">Live \u00B7 %1$d bus \u00B7 positions %2$d s old</item>
+    <item quantity="other">Live \u00B7 %1$d buses \u00B7 positions %2$d s old</item>
   </plurals>
   <string name="delay_on_time">On time</string>
   <string name="delay_min_late">%1$d min late</string>
@@ -67,17 +65,14 @@
   <string name="bus_age_seconds_ago">position %1$d s old</string>
   <string name="service_alert_fallback">Service alert</string>
   <string name="direction_fallback">Direction %1$d</string>
-  <string name="live_summary_title">Live Fleet Summary</string>
-  <string name="live_summary_buses_on_road">Buses on road</string>
   <string name="live_summary_on_time">On time</string>
-  <string name="live_summary_late">Late (&gt;5m)</string>
-  <string name="live_summary_early">Early (&gt;2m)</string>
-  <string name="live_summary_dashed_ring_note">Dashed ring around a bus marker indicates its position is estimated along the route between GPS reports.</string>
-  <string name="live_summary_offline_note">Device is offline. Showing offline map and scheduled timetable departures.</string>
+  <string name="live_summary_late">Late</string>
+  <string name="live_summary_early">Early</string>
+  <string name="live_summary_dashed_ring_note">A dashed ring: the bus is drawn where it probably is now, moved ahead of its last report.</string>
+  <string name="live_summary_offline_note">You are offline. The map shows the last positions received; the app keeps trying and updates as soon as the connection is back.</string>
   <string name="live_summary_refresh_now">Refresh now</string>
   <string name="focus_detour_dashed_note">Dashed line: the route has an alert. The city does not publish which streets a detour uses; see the details link.</string>
   <string name="route_chooser_title">Choose a route</string>
-  <string name="feed_error_banner">City transit feed temporarily unavailable</string>
 
   <!-- Stop Sheet & Timetable -->
   <string name="stop_code_format">Stop %1$s</string>
@@ -643,4 +638,18 @@
   <string name="focus_first_stop">First stop</string>
   <string name="focus_last_stop">Last stop</string>
   <string name="focus_choose">Choose a direction or destination</string>
+  <string name="status_offline">Offline</string>
+  <string name="status_hint">Shows details of the live buses</string>
+  <string name="live_summary_idle">%1$d not on a trip (out of service or waiting)</string>
+  <string name="live_summary_no_answer">The app has had no answer from the city for %1$d s. It keeps trying.</string>
+  <string name="live_summary_feed_behind">The city\'s feed is running behind. Its last update came %1$d s ago, and the positions in it were already %2$d s old. Refreshing cannot make the city publish sooner; the app keeps asking and shows new positions as soon as they appear.</string>
+  <string name="live_summary_age">Positions are %1$d s old. Each bus reports about every 30 seconds (usually 25 to 35, sometimes up to a minute), and the city\'s feed is rebuilt about as often.</string>
+  <string name="timetable_load_failed">The timetable could not be loaded</string>
+  <string name="nav_map_detail">Routes, stops and live buses</string>
+  <string name="nav_service_info_detail">Delays, detours and cancellations</string>
+  <string name="nav_plan_trip_detail">Routes with transfers</string>
+  <string name="dock_show_journey">Show journey steps</string>
+  <string name="dock_show_again">Shows the details again</string>
+  <string name="route_chooser_no_buses">0 buses now</string>
+  <string name="bus_not_on_trip">Not on a trip</string>
 </resources>

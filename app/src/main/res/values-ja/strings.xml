@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="app_name">Routeline</string>
-  <string name="app_tagline">マディソン市バス リアルタイムマップ＆乗換案内</string>
+  <string name="app_tagline">Madison Metro Transit</string>
 
   <!-- Navigation & Adaptive Layout -->
   <string name="nav_menu">ナビゲーションメニューを開く</string>
@@ -11,7 +11,7 @@
   <string name="nav_routes">路線</string>
   <string name="nav_find_stop">バス停を探す</string>
   <string name="nav_settings">設定</string>
-  <string name="nav_footer_credit">マディソン市 Metro Transit &amp; OpenStreetMap contributors</string>
+  <string name="nav_footer_credit">Data provided under license granted by City of Madison, WI, Metro Transit. 地図 © OpenStreetMap contributors.</string>
   <string name="wide_put_away">閉じる</string>
   <string name="a11y_selected">選択中</string>
 
@@ -23,7 +23,7 @@
   <string name="action_expand">シートを拡大</string>
   <string name="action_collapse">シートを縮小</string>
   <string name="action_close">閉じる</string>
-  <string name="action_retry">再試行</string>
+  <string name="action_retry">もう一度試す</string>
   <string name="action_back">戻る</string>
   <string name="action_back_to_stop">停留所に戻る</string>
   <string name="action_cancel">キャンセル</string>
@@ -41,14 +41,12 @@
   <string name="dropped_pin_from_here">ここからの経路</string>
 
   <!-- Live Summary & Status -->
-  <string name="status_connecting">接続中…</string>
-  <string name="status_offline_age">オフライン \u00B7 %1$d秒前に更新</string>
-  <string name="status_offline_timetable">オフライン \u00B7 時刻表のみ</string>
-  <string name="status_feed_error_age">配信エラー \u00B7 %1$d秒前</string>
-  <string name="status_feed_unavailable">配信取得不可 \u00B7 時刻表のみ</string>
-  <string name="status_feed_delayed">配信遅延 \u00B7 %1$d秒前</string>
+  <string name="status_connecting">接続中\u2026</string>
+  <string name="status_offline_age">オフライン \u00B7 位置は%1$d秒前</string>
+  <string name="status_feed_error_age">市のデータが応答なし \u00B7 位置は%1$d秒前</string>
+  <string name="status_feed_delayed">更新遅延 \u00B7 位置は%1$d秒前</string>
   <plurals name="status_buses_age">
-    <item quantity="other">運行中 %1$d台 \u00B7 %2$d秒前</item>
+    <item quantity="other">ライブ \u00B7 %1$d台 \u00B7 位置は約%2$d秒前</item>
   </plurals>
   <string name="delay_on_time">定時</string>
   <string name="delay_min_late">%1$d分遅れ</string>
@@ -66,17 +64,14 @@
   <string name="bus_age_seconds_ago">位置は%1$d秒前</string>
   <string name="service_alert_fallback">運行情報</string>
   <string name="direction_fallback">方向 %1$d</string>
-  <string name="live_summary_title">運行状況サマリー</string>
-  <string name="live_summary_buses_on_road">運行中のバス</string>
   <string name="live_summary_on_time">定刻</string>
-  <string name="live_summary_late">遅延 (&gt;5分)</string>
-  <string name="live_summary_early">早発 (&gt;2分)</string>
-  <string name="live_summary_dashed_ring_note">バスアイコン周囲の破線リングは，GPS更新間のルート上に沿った推定位置を示します．</string>
-  <string name="live_summary_offline_note">オフラインです．オフライン地図と時刻表の予定時刻を表示しています．</string>
+  <string name="live_summary_late">遅れ</string>
+  <string name="live_summary_early">早め</string>
+  <string name="live_summary_dashed_ring_note">点線の外枠：最後の報告より先に進めて，いまいそうな位置に描いているバスです．</string>
+  <string name="live_summary_offline_note">オフラインです．地図には最後に受信した位置が表示されています．接続が戻りしだい，自動で更新します．</string>
   <string name="live_summary_refresh_now">今すぐ更新</string>
   <string name="focus_detour_dashed_note">破線は，その路線に警報が出ていることを表します．迂回がどの道を通るかは市が公開していないため，地図では示せません（詳細リンクをご覧ください）．</string>
   <string name="route_chooser_title">路線を選択</string>
-  <string name="feed_error_banner">リアルタイム配信サーバーに一時的に接続できません</string>
 
   <!-- Stop Sheet & Timetable -->
   <string name="stop_code_format">バス停 %1$s</string>
@@ -631,4 +626,18 @@
   <string name="focus_first_stop">始発</string>
   <string name="focus_last_stop">終点</string>
   <string name="focus_choose">方向や行き先を選びます</string>
+  <string name="status_offline">オフライン</string>
+  <string name="status_hint">運行中のバスの詳細を表示します</string>
+  <string name="live_summary_idle">%1$d台は運行外または発車待ち</string>
+  <string name="live_summary_no_answer">アプリは%1$d秒間，市から応答を受け取っていません．再試行を続けています．</string>
+  <string name="live_summary_feed_behind">市のフィードが遅れています．最後の更新は%1$d秒前に届きましたが，その中の位置はすでに%2$d秒前のものでした．更新ボタンを押しても市の公開は早まりません．アプリは問い合わせを続け，新しい位置が出たらすぐに表示します．</string>
+  <string name="live_summary_age">位置は%1$d秒前のものです．各バスは約30秒ごと（ふつうは25〜35秒，長いときは1分ほど）に報告し，市のフィードもそれくらいの間隔で作り直されます．</string>
+  <string name="timetable_load_failed">時刻表を読み込めませんでした</string>
+  <string name="nav_map_detail">路線・バス停・ライブのバス</string>
+  <string name="nav_service_info_detail">遅れ・迂回・運休</string>
+  <string name="nav_plan_trip_detail">乗換を含む経路検索</string>
+  <string name="dock_show_journey">経路の詳細を表示</string>
+  <string name="dock_show_again">詳細をもう一度表示します</string>
+  <string name="route_chooser_no_buses">現在0台</string>
+  <string name="bus_not_on_trip">運行外のバス</string>
 </resources>

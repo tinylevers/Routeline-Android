@@ -2,6 +2,8 @@ package dev.kosuke.routeline.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.AltRoute
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -25,6 +28,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,7 +42,9 @@ import dev.kosuke.routeline.map.MapOverlayData
 import dev.kosuke.routeline.state.DockedJourney
 import dev.kosuke.routeline.support.RouteColors
 import dev.kosuke.routeline.support.RoutePalette
+import dev.kosuke.routeline.support.TimeText
 import dev.kosuke.routeline.support.prettyHeadsign
+import kotlin.math.roundToInt
 
 /**
  * A route's short name on its colour. The quiet palette greys the lines on the map, but badges keep the agency colour so
@@ -80,7 +88,9 @@ fun RouteBadge(
 }
 
 /**
- * Stacked bottom-right dock chips for minimized Bus and Stop detail sheets.
+ * What the rider put away, waiting at the bottom right of the map: the bus, the stop and the journey they were looking at.
+ * A tap (or a swipe up) brings its sheet back and the cross lets go of it. They are stacked, so even all three leave the
+ * map free.
  */
 @Composable
 fun Dock(
@@ -88,17 +98,18 @@ fun Dock(
     dockedVehicleId: String?,
     dockedVehicleRouteId: String?,
     dockedVehicleHeadsign: String?,
+    dockedVehicleDelaySeconds: Double?,
     overlay: MapOverlay?,
     palette: RoutePalette,
-    isDark: Boolean,
+    timeText: TimeText,
     onReopenStop: () -> Unit,
     onCloseStop: () -> Unit,
     onReopenBus: () -> Unit,
     onCloseBus: () -> Unit,
     modifier: Modifier = Modifier,
     dockedJourney: DockedJourney? = null,
-    onReopenJourney: (() -> Unit)? = null,
-    onCloseJourney: (() -> Unit)? = null,
+    onReopenJourney: () -> Unit = {},
+    onCloseJourney: () -> Unit = {},
 ) {
     if (dockedStop == null && dockedVehicleId == null && dockedJourney == null) return
 
@@ -107,197 +118,125 @@ fun Dock(
         horizontalAlignment = Alignment.End,
         modifier = modifier,
     ) {
-        if (dockedJourney != null && onReopenJourney != null && onCloseJourney != null) {
-            JourneyChip(
-                docked = dockedJourney,
-                overlay = overlay,
-                palette = palette,
-                isDark = isDark,
-                onClick = onReopenJourney,
-                onClose = onCloseJourney,
-            )
-        }
         if (dockedVehicleId != null) {
-            BusChip(
-                vehicleId = dockedVehicleId,
-                routeId = dockedVehicleRouteId,
-                headsign = dockedVehicleHeadsign,
-                overlay = overlay,
-                palette = palette,
-                isDark = isDark,
-                onClick = onReopenBus,
-                onClose = onCloseBus,
+            val details = listOfNotNull(
+                stringResource(R.string.dock_bus_number, dockedVehicleId),
+                localizedDelay(dockedVehicleDelaySeconds?.roundToInt()),
             )
+            DockChip(
+                title = dockedVehicleHeadsign?.takeIf { it.isNotBlank() }?.prettyHeadsign()
+                    ?: stringResource(R.string.bus_not_on_trip),
+                subtitle = details.joinToString(" \u00B7 "),
+                closeLabel = stringResource(R.string.dock_close_bus),
+                onOpen = onReopenBus,
+                onClose = onCloseBus,
+            ) {
+                if (dockedVehicleRouteId.isNullOrBlank()) {
+                    DockIcon(Icons.Default.DirectionsBus, MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    RouteBadge(routeId = dockedVehicleRouteId, overlay = overlay, palette = palette, compact = true)
+                }
+            }
         }
         if (dockedStop != null) {
-            StopChip(
-                stop = dockedStop,
-                onClick = onReopenStop,
+            val details = listOfNotNull(
+                localizedBound(dockedStop.facing),
+                dockedStop.code.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.stop_code_format, it) },
+            )
+            DockChip(
+                title = dockedStop.name,
+                subtitle = details.joinToString(" \u00B7 "),
+                closeLabel = stringResource(R.string.dock_close_stop),
+                onOpen = onReopenStop,
                 onClose = onCloseStop,
-            )
+            ) { DockIcon(Icons.Default.Place, MaterialTheme.colorScheme.primary) }
+        }
+        if (dockedJourney != null) {
+            val journey = dockedJourney.journey
+            DockChip(
+                title = "${timeText.clock(journey.departure)} \u2192 ${timeText.clock(journey.arrival)}",
+                subtitle = stringResource(R.string.dock_show_journey),
+                closeLabel = stringResource(R.string.dock_close_journey),
+                onOpen = onReopenJourney,
+                onClose = onCloseJourney,
+            ) { DockIcon(Icons.AutoMirrored.Filled.AltRoute, MaterialTheme.colorScheme.primary) }
         }
     }
 }
 
 @Composable
-fun BusChip(
-    vehicleId: String,
-    routeId: String?,
-    headsign: String?,
-    overlay: MapOverlay?,
-    palette: RoutePalette,
-    isDark: Boolean,
-    onClick: () -> Unit,
+private fun DockIcon(icon: ImageVector, tint: Color) {
+    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+}
+
+/** One item of the dock: what it is (an icon or badge), a title and a line under it. */
+@Composable
+private fun DockChip(
+    title: String,
+    subtitle: String,
+    closeLabel: String,
+    onOpen: () -> Unit,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier,
+    icon: @Composable () -> Unit,
 ) {
+    val hint = stringResource(R.string.dock_show_again)
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(16.dp),
         tonalElevation = 6.dp,
         shadowElevation = 4.dp,
-        modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(onClick = onClick),
+        modifier = Modifier
+            .widthIn(max = 290.dp)
+            // Swiping a chip up brings its sheet back, like pulling up a sheet.
+            .pointerInput(onOpen) {
+                var dragged = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { dragged = 0f },
+                    onDragEnd = { if (dragged < -30.dp.toPx()) onOpen() },
+                ) { _, amount -> dragged += amount }
+            },
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-        ) {
-            if (!routeId.isNullOrBlank()) {
-                RouteBadge(
-                    routeId = routeId,
-                    overlay = overlay,
-                    palette = palette,
-                )
-            } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .clickable(onClickLabel = hint, onClick = onOpen)
+                    .semantics(mergeDescendants = true) {}
+                    .padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+            ) {
+                icon()
+                Column(modifier = Modifier.weight(1f, fill = false)) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (subtitle.isNotEmpty()) {
+                        Text(
+                            subtitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
                 Icon(
-                    imageVector = Icons.Default.DirectionsBus,
+                    Icons.Default.ExpandLess,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            Text(
-                text = headsign?.takeIf { it.isNotBlank() }?.prettyHeadsign() ?: stringResource(R.string.dock_bus_number, vehicleId),
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            IconButton(
-                onClick = onClose,
-                modifier = Modifier.size(28.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = stringResource(R.string.dock_close_bus),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp),
                 )
             }
-        }
-    }
-}
-
-@Composable
-fun StopChip(
-    stop: MapOverlayData.StopInfo,
-    onClick: () -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        tonalElevation = 6.dp,
-        shadowElevation = 4.dp,
-        modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(onClick = onClick),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Default.Place,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                text = stop.name,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            IconButton(
-                onClick = onClose,
-                modifier = Modifier.size(28.dp),
-            ) {
+            IconButton(onClick = onClose) {
                 Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = stringResource(R.string.dock_close_stop),
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun JourneyChip(
-    docked: DockedJourney,
-    overlay: MapOverlay?,
-    palette: RoutePalette,
-    isDark: Boolean,
-    onClick: () -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val firstRouteId = docked.journey.rides.firstOrNull()?.routeId
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        tonalElevation = 6.dp,
-        shadowElevation = 4.dp,
-        modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(onClick = onClick),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-        ) {
-            if (firstRouteId != null) {
-                RouteBadge(
-                    routeId = firstRouteId,
-                    overlay = overlay,
-                    palette = palette,
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.AltRoute,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            Text(
-                text = "${docked.fromLabel} \u2192 ${docked.toLabel}",
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            IconButton(
-                onClick = onClose,
-                modifier = Modifier.size(28.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = stringResource(R.string.dock_close_journey),
-                    modifier = Modifier.size(16.dp),
+                    Icons.Default.Close,
+                    contentDescription = closeLabel,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
