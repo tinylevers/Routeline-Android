@@ -218,7 +218,7 @@
   <string name="plan_depart_at">時刻を指定</string>
   <string name="plan_arrive_by">到着時刻</string>
   <string name="plan_pick_time">時刻を選択</string>
-  <string name="plan_options">検索条件</string>
+  <string name="plan_options">経路のオプション</string>
   <string name="plan_save_trip">経路を保存</string>
   <string name="plan_unsave_trip">保存した経路を削除</string>
   <string name="plan_saved_trips">保存した経路</string>
@@ -299,9 +299,9 @@
   <string name="settings_theme_system">システム</string>
   <string name="settings_theme_light">ライト</string>
   <string name="settings_theme_dark">ダーク</string>
-  <string name="settings_palette">路線カラー</string>
-  <string name="settings_palette_agency">公式色</string>
-  <string name="settings_palette_distinct">識別色</string>
+  <string name="settings_palette">路線の色</string>
+  <string name="settings_palette_agency">Metro Transit</string>
+  <string name="settings_palette_distinct">高コントラスト</string>
   <string name="settings_palette_quiet">控えめ</string>
   <string name="settings_line_width">路線の太さ</string>
   <string name="settings_marker_size">バスマーカーの大きさ</string>
@@ -311,43 +311,43 @@
   <string name="settings_show_route_on_bus">バスに路線名を表示</string>
 
   <string name="settings_sec_map">地図</string>
-  <string name="settings_focus_style">フォーカス時の他の路線</string>
+  <string name="settings_focus_style">路線を選んだときの他の路線</string>
   <string name="settings_focus_hide">隠す</string>
   <string name="settings_focus_dim">薄く表示</string>
-  <string name="settings_focus_fade">薄くする不透明度</string>
+  <string name="settings_focus_fade">薄く表示する路線の濃さ</string>
   <string name="settings_bus_stops">バス停</string>
-  <string name="settings_stops_zoomed">拡大時のみ</string>
+  <string name="settings_stops_zoomed">ズームしたときのみ</string>
   <string name="settings_stops_always">常に表示</string>
   <string name="settings_stops_hidden">非表示</string>
   <string name="settings_show_stop_names">バス停名を表示</string>
   <string name="settings_remember_map_pos">地図の位置を記憶</string>
 
   <string name="settings_sec_live">ライブのバス</string>
-  <string name="settings_refresh_rate">バス位置の更新間隔</string>
+  <string name="settings_refresh_rate">更新</string>
   <string name="settings_refresh_auto">自動</string>
-  <string name="settings_refresh_30s">30秒</string>
-  <string name="settings_refresh_60s">60秒</string>
-  <string name="settings_estimate_positions">バス位置を推定補間</string>
+  <string name="settings_refresh_30s">30秒ごと</string>
+  <string name="settings_refresh_60s">1分ごと</string>
+  <string name="settings_estimate_positions">報告の間は位置を推定</string>
   <string name="settings_smooth_movement">バスを滑らかに動かす</string>
-  <string name="settings_pause_background">バックグラウンドで更新を一時停止</string>
+  <string name="settings_pause_background">バックグラウンドで一時停止</string>
 
   <string name="settings_sec_times">時刻</string>
-  <string name="settings_clock">時刻表記</string>
+  <string name="settings_clock">時計表示</string>
   <string name="settings_clock_system">システム</string>
-  <string name="settings_clock_12">12時間</string>
-  <string name="settings_clock_24">24時間</string>
-  <string name="settings_arrivals">到着時刻の表示</string>
+  <string name="settings_clock_12">12時間制</string>
+  <string name="settings_clock_24">24時間制</string>
+  <string name="settings_arrivals">到着の表示</string>
   <string name="settings_arrivals_minutes">分</string>
   <string name="settings_arrivals_clock">時刻</string>
-  <string name="settings_delay_detail">遅延・定時性の詳細</string>
+  <string name="settings_delay_detail">遅れ・早さの表示</string>
   <string name="settings_delay_off">オフ</string>
   <string name="settings_delay_minutes">分数</string>
-  <string name="settings_delay_timetable">定刻併記</string>
+  <string name="settings_delay_timetable">時刻表の時刻つき</string>
 
   <string name="settings_sec_behavior">動作</string>
   <string name="settings_haptics">触覚フィードバック</string>
   <string name="settings_language">言語</string>
-  <string name="settings_lang_system">システム</string>
+  <string name="settings_lang_system">システムの既定</string>
   <string name="settings_lang_en">English</string>
   <string name="settings_lang_ja">日本語</string>
 
@@ -363,11 +363,11 @@
   <string name="settings_walk_slow">ゆっくり</string>
   <string name="settings_walk_normal">普通</string>
   <string name="settings_walk_fast">速い</string>
-  <string name="settings_max_walk">最大徒歩距離</string>
-  <string name="settings_max_transfers">最大乗換回数</string>
-  <string name="settings_transfer_buffer">乗換の余裕時間</string>
-  <string name="settings_accessible_only">車いす対応便のみ</string>
-  <string name="settings_reminder_lead">出発リマインダー時刻</string>
+  <string name="settings_max_walk">バス停までの最大徒歩距離</string>
+  <string name="settings_max_transfers">乗換の上限</string>
+  <string name="settings_transfer_buffer">乗換に見込む時間</string>
+  <string name="settings_accessible_only">車いす対応のみ</string>
+  <string name="settings_reminder_lead">出発前に通知</string>
   <string name="settings_saved_places">保存した場所</string>
 
   <string name="settings_sec_timetable">時刻表</string>
@@ -376,8 +376,8 @@
   <string name="settings_sec_about">このアプリについて</string>
   <string name="settings_version">バージョン</string>
   <string name="settings_reset">設定をリセット</string>
-  <string name="settings_reset_confirm_title">設定をリセットしますか？</string>
-  <string name="settings_reset_confirm_body">お気に入りの停留所・路線，保存した場所・経路，登録路線は保持したまま，表示・地図・通信・乗換案内設定を初期値に戻します．</string>
+  <string name="settings_reset_confirm_title">すべての設定をリセットしますか？</string>
+  <string name="settings_reset_confirm_body">お気に入りと最近のバス停は残ります．</string>
 
   <!-- Credits & Licences -->
   <string name="licenses_data_credits">データ＆地図クレジット</string>
@@ -389,7 +389,7 @@
   <string name="licenses_gpl_warranty">Routeline は GNU General Public License v3.0 に基づき無保証で配布されるフリーソフトウェアです．</string>
 
   <!-- Data & Polling Settings -->
-  <string name="data_settings_title">モバイルデータ・更新設定</string>
+  <string name="data_settings_title">モバイルデータの設定</string>
   <string name="data_positions_always_live">バス位置: 常にリアルタイム</string>
   <string name="data_positions_always_live_desc">バスの位置情報はデータ節約設定に関わらず常にリアルタイムで更新されます．</string>
   <string name="data_save_mobile_data">モバイルデータを節約</string>
@@ -464,7 +464,7 @@
   <string name="timetables_result_staged">新しい時刻表を保存しました．開始日に自動で切り替わります．</string>
   <string name="timetables_result_up_to_date">時刻表は最新です．</string>
   <string name="timetables_result_unreadable">この時刻表は開けなかったため，今の時刻表を使い続けます．</string>
-  <string name="timetables_result_failed">現在，時刻表を確認できませんでした．</string>
+  <string name="timetables_result_failed">サーバーに接続できませんでした．</string>
   <string name="timetables_stored_count">%1$d 件保存済み</string>
   <string name="timetables_not_in_active">今の時刻表にないもの</string>
   <string name="timetables_missing_favorites">見つからないお気に入り停留所: %1$d 件</string>
@@ -539,4 +539,39 @@
   <string name="notifications_off_title">通知がオフです</string>
   <string name="notifications_off_body">通知を受け取るには，端末の設定で Routeline の通知を許可してください．</string>
   <string name="notifications_off_warning">通知がオフのため，お知らせは届きません．</string>
+  <string name="settings_map_data">地図データ</string>
+  <string name="settings_map_data_value">Madison周辺・この端末内</string>
+  <string name="settings_fainter">より薄く</string>
+  <string name="settings_clearer">より濃く</string>
+  <string name="settings_system_page">言語と位置情報</string>
+  <string name="settings_notify_buses">自分の便の通知</string>
+  <string name="settings_notification_settings">通知の設定</string>
+  <string name="settings_trip_options">経路のオプション</string>
+  <string name="settings_sec_favorites">お気に入り</string>
+  <string name="settings_favorite_stops">お気に入りのバス停</string>
+  <string name="settings_favorite_routes">お気に入りの路線</string>
+  <string name="settings_sec_data">データ</string>
+  <string name="settings_timetable_version">時刻表</string>
+  <string name="settings_valid_until">有効期限</string>
+  <string name="settings_refresh_timetable">時刻表を今すぐ更新</string>
+  <string name="settings_data_credit">時刻表とライブ位置: Data provided under license granted by City of Madison, WI, Metro Transit. 地図: © OpenStreetMap contributors, Protomaps.</string>
+  <string name="options_walking">徒歩</string>
+  <string name="options_transfers">乗換</string>
+  <string name="options_reminders">通知</string>
+  <string name="options_direct_only">直通のみ</string>
+  <string name="favorites_empty">バス停の星印をタップすると，ここに追加されます．</string>
+  <string name="places_empty">経路検索の場所や検索結果を長押しすると，自宅・職場・お気に入りの場所として保存できます．</string>
+  <string name="places_bus_stop">バス停</string>
+  <string name="places_no_saved_trips">「経路を検索」の横の星をタップすると，経路を保存できます．</string>
+  <string name="places_clear_recent">最近の経路を消去</string>
+  <string name="places_name">名前</string>
+  <string name="places_kind">種類</string>
+  <string name="places_change_location">場所を変更</string>
+  <string name="places_a_point">地図上の地点</string>
+  <string name="places_a_stop">バス停</string>
+  <string name="places_delete">この場所を削除</string>
+  <string name="places_location_title">場所</string>
+  <string name="action_move_up">上へ</string>
+  <string name="action_move_down">下へ</string>
+  <string name="action_more_for">%1$sの操作</string>
 </resources>

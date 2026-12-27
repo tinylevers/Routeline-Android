@@ -105,6 +105,7 @@ import dev.kosuke.routeline.map.MapState
 import dev.kosuke.routeline.plan.PlaceChoice
 import dev.kosuke.routeline.state.ActiveSheet
 import dev.kosuke.routeline.state.AppModel
+import dev.kosuke.routeline.state.SettingsPage
 import dev.kosuke.routeline.state.AppUiState
 import dev.kosuke.routeline.state.TimetableMismatch
 import dev.kosuke.routeline.support.AppLanguage
@@ -352,6 +353,7 @@ fun RootScreen(
             uiState.showMyBuses -> model.setShowMyBuses(false)
             uiState.showTimetables -> model.setShowTimetables(false)
             uiState.showLicenses -> model.setShowLicenses(false)
+            uiState.settingsPage != null -> model.setSettingsPage(null)
             uiState.showSettings -> model.setShowSettings(false)
             uiState.showRoutesSheet -> model.setShowRoutesSheet(false)
             uiState.showSearchSheet -> model.setShowSearchSheet(false)
@@ -970,6 +972,15 @@ fun RootScreen(
     }
 
     if (uiState.showSettings) {
+        val savedData = SavedDataActions(
+            moveFavoriteStop = model.preferencesStore::moveFavoriteStop,
+            removeFavoriteStop = model.preferencesStore::toggleFavorite,
+            updatePlace = model.preferencesStore::updatePlace,
+            removePlace = model.preferencesStore::removePlace,
+            moveSavedTrip = model.preferencesStore::moveSavedTrip,
+            removeSavedTrip = model.preferencesStore::removeSavedTrip,
+            clearRecentTrips = model.preferencesStore::clearRecentTrips,
+        )
         ResponsiveModalDialog(
             onDismiss = {
                 when {
@@ -977,6 +988,7 @@ fun RootScreen(
                     uiState.showTimetables -> model.setShowTimetables(false)
                     uiState.showLicenses -> model.setShowLicenses(false)
                     uiState.showDataSettings -> model.setShowDataSettings(false)
+                    uiState.settingsPage != null -> model.setSettingsPage(null)
                     else -> model.setShowSettings(false)
                 }
             },
@@ -1029,27 +1041,72 @@ fun RootScreen(
                         onClose = { model.setShowSettings(false) },
                     )
                 }
+                uiState.settingsPage == SettingsPage.TRIP_OPTIONS -> {
+                    TripOptionsScreen(
+                        preferences = uiState.preferences,
+                        onUpdatePreferences = model.preferencesStore::update,
+                        onBack = { model.setSettingsPage(null) },
+                        onClose = { model.setShowSettings(false) },
+                    )
+                }
+                uiState.settingsPage == SettingsPage.FAVORITE_STOPS -> {
+                    FavoriteStopsScreen(
+                        preferences = uiState.preferences,
+                        overlay = uiState.overlay,
+                        actions = savedData,
+                        onBack = { model.setSettingsPage(null) },
+                        onClose = { model.setShowSettings(false) },
+                    )
+                }
+                uiState.settingsPage == SettingsPage.SAVED_PLACES -> {
+                    SavedPlacesScreen(
+                        preferences = uiState.preferences,
+                        actions = savedData,
+                        placePicker = { onPick, onDismiss ->
+                            PlacePickerDialog(
+                                title = stringResource(R.string.places_location_title),
+                                allowsMyLocation = false,
+                                overlay = uiState.overlay,
+                                preferences = uiState.preferences,
+                                nearbyStopIds = uiState.nearbyStopIds,
+                                isDark = isDark,
+                                onRequestLocationPermission = ::requestLocationPermissionIfMissing,
+                                onSavePlace = model.preferencesStore::savePlace,
+                                onRemovePlace = model.preferencesStore::removePlace,
+                                onPick = { choice -> if (choice is PlaceChoice.Point) onPick(choice.point) },
+                                onDismiss = onDismiss,
+                            )
+                        },
+                        onBack = { model.setSettingsPage(null) },
+                        onClose = { model.setShowSettings(false) },
+                    )
+                }
                 else -> {
                     SettingsSheet(
                         preferences = uiState.preferences,
                         schedule = uiState.schedule,
-                        overlay = uiState.overlay,
-                        storedTimetables = uiState.storedTimetables,
-                        isDark = isDark,
+                        isRefreshingTimetable = uiState.isRefreshingTimetable,
+                        updateResult = uiState.timetableUpdateResult,
                         onUpdatePreferences = model.preferencesStore::update,
                         onChangeLanguage = { lang ->
                             model.preferencesStore.update { it.copy(language = lang) }
                             applyAppLanguage(lang)
                         },
-                        onOpenDataSettings = { model.setShowDataSettings(true) },
-                        onOpenMyBuses = { model.setShowMyBuses(true) },
-                        onOpenTimetables = { model.setShowTimetables(true) },
-                        onRemoveSavedPlace = model.preferencesStore::removePlace,
-                        onOpenLicenses = { model.setShowLicenses(true) },
+                        onEnsureNotificationPermission = ::ensureNotificationPermission,
+                        onRefreshTimetable = model::refreshTimetableNow,
                         onResetSettings = {
                             model.preferencesStore.resetKeepingSavedData()
                             applyAppLanguage(AppLanguage.SYSTEM)
                         },
+                        navigation = SettingsNavigation(
+                            dataSettings = { model.setShowDataSettings(true) },
+                            myBuses = { model.setShowMyBuses(true) },
+                            timetables = { model.setShowTimetables(true) },
+                            tripOptions = { model.setSettingsPage(SettingsPage.TRIP_OPTIONS) },
+                            savedPlaces = { model.setSettingsPage(SettingsPage.SAVED_PLACES) },
+                            favoriteStops = { model.setSettingsPage(SettingsPage.FAVORITE_STOPS) },
+                            about = { model.setShowLicenses(true) },
+                        ),
                         onClose = { model.setShowSettings(false) },
                     )
                 }

@@ -218,15 +218,8 @@ fun TimetablesScreen(
                             )
                         }
                         if (updateResult != null) {
-                            val msgRes = when (updateResult) {
-                                TimetableUpdateResult.UPDATED -> R.string.timetables_result_updated
-                                TimetableUpdateResult.STAGED_NEXT -> R.string.timetables_result_staged
-                                TimetableUpdateResult.UP_TO_DATE -> R.string.timetables_result_up_to_date
-                                TimetableUpdateResult.FAILED -> R.string.timetables_result_failed
-                                TimetableUpdateResult.UNREADABLE -> R.string.timetables_result_unreadable
-                            }
                             Text(
-                                text = stringResource(msgRes),
+                                text = stringResource(updateResult.message()),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (updateResult == TimetableUpdateResult.FAILED ||
                                     updateResult == TimetableUpdateResult.UNREADABLE
@@ -385,6 +378,15 @@ private data class MissingTimetableItems(
     val savedTrips: Int = 0,
 ) {
     val hasAny: Boolean get() = favorites > 0 || myBuses > 0 || savedTrips > 0
+}
+
+/** What a refresh of the timetable came to, as a sentence. */
+internal fun TimetableUpdateResult.message(): Int = when (this) {
+    TimetableUpdateResult.UPDATED -> R.string.timetables_result_updated
+    TimetableUpdateResult.STAGED_NEXT -> R.string.timetables_result_staged
+    TimetableUpdateResult.UP_TO_DATE -> R.string.timetables_result_up_to_date
+    TimetableUpdateResult.FAILED -> R.string.timetables_result_failed
+    TimetableUpdateResult.UNREADABLE -> R.string.timetables_result_unreadable
 }
 
 internal fun formatServiceDateRange(start: ServiceDate?, end: ServiceDate?): String? {

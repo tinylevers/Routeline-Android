@@ -225,7 +225,7 @@
   <string name="plan_depart_at">Depart at</string>
   <string name="plan_arrive_by">Arrive by</string>
   <string name="plan_pick_time">Choose time</string>
-  <string name="plan_options">Planner options</string>
+  <string name="plan_options">Trip options</string>
   <string name="plan_save_trip">Save trip</string>
   <string name="plan_unsave_trip">Remove saved trip</string>
   <string name="plan_saved_trips">Saved trips</string>
@@ -310,9 +310,9 @@
   <string name="settings_theme_system">System</string>
   <string name="settings_theme_light">Light</string>
   <string name="settings_theme_dark">Dark</string>
-  <string name="settings_palette">Route palette</string>
-  <string name="settings_palette_agency">Agency</string>
-  <string name="settings_palette_distinct">Distinct</string>
+  <string name="settings_palette">Route colors</string>
+  <string name="settings_palette_agency">Metro Transit</string>
+  <string name="settings_palette_distinct">High contrast</string>
   <string name="settings_palette_quiet">Quiet</string>
   <string name="settings_line_width">Route line thickness</string>
   <string name="settings_marker_size">Bus marker size</string>
@@ -322,43 +322,43 @@
   <string name="settings_show_route_on_bus">Show route name on buses</string>
 
   <string name="settings_sec_map">Map</string>
-  <string name="settings_focus_style">Focused route style</string>
-  <string name="settings_focus_hide">Hide others</string>
-  <string name="settings_focus_dim">Dim others</string>
-  <string name="settings_focus_fade">Dimmed opacity</string>
+  <string name="settings_focus_style">Other routes when one is chosen</string>
+  <string name="settings_focus_hide">Hide them</string>
+  <string name="settings_focus_dim">Fade them</string>
+  <string name="settings_focus_fade">How faint the faded routes are</string>
   <string name="settings_bus_stops">Bus stops</string>
-  <string name="settings_stops_zoomed">When zoomed</string>
+  <string name="settings_stops_zoomed">When zoomed in</string>
   <string name="settings_stops_always">Always</string>
   <string name="settings_stops_hidden">Hidden</string>
   <string name="settings_show_stop_names">Show stop names</string>
   <string name="settings_remember_map_pos">Remember map position</string>
 
   <string name="settings_sec_live">Live buses</string>
-  <string name="settings_refresh_rate">Position refresh</string>
-  <string name="settings_refresh_auto">Auto</string>
-  <string name="settings_refresh_30s">30s</string>
-  <string name="settings_refresh_60s">60s</string>
-  <string name="settings_estimate_positions">Estimate bus positions</string>
+  <string name="settings_refresh_rate">Refresh</string>
+  <string name="settings_refresh_auto">Automatic</string>
+  <string name="settings_refresh_30s">Every 30 seconds</string>
+  <string name="settings_refresh_60s">Every minute</string>
+  <string name="settings_estimate_positions">Estimate positions between reports</string>
   <string name="settings_smooth_movement">Smooth bus movement</string>
-  <string name="settings_pause_background">Pause live updates in background</string>
+  <string name="settings_pause_background">Pause in the background</string>
 
   <string name="settings_sec_times">Times</string>
-  <string name="settings_clock">Clock format</string>
+  <string name="settings_clock">Clock</string>
   <string name="settings_clock_system">System</string>
-  <string name="settings_clock_12">12h</string>
-  <string name="settings_clock_24">24h</string>
-  <string name="settings_arrivals">Arrival display</string>
+  <string name="settings_clock_12">12-hour</string>
+  <string name="settings_clock_24">24-hour</string>
+  <string name="settings_arrivals">Arrivals</string>
   <string name="settings_arrivals_minutes">Minutes</string>
-  <string name="settings_arrivals_clock">Clock</string>
-  <string name="settings_delay_detail">Delay &amp; reliability detail</string>
+  <string name="settings_arrivals_clock">Clock times</string>
+  <string name="settings_delay_detail">How late or early</string>
   <string name="settings_delay_off">Off</string>
   <string name="settings_delay_minutes">Minutes</string>
-  <string name="settings_delay_timetable">With timetable</string>
+  <string name="settings_delay_timetable">With timetable time</string>
 
   <string name="settings_sec_behavior">Behavior</string>
   <string name="settings_haptics">Haptic feedback</string>
   <string name="settings_language">Language</string>
-  <string name="settings_lang_system">System</string>
+  <string name="settings_lang_system">System default</string>
   <string name="settings_lang_en">English</string>
   <string name="settings_lang_ja">日本語</string>
 
@@ -374,11 +374,11 @@
   <string name="settings_walk_slow">Slow</string>
   <string name="settings_walk_normal">Normal</string>
   <string name="settings_walk_fast">Fast</string>
-  <string name="settings_max_walk">Max walking distance</string>
-  <string name="settings_max_transfers">Max transfers</string>
-  <string name="settings_transfer_buffer">Minimum transfer time</string>
-  <string name="settings_accessible_only">Wheelchair accessible trips only</string>
-  <string name="settings_reminder_lead">Departure reminder lead</string>
+  <string name="settings_max_walk">Farthest walk to a stop</string>
+  <string name="settings_max_transfers">Most transfers</string>
+  <string name="settings_transfer_buffer">Time to change buses</string>
+  <string name="settings_accessible_only">Wheelchair accessible only</string>
+  <string name="settings_reminder_lead">Remind me before leaving</string>
   <string name="settings_saved_places">Saved places</string>
 
   <string name="settings_sec_timetable">Timetable</string>
@@ -387,8 +387,8 @@
   <string name="settings_sec_about">About</string>
   <string name="settings_version">Version</string>
   <string name="settings_reset">Reset settings</string>
-  <string name="settings_reset_confirm_title">Reset settings?</string>
-  <string name="settings_reset_confirm_body">Resets display, map, polling, and planner options to defaults while keeping your favorite stops, favorite routes, saved places, saved trips, and watched routes.</string>
+  <string name="settings_reset_confirm_title">Reset all settings?</string>
+  <string name="settings_reset_confirm_body">Favorites and recent stops are kept.</string>
 
   <!-- Credits & Licences -->
   <string name="licenses_data_credits">Data &amp; Map Credits</string>
@@ -400,7 +400,7 @@
   <string name="licenses_gpl_warranty">Routeline is free software distributed under the GNU General Public License v3.0 WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.</string>
 
   <!-- Data & Polling Settings -->
-  <string name="data_settings_title">Mobile Data &amp; Live Polling</string>
+  <string name="data_settings_title">Mobile data settings</string>
   <string name="data_positions_always_live">Bus positions: Always live</string>
   <string name="data_positions_always_live_desc">Vehicle positions follow the city feed in real time and are never slowed down by mobile data saving.</string>
   <string name="data_save_mobile_data">Save mobile data</string>
@@ -473,9 +473,9 @@
   <string name="timetables_check_new">Check for a new timetable</string>
   <string name="timetables_result_updated">Timetable updated.</string>
   <string name="timetables_result_staged">New timetable saved; it will take over when it starts.</string>
-  <string name="timetables_result_up_to_date">Your timetable is already up to date.</string>
+  <string name="timetables_result_up_to_date">The timetable is up to date.</string>
   <string name="timetables_result_unreadable">That timetable could not be opened, so the current one stays in use.</string>
-  <string name="timetables_result_failed">Couldn\u2019t check for a new timetable right now.</string>
+  <string name="timetables_result_failed">Could not reach the server.</string>
   <string name="timetables_stored_count">%1$d saved</string>
   <string name="timetables_not_in_active">Not in this timetable</string>
   <string name="timetables_missing_favorites">Favorite stops not found: %1$d</string>
@@ -550,4 +550,39 @@
   <string name="notifications_off_title">Notifications are off</string>
   <string name="notifications_off_body">Allow notifications for Routeline in the phone\u2019s settings to get these messages.</string>
   <string name="notifications_off_warning">Notifications are off, so no alerts will arrive.</string>
+  <string name="settings_map_data">Map data</string>
+  <string name="settings_map_data_value">Madison area, on this device</string>
+  <string name="settings_fainter">Fainter</string>
+  <string name="settings_clearer">Clearer</string>
+  <string name="settings_system_page">Language and location</string>
+  <string name="settings_notify_buses">Notify me about my buses</string>
+  <string name="settings_notification_settings">Notification settings</string>
+  <string name="settings_trip_options">Trip options</string>
+  <string name="settings_sec_favorites">Favorites</string>
+  <string name="settings_favorite_stops">Favorite stops</string>
+  <string name="settings_favorite_routes">Favorite routes</string>
+  <string name="settings_sec_data">Data</string>
+  <string name="settings_timetable_version">Timetable</string>
+  <string name="settings_valid_until">Valid until</string>
+  <string name="settings_refresh_timetable">Refresh timetable now</string>
+  <string name="settings_data_credit">Timetables and live positions: Data provided under license granted by City of Madison, WI, Metro Transit. Map: © OpenStreetMap contributors, Protomaps.</string>
+  <string name="options_walking">Walking</string>
+  <string name="options_transfers">Transfers</string>
+  <string name="options_reminders">Reminders</string>
+  <string name="options_direct_only">Direct only</string>
+  <string name="favorites_empty">Tap the star on a stop to add it here.</string>
+  <string name="places_empty">Long-press a place in the trip planner, or a search result, to save it as Home, Work or a favourite place.</string>
+  <string name="places_bus_stop">Bus stop</string>
+  <string name="places_no_saved_trips">Tap the star next to Find routes to keep a trip.</string>
+  <string name="places_clear_recent">Clear recent trips</string>
+  <string name="places_name">Name</string>
+  <string name="places_kind">Kind</string>
+  <string name="places_change_location">Change location</string>
+  <string name="places_a_point">A point on the map</string>
+  <string name="places_a_stop">A bus stop</string>
+  <string name="places_delete">Delete place</string>
+  <string name="places_location_title">Location</string>
+  <string name="action_move_up">Move up</string>
+  <string name="action_move_down">Move down</string>
+  <string name="action_more_for">More for %1$s</string>
 </resources>

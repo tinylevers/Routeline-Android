@@ -182,6 +182,13 @@ data class TimetableMismatch(
 )
 
 /** Feedback message shown after a manual "Check for a new timetable" tap. */
+/** Pages under Settings. */
+enum class SettingsPage {
+    TRIP_OPTIONS,
+    SAVED_PLACES,
+    FAVORITE_STOPS,
+}
+
 enum class TimetableUpdateResult {
     UPDATED,
     STAGED_NEXT,
@@ -251,6 +258,8 @@ data class AppUiState(
     val timetableMismatch: TimetableMismatch? = null,
     val pinnedTimetable: String? = null,
     val timetableUpdateResult: TimetableUpdateResult? = null,
+    /** The page open under Settings that has no flag of its own. */
+    val settingsPage: SettingsPage? = null,
     val droppedPin: Coordinate? = null,
     val planFrom: PlaceChoice = PlaceChoice.MyLocation,
     val planTo: PlaceChoice? = null,
@@ -1904,9 +1913,14 @@ class AppModel(
                 showDataSettings = if (!show) false else it.showDataSettings,
                 showMyBuses = if (!show) false else it.showMyBuses,
                 showTimetables = if (!show) false else it.showTimetables,
+                settingsPage = if (!show) null else it.settingsPage,
                 timetableUpdateResult = if (!show) null else it.timetableUpdateResult,
             )
         }
+    }
+
+    fun setSettingsPage(page: SettingsPage?) {
+        _uiState.update { it.copy(settingsPage = page) }
     }
 
     fun setShowLicenses(show: Boolean) {

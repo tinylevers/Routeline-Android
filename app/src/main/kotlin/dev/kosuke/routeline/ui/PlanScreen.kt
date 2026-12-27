@@ -514,6 +514,8 @@ fun PlanScreen(
     val activeTarget = pickerTarget
     if (activeTarget != null) {
         PlacePickerDialog(
+            title = stringResource(R.string.plan_picker_title),
+            allowsMyLocation = true,
             overlay = overlay,
             preferences = preferences,
             nearbyStopIds = nearbyStopIds,
@@ -841,7 +843,9 @@ private fun SavedTripRow(
 }
 
 @Composable
-private fun PlacePickerDialog(
+internal fun PlacePickerDialog(
+    title: String,
+    allowsMyLocation: Boolean,
     overlay: MapOverlay?,
     preferences: Preferences,
     nearbyStopIds: List<String>,
@@ -896,7 +900,7 @@ private fun PlacePickerDialog(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = stringResource(R.string.plan_picker_title),
+                        text = title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f),
@@ -930,7 +934,7 @@ private fun PlacePickerDialog(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    if (trimmed.isEmpty()) {
+                    if (trimmed.isEmpty() && allowsMyLocation) {
                         item(key = "my-loc") {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -957,6 +961,8 @@ private fun PlacePickerDialog(
                             }
                         }
 
+                    }
+                    if (trimmed.isEmpty()) {
                         if (preferences.savedPlaces.isNotEmpty()) {
                             item(key = "saved-hdr") {
                                 Text(
@@ -1171,7 +1177,6 @@ private fun PickablePointRow(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlannerOptionsDialog(
     preferences: Preferences,
@@ -1182,72 +1187,8 @@ private fun PlannerOptionsDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.plan_options)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.settings_walk_speed), style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (speed in WalkSpeed.entries) {
-                        val labelRes = when (speed) {
-                            WalkSpeed.SLOW -> R.string.settings_walk_slow
-                            WalkSpeed.NORMAL -> R.string.settings_walk_normal
-                            WalkSpeed.FAST -> R.string.settings_walk_fast
-                        }
-                        FilterChip(
-                            selected = preferences.walkSpeed == speed,
-                            onClick = { onUpdatePreferences { it.copy(walkSpeed = speed) } },
-                            label = { Text(stringResource(labelRes)) },
-                        )
-                    }
-                }
-
-                Text(stringResource(R.string.settings_max_walk), style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (meters in listOf(400, 800, 1_200, 2_000)) {
-                        FilterChip(
-                            selected = preferences.maxWalkMeters == meters,
-                            onClick = { onUpdatePreferences { it.copy(maxWalkMeters = meters) } },
-                            label = { Text(TimeText.distance(meters.toDouble(), RegionUnits.imperial)) },
-                        )
-                    }
-                }
-
-                Text(stringResource(R.string.settings_max_transfers), style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (transfers in 0..3) {
-                        FilterChip(
-                            selected = preferences.maxTransfers == transfers,
-                            onClick = { onUpdatePreferences { it.copy(maxTransfers = transfers) } },
-                            label = { Text(transfers.toString()) },
-                        )
-                    }
-                }
-
-                Text(stringResource(R.string.settings_transfer_buffer), style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (secs in listOf(60, 180, 300)) {
-                        FilterChip(
-                            selected = preferences.transferSeconds == secs,
-                            onClick = { onUpdatePreferences { it.copy(transferSeconds = secs) } },
-                            label = { Text(stringResource(R.string.duration_minutes_short, secs / 60)) },
-                        )
-                    }
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_accessible_only),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Switch(
-                        checked = preferences.accessibleOnly,
-                        onCheckedChange = { checked ->
-                            onUpdatePreferences { it.copy(accessibleOnly = checked) }
-                        },
-                    )
-                }
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                PlanOptionsForm(preferences, onUpdatePreferences)
             }
         },
         confirmButton = {
