@@ -208,8 +208,8 @@ internal fun PlacePickerDialog(
                             }
                         }
                     }
-                    // What is typed leaves the phone, so say where it goes.
-                    item(key = "places-source") { SheetNote(stringResource(R.string.plan_picker_source)) }
+                    // What is typed leaves the phone, so say where it goes. Offline nothing leaves, and the line above says why.
+                    if (isOnline) item(key = "places-source") { SheetNote(stringResource(R.string.plan_picker_source)) }
                 }
             }
         }
