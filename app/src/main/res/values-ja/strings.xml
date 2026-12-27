@@ -103,7 +103,7 @@
   <plurals name="stop_reliability_days_recorded">
     <item quantity="other">記録%1$d日分</item>
   </plurals>
-  <string name="stop_reliability_footer">早発は時刻表より1分以上早い到着，遅延は5分以上遅い到着を指します．リアルタイム時刻の下の範囲は，同じ予測時間での過去10回中9回の到着幅を示します．</string>
+  <string name="stop_reliability_footer">早着は時刻表より1分以上早い場合，遅れは5分以上遅い場合です．ライブの時刻の下の範囲は，同じくらい先の予測のとき，過去10回中9回でバスが来た範囲です．</string>
   <plurals name="stop_reliability_rough_days">
     <item quantity="other">これまでに記録できたのは%1$d日分だけなので，数字はまだ粗いです．記録が増えるほど精度が上がります．</item>
   </plurals>
@@ -566,7 +566,7 @@
   <string name="journey_board_at">%1$sで乗車 · %2$s</string>
   <string name="journey_get_off_at">%1$sで降車 · %2$s</string>
   <string name="journey_often_late">この停留所では遅れがち (%1$d%%)</string>
-  <string name="journey_sometimes_early">早発することあり (%1$d%%)</string>
+  <string name="journey_sometimes_early">早く出ることがある（%1$d%%）</string>
   <string name="journey_transfer">乗り換え · 接続まで%1$d分</string>
   <string name="journey_stay_at">%1$sに滞在</string>
   <string name="journey_reminder_cancel">通知を設定中 · タップで解除</string>
