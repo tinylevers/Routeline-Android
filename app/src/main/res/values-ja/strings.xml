@@ -246,7 +246,7 @@
   <string name="punctuality_on_time">定刻</string>
   <string name="punctuality_late">遅れ</string>
   <plurals name="punctuality_arrivals_count">
-    <item quantity="other">%1$d件の通過</item>
+    <item quantity="other">%1$,d件の通過</item>
   </plurals>
   <string name="punctuality_hourly_chart">時間帯ごと</string>
   <string name="punctuality_spread_chart">時刻表とのずれ</string>
@@ -648,7 +648,7 @@
   <string name="punctuality_minutes_late">+%1$d分</string>
   <string name="punctuality_minutes_early">−%1$d分</string>
   <string name="punctuality_exactly_on_time">定時</string>
-  <string name="punctuality_footer_days">%1$d日分を記録（%2$s〜%3$s）．到着は全路線・全停留所の合計で%4$d回．到着数が十分な時間帯だけ描いています．</string>
+  <string name="punctuality_footer_days">%1$d日分を記録（%2$s〜%3$s）．到着は全路線・全停留所の合計で%4$,d回．到着数が十分な時間帯だけ描いています．</string>
   <string name="notif_due_timetable">%1$s · 到着予定 %2$s（時刻表 %3$s）</string>
   <string name="notif_timetable">%1$s · 時刻表 %2$s</string>
 </resources>

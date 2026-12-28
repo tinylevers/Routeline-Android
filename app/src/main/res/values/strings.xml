@@ -254,8 +254,8 @@
   <string name="punctuality_on_time">On time</string>
   <string name="punctuality_late">Late</string>
   <plurals name="punctuality_arrivals_count">
-    <item quantity="one">%1$d arrival</item>
-    <item quantity="other">%1$d arrivals</item>
+    <item quantity="one">%1$,d arrival</item>
+    <item quantity="other">%1$,d arrivals</item>
   </plurals>
   <string name="punctuality_hourly_chart">By hour of the day</string>
   <string name="punctuality_spread_chart">How far from the timetable</string>
@@ -662,7 +662,7 @@
   <string name="punctuality_minutes_late">+%1$d min</string>
   <string name="punctuality_minutes_early">−%1$d min</string>
   <string name="punctuality_exactly_on_time">on time</string>
-  <string name="punctuality_footer_days">%1$d days recorded (%2$s to %3$s). %4$d arrivals over every route and stop together. Only hours with enough arrivals are drawn.</string>
+  <string name="punctuality_footer_days">%1$d days recorded (%2$s to %3$s). %4$,d arrivals over every route and stop together. Only hours with enough arrivals are drawn.</string>
   <string name="notif_due_timetable">%1$s · due %2$s, timetable %3$s</string>
   <string name="notif_timetable">%1$s · timetable %2$s</string>
 </resources>
