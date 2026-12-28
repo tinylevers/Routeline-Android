@@ -37,7 +37,7 @@ All libraries shipped in the app are recorded below with exact versions and lice
 | Noto Sans map label glyphs (`.pbf`) | `app/src/main/assets/glyphs/` | Bundled from `protomaps/basemaps-assets` | `:app` assets | SIL Open Font License 1.1 (`app/src/main/assets/glyphs/OFL.txt`) |
 | Map styles (`basemap-light.json`, `basemap-dark.json`) | `app/src/main/assets/basemap-{light,dark}.json` | Generated from `@protomaps/basemaps` | `:app` assets | BSD 3-Clause / CC0 / MIT (`app/src/main/assets/licenses/protomaps-basemaps.txt`) |
 | Offline map data (`madison.pmtiles`, outside Git) | Synced via `tools/sync_local_assets.sh` to `app/src/main/assets/maps/` | Derived from OpenStreetMap via Protomaps | `:app` local data | © OpenStreetMap contributors, ODbL 1.0 |
-| Timetable & live feeds | City of Madison, WI, Metro Transit | Synced via `tools/sync_local_assets.sh` / live HTTPS | `:core`, `:app` | The feed’s `terms_of_use.txt`, included in the timetable ZIP |
+| Timetable, live feeds, and the punctuality statistics made from them | City of Madison, WI, Metro Transit | Synced via `tools/sync_local_assets.sh` / live HTTPS | `:core`, `:app` | The feed’s `terms_of_use.txt`, included in the timetable ZIP |
 
 ## Used to build and test, not shipped
 

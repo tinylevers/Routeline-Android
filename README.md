@@ -6,6 +6,15 @@ A fast, live bus map for Madison, WI (Metro Transit) on Android (Kotlin + Jetpac
 >
 > **iOS Baseline:** `v1.0.0` (`main` at `0e4a434`, 2026-12; includes "My buses" commute notifications, multi-timetable auto-switching and `Settings > Timetables`, `Settings > About` with Privacy Policy & Support links, first-launch loading chip, location-off dialog, live bus GPS age ticker, map-matched launch background, and large-text accessibility polish). The map's zoom and pan limit follows `74dfe65` (1.4.6, not yet released).
 
+## Install
+
+Routeline is not on an app store: the APK is attached to each [release](https://github.com/tinylevers/Routeline-Android/releases/latest). It needs Android 8.0 or later. It has been checked on an Android emulator, not yet on a physical phone.
+
+1. From the [latest release](https://github.com/tinylevers/Routeline-Android/releases/latest), download `Routeline-<version>.apk` (about 81 MB).
+2. To check that the file is the published one, download `Routeline-<version>.apk.sha256` into the same folder and, on a computer, run `shasum -a 256 -c Routeline-<version>.apk.sha256`. It prints `OK`.
+3. Open the APK on the phone. The first time, Android says that for your security the phone isn't allowed to install unknown apps from this source: choose **Settings**, allow it for the app you opened the file with, and go back.
+4. To update, download the newer APK and open it. It installs over the old one and keeps your settings, saved places and My buses.
+
 ## Compared with the iOS app
 
 The screens, wording and behaviour follow the iOS app. Both apps read the same map, timetable, map style and punctuality files, and save settings, My buses rules, saved places and the data meter in the same JSON shape under the same names. Neither app can export them yet, so nothing moves from one phone to the other by itself.
@@ -46,6 +55,8 @@ pmtiles extract "https://build.protomaps.com/<YYYYMMDD>.pmtiles" \
 curl -fsSL "https://transitdata.cityofmadison.com/GTFS/mmt_gtfs.zip" \
   -o app/src/main/assets/seed/mmt_gtfs.zip
 ```
+
+The punctuality statistics (`punctuality.json`) are made from recordings of the live feeds and cannot be downloaded; a build without them shows none. How the released APK is built is in [`docs/release.md`](docs/release.md).
 
 ```bash
 ./gradlew :core:test              # Pure Kotlin/JVM GTFS, planner, bundling & realtime tests
