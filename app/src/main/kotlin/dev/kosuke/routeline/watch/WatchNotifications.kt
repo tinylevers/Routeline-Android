@@ -214,6 +214,7 @@ class WatchNotifier(
                 .setContentIntent(launchAppIntent())
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setGroup(ownGroup(event.id))
 
             if (event.kind == WatchKind.LATE || event.kind == WatchKind.EARLY) {
                 val mins = maxOf(1, (event.seconds / 60.0).roundToInt())
@@ -252,6 +253,7 @@ class WatchNotifier(
             .setContentIntent(launchAppIntent())
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setGroup(ownGroup("reminder:$journeyId"))
 
         try {
             NotificationManagerCompat.from(appContext).notify(
@@ -262,6 +264,12 @@ class WatchNotifier(
             // Permission revoked at runtime.
         }
     }
+
+    /**
+     * Every notice is a group to itself. Left ungrouped, Android files a new one with those already showing and
+     * delivers it without a sound, a reminder to leave among them.
+     */
+    private fun ownGroup(id: String): String = "notice:$id"
 
     private fun launchAppIntent(): PendingIntent {
         val intent = Intent(appContext, MainActivity::class.java).apply {
@@ -328,6 +336,7 @@ class WatchNotifier(
                 .setOnlyAlertOnce(true)
                 .setSilent(quiet)
                 .setPriority(if (quiet) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_DEFAULT)
+                .setGroup(ownGroup(notice.id))
 
             if (notice.kind == WatchNotice.Kind.LATE || notice.kind == WatchNotice.Kind.EARLY) {
                 val mins = maxOf(1, abs(notice.minutes))
