@@ -55,7 +55,8 @@ sealed class CameraRequest {
     data class FlyTo(
         override val id: Long,
         val coordinate: Coordinate,
-        val zoom: Double? = null,
+        /** The map zooms in to at least this and never back out. */
+        val minimumZoom: Double,
         val bottomInsetDp: Double = 0.0,
         val leadingInsetDp: Double = 0.0,
     ) : CameraRequest()
@@ -438,7 +439,7 @@ fun MapContainer(
 
         when (req) {
             is CameraRequest.FlyTo -> {
-                val targetZoom = req.zoom ?: maxOf(map.cameraPosition.zoom, 15.0)
+                val targetZoom = maxOf(map.cameraPosition.zoom, req.minimumZoom)
                 val effectiveLeading = if (req.leadingInsetDp > 0.0) req.leadingInsetDp else currentLeadingInsetDp
                 val effectiveBottom = if (currentIsWide) 0.0 else req.bottomInsetDp
                 animateFlyTo(

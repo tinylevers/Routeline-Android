@@ -1561,7 +1561,7 @@ class AppModel(
             CameraRequest.FlyTo(
                 id = cameraReqCounter.getAndIncrement(),
                 coordinate = Coordinate(stop.latitude, stop.longitude),
-                zoom = 15.5,
+                minimumZoom = 15.0,
                 bottomInsetDp = 340.0,
             )
         } else {
@@ -1602,10 +1602,15 @@ class AppModel(
         }
 
         val camReq = if (fly && vehicle != null) {
+            // The marker is drawn where the bus is estimated to be by now, which can be hundreds of metres past its
+            // last report: go there, or the bus just tapped is off the screen.
+            val drawn = busAnimator.positions(SystemClock.elapsedRealtime() / 1_000.0).list
+                .firstOrNull { it.vehicle.id == vehicle.id }
+                ?.coordinate
             CameraRequest.FlyTo(
                 id = cameraReqCounter.getAndIncrement(),
-                coordinate = Coordinate(vehicle.latitude, vehicle.longitude),
-                zoom = 15.2,
+                coordinate = drawn ?: Coordinate(vehicle.latitude, vehicle.longitude),
+                minimumZoom = 14.0,
                 bottomInsetDp = 340.0,
             )
         } else {
@@ -2679,7 +2684,7 @@ class AppModel(
                 cameraRequest = CameraRequest.FlyTo(
                     id = cameraReqCounter.getAndIncrement(),
                     coordinate = here,
-                    zoom = 15.2,
+                    minimumZoom = 15.0,
                     bottomInsetDp = if (sheetOpen) 340.0 else 0.0,
                 ),
             )
