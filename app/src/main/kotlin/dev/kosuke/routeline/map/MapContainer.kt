@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.view.Gravity
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -15,9 +16,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -27,6 +31,7 @@ import dev.kosuke.routeline.core.Coordinate
 import dev.kosuke.routeline.core.Schedule
 import java.time.Instant
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +42,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
-import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
@@ -68,6 +72,7 @@ sealed class CameraRequest {
 private class MapHolder {
     var map: MapLibreMap? = null
     var layers: MapLayers? = null
+    var limiter: CameraLimiter? = null
     var loadedDark: Boolean? = null
     var loadedOverlayId: String? = null
     var styleLoadGeneration: Long = 0L
@@ -92,6 +97,7 @@ private class MapHolder {
         mapView.onDestroy()
         isDestroyed = true
         layers = null
+        limiter = null
         map = null
     }
 }
@@ -121,6 +127,9 @@ fun MapContainer(
     leadingInsetDp: Double = 0.0,
     isWide: Boolean = false,
     onMapLongPress: ((latitude: Double, longitude: Double) -> Unit)? = null,
+    sheetCoverDp: Double = 0.0,
+    panelCoverDp: Double = 0.0,
+    topOverlayDp: () -> Double = { 0.0 },
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current.density
@@ -134,12 +143,14 @@ fun MapContainer(
     val currentOnMapLongPress by rememberUpdatedState(onMapLongPress)
     val currentLeadingInsetDp by rememberUpdatedState(leadingInsetDp)
     val currentIsWide by rememberUpdatedState(isWide)
+    val currentTopOverlayDp by rememberUpdatedState(topOverlayDp)
     val currentState by rememberUpdatedState(mapState)
     val currentSchedule by rememberUpdatedState(schedule)
     val currentDelays by rememberUpdatedState(vehicleDelays)
 
     val holder = remember { MapHolder() }
     var mapReady by remember { mutableStateOf(false) }
+    var viewSize by remember { mutableStateOf(IntSize.Zero) }
     var styleReadyVersion by remember { mutableIntStateOf(0) }
 
     val mapView = remember {
@@ -234,6 +245,8 @@ fun MapContainer(
                 .zoom(initialZoom)
                 .build()
 
+            holder.limiter = CameraLimiter(map)
+
             map.addOnMapClickListener { latLng ->
                 val activeLayers = holder.layers ?: return@addOnMapClickListener false
                 val screenPt: PointF = map.projection.toScreenLocation(latLng)
@@ -266,6 +279,20 @@ fun MapContainer(
             }
             mapReady = true
         }
+    }
+
+    // Keep the camera around the bundled map, whatever the sheet or the panel covers. Declared before the camera requests,
+    // so that a request made with the same change is the move that stands.
+    val statusTop = WindowInsets.statusBars.getTop(LocalDensity.current)
+    LaunchedEffect(mapReady, viewSize, sheetCoverDp, panelCoverDp, statusTop) {
+        if (!mapReady || holder.isDestroyed || viewSize == IntSize.Zero) return@LaunchedEffect
+        holder.limiter?.setView(
+            CameraLimit.Viewport(
+                width = viewSize.width / density.toDouble(),
+                height = viewSize.height / density.toDouble(),
+                covers = CameraLimit.covers(sheetCoverDp, panelCoverDp, statusTop / density.toDouble()),
+            ),
+        )
     }
 
     // Load or reload style only when mapReady, dark mode, or overlay identity changes
@@ -377,7 +404,13 @@ fun MapContainer(
         if (!mapReady || holder.isDestroyed) return@LaunchedEffect
         val req = cameraRequest ?: return@LaunchedEffect
         val map = holder.map ?: return@LaunchedEffect
+        val limiter = holder.limiter ?: return@LaunchedEffect
         if (req.id == holder.lastCameraRequestId) return@LaunchedEffect
+        // A fit leaves room for the chips at the top, which are laid out by the same change that asked for it.
+        if (req is CameraRequest.FitBounds) {
+            withFrameNanos {}
+            withFrameNanos {}
+        }
         holder.lastCameraRequestId = req.id
         currentOnCameraRequestHandled?.invoke(req.id)
 
@@ -389,8 +422,9 @@ fun MapContainer(
         ) {
             if (!coord.latitude.isFinite() || !coord.longitude.isFinite()) return
             if (coord.latitude < -90.0 || coord.latitude > 90.0 || coord.longitude < -180.0 || coord.longitude > 180.0) return
+            val endZoom = max(zoom, limiter.minimumZoom)
             val cosLat = cos(Math.toRadians(coord.latitude)).coerceAtLeast(1e-4)
-            val mppAtTargetZoom = (METERS_PER_POINT_AT_ZOOM_ZERO * cosLat) / 2.0.pow(zoom)
+            val mppAtTargetZoom = (METERS_PER_POINT_AT_ZOOM_ZERO * cosLat) / 2.0.pow(endZoom)
             val center = CameraMath.flyCenter(
                 latitude = coord.latitude,
                 longitude = coord.longitude,
@@ -399,11 +433,7 @@ fun MapContainer(
                 leadingInset = leadingInsetDp,
             )
             if (!center.latitude.isFinite() || !center.longitude.isFinite()) return
-            val pos = CameraPosition.Builder()
-                .target(LatLng(center.latitude.coerceIn(-90.0, 90.0), center.longitude))
-                .zoom(zoom)
-                .build()
-            map.animateCamera(CameraUpdateFactory.newCameraPosition(pos), 450)
+            limiter.move(center, endZoom, 450)
         }
 
         when (req) {
@@ -458,23 +488,28 @@ fun MapContainer(
                         leadingInset = effectiveLeading,
                         wide = effectiveWide,
                         viewportHeightDp = viewportHeightDp,
+                        topOverlay = currentTopOverlayDp(),
                     )
-                    try {
-                        val update = CameraUpdateFactory.newLatLngBounds(
-                            builder.build(),
+                    // Only for the zoom: the centre it gives comes with a camera padding.
+                    val fitted = map.getCameraForLatLngBounds(
+                        builder.build(),
+                        intArrayOf(
                             (pad.left * density).roundToInt(),
                             (pad.top * density).roundToInt(),
                             (pad.right * density).roundToInt(),
                             (pad.bottom * density).roundToInt(),
-                        )
-                        map.animateCamera(update, 500)
-                    } catch (_: Exception) {
+                        ),
+                    )
+                    if (fitted == null) {
                         animateFlyTo(
                             coord = finite.first(),
                             zoom = 15.0,
                             bottomInsetDp = effectiveBottom,
                             leadingInsetDp = effectiveLeading,
                         )
+                    } else {
+                        val zoom = max(fitted.zoom, limiter.minimumZoom)
+                        limiter.move(CameraMath.fitCenter(minLat, maxLat, minLon, maxLon, pad, zoom), zoom, 500)
                     }
                 }
             }
@@ -483,7 +518,7 @@ fun MapContainer(
 
     AndroidView(
         factory = { mapView },
-        modifier = modifier,
+        modifier = modifier.onSizeChanged { viewSize = it },
     )
 }
 

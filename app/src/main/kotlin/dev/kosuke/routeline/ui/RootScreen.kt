@@ -67,6 +67,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +76,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -434,6 +437,10 @@ fun RootScreen(
                 label = "detailSheetHeight",
             )
 
+            // How far down the chips at the top reach, for a fit to stay clear of them.
+            var topChipsBottomPx by remember { mutableFloatStateOf(0f) }
+            val screenDensity = LocalDensity.current.density
+
             // 1. Always-mounted full-screen MapContainer (never recreated across layout/mode changes)
             MapContainer(
                 mapState = mapState,
@@ -453,6 +460,16 @@ fun RootScreen(
                 onMapLongPress = { lat, lon ->
                     performHaptic()
                     model.setDroppedPin(Coordinate(lat, lon))
+                },
+                sheetCoverDp = if (!isWide && uiState.activeSheet != null) {
+                    (if (isSheetExpanded) expandedSheetHeight else restingSheetHeight).value.toDouble()
+                } else {
+                    0.0
+                },
+                // The rail alone hides too little to count.
+                panelCoverDp = if (showsWidePanel) leadingInsetDp else 0.0,
+                topOverlayDp = {
+                    if (uiState.focus.isActive) topChipsBottomPx / screenDensity.toDouble() else 0.0
                 },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -559,7 +576,8 @@ fun RootScreen(
                     .statusBarsPadding()
                     .padding(start = if (isWide) leadingInsetDp.dp else 68.dp, top = 12.dp, end = if (isWide) 72.dp else 68.dp)
                     .widthIn(max = 560.dp)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .onGloballyPositioned { topChipsBottomPx = it.boundsInRoot().bottom },
             ) {
                 // As tall as the menu button, so that the two sit level.
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.heightIn(min = 48.dp)) {

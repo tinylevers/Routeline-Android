@@ -7,7 +7,7 @@ Workspace rules live in `~/Developer/AGENTS.md`; this file adds project-specific
 ## Reference
 
 - **Canonical iOS reference**: [tinylevers/Routeline](https://github.com/tinylevers/Routeline).
-- **iOS Baseline**: `v1.0.0` (`main` at `0e4a434`, 2026-12; includes `CommuteWatch` / "My buses" commute notifications, `FeedSelection` + `TimetableIndex` / `LinkHealth` / `TimetableSwitch` multi-timetable auto-switching, `Settings > Timetables`, `Settings > About`, first-launch loading chip, location-off dialog, live bus age ticker, map-matched launch background, and large-text accessibility polish). Record any later iOS sync commit here and in `README.md`.
+- **iOS Baseline**: `v1.0.0` (`main` at `0e4a434`, 2026-12; includes `CommuteWatch` / "My buses" commute notifications, `FeedSelection` + `TimetableIndex` / `LinkHealth` / `TimetableSwitch` multi-timetable auto-switching, `Settings > Timetables`, `Settings > About`, first-launch loading chip, location-off dialog, live bus age ticker, map-matched launch background, and large-text accessibility polish). Record any later iOS sync commit here and in `README.md`. The map's zoom and pan limit follows `74dfe65` (1.4.6, not yet released).
 - **Detailed port roadmap**: [`docs/android-port-spec.md`](docs/android-port-spec.md).
 
 ## Technical Context
