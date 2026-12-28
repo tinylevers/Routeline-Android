@@ -762,11 +762,15 @@ class AppModel(
         _uiState.update { it.copy(switchingTimetable = role) }
         val previousPin = _uiState.value.pinnedTimetable
         val hadActive = activeFile.isFile && activeFile.length() > 0L
+        // Only three fit: the one in that place goes. Forget what the City said about its file, or the next check is
+        // told "not changed" and never brings it back.
+        val dropsStored = hadActive && oldActiveDest.isFile
         moveFileAtomic(targetFile, swapTimetableFile)
         if (hadActive) {
             moveFileAtomic(activeFile, oldActiveDest)
         }
         moveFileAtomic(swapTimetableFile, activeFile)
+        if (dropsStored) transport.forgetTimetableHeaders(kvStore)
 
         val newPin = if (byHand) targetIndex.feedVersion.ifBlank { "manual" } else null
         kvStore.putString(PINNED_TIMETABLE_KEY, newPin)
