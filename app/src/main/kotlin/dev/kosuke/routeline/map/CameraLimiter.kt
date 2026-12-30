@@ -38,7 +38,7 @@ internal class CameraLimiter(private val map: MapLibreMap) {
 
     /** The zoom farthest out, or none before the view has a size. */
     val minimumZoom: Double
-        get() = view?.let { CameraLimit.minimumZoom(coverage, it) } ?: 0.0
+        get() = view?.let { CameraLimit.minimumZoom(coverage, it, CameraLimit.MARGIN) } ?: 0.0
 
     /** The view or what covers it changed: a camera that may no longer be where it is comes back. */
     fun setView(new: CameraLimit.Viewport) {
@@ -108,7 +108,7 @@ internal class CameraLimiter(private val map: MapLibreMap) {
     }
 
     private fun centers(view: CameraLimit.Viewport, zoom: Double): CameraLimit.Box =
-        CameraLimit.centers(CameraLimit.reach(coverage, view, zoom), view, zoom)
+        CameraLimit.centers(CameraLimit.reach(coverage, view, zoom, CameraLimit.MARGIN), view, zoom)
 
     private fun limit(area: CameraLimit.Box) {
         if (area == applied) return

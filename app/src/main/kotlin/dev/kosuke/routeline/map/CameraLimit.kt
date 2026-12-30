@@ -47,23 +47,52 @@ object CameraLimit {
         )
     }
 
-    /** The zoom farthest out: the one at which the whole of [box] fits the part of the view that nothing covers. */
-    fun minimumZoom(box: Box, view: Viewport): Double {
+    /**
+     * How much past each side of the box, as a share of its width or height, the map also shows and can be moved to,
+     * so that where the buses go is never at the very edge of the screen.
+     */
+    const val MARGIN: Double = 0.2
+
+    /**
+     * The zoom farthest out: the one at which the whole of [box], with [margin] around it, fits the part of the view
+     * that nothing covers. The margin gives way where the map has no tiles that far: it never takes the view farther
+     * out than the tiles go, unless the box alone needs that.
+     */
+    fun minimumZoom(box: Box, view: Viewport, margin: Double = 0.0): Double {
         val width = (x(box.east) - x(box.west)) * TILE_SIZE
         val height = (y(box.south) - y(box.north)) * TILE_SIZE
         // A quarter of the view at the least, so that covers over nearly all of it do not send the camera far away.
         val freeWidth = max(view.width - view.covers.leading, view.width / 4)
         val freeHeight = max(view.height - view.covers.top - view.covers.bottom, view.height / 4)
-        return log2(min(freeWidth / width, freeHeight / height))
+        val bare = log2(min(freeWidth / width, freeHeight / height))
+        if (margin <= 0.0) return bare
+        val framed = bare - log2(1 + 2 * margin)
+        // What a panel or sheet hides needs no tiles.
+        val shownHeight = max(view.height - view.covers.bottom, view.height / 4)
+        // The tiles reach farther at each whole zoom level below: the first level whose ground holds the view decides.
+        for (level in floor(framed).toInt()..floor(bare).toInt()) {
+            val ground = drawn(box, level.toDouble())
+            val fits = log2(
+                max(
+                    freeWidth / ((x(ground.east) - x(ground.west)) * TILE_SIZE),
+                    shownHeight / ((y(ground.south) - y(ground.north)) * TILE_SIZE),
+                ),
+            )
+            val zoom = maxOf(framed, level.toDouble(), fits)
+            if (zoom < level + 1) return min(zoom, bare)
+        }
+        return bare
     }
 
     /**
      * What the view may show at [zoom]. Across a side where the view is longer than [box]: as far as keeps the whole box on
-     * it. Where it is shorter: the box, so that the view stops at its edges. Either way stretched by what is covered, so
-     * that the free part of the view can reach every edge of [box]. And never so far that the free part shows ground the
-     * bundled map has no tiles for ([drawn]): where the view is longer than that ground, it is centred on it.
+     * it, [margin] clear of its edges. Where it is shorter: [margin] past the box, but no more than half the view, so
+     * that an edge of the box can be brought to the middle and close in there is no wandering off into empty country.
+     * Either way stretched by what is covered, so that the free part of the view can reach every edge of [box]. And
+     * never so far that the free part shows ground the bundled map has no tiles for ([drawn]), so the margin may be
+     * narrower: where the view is longer than that ground, it is centred on it.
      */
-    fun reach(box: Box, view: Viewport, zoom: Double): Box {
+    fun reach(box: Box, view: Viewport, zoom: Double, margin: Double = 0.0): Box {
         val world = worldSize(zoom)
         val tiles = drawn(box, zoom)
         val covers = view.covers
@@ -74,6 +103,7 @@ object CameraLimit {
             tiles = x(box.west) - x(tiles.west) to x(tiles.east) - x(box.east),
             covers = covers.leading / world to 0.0,
             hidden = covers.leading / world to 0.0,
+            extra = margin * (x(box.east) - x(box.west)),
         )
         // A sheet hides what is under it; the status line at the top does not.
         val (northward, southward) = margins(
@@ -82,6 +112,7 @@ object CameraLimit {
             tiles = y(box.north) - y(tiles.north) to y(tiles.south) - y(box.south),
             covers = covers.top / world to covers.bottom / world,
             hidden = 0.0 to covers.bottom / world,
+            extra = margin * (y(box.south) - y(box.north)),
         )
         return Box(
             south = if (southward > 0.0) latitude(y(box.south) + southward) else box.south,
@@ -140,14 +171,23 @@ object CameraLimit {
         tiles: Pair<Double, Double>,
         covers: Pair<Double, Double>,
         hidden: Pair<Double, Double>,
+        extra: Double,
     ): Pair<Double, Double> {
-        val spare = max(0.0, view - box)
+        // Past an edge: as far as leaves the other edge on screen with its margin, and at least the margin (or half the
+        // view, where that is less).
+        val wanted = max(min(extra, view / 2), view - box - extra)
         // As far as the tiles go, and past them under what hides the map; never less than what brings an edge out of a cover.
         val before = max(tiles.first + hidden.first, covers.first)
         val after = max(tiles.second + hidden.second, covers.second)
         val short = view - (before + box + after)
         if (short > 0.0) return before + short / 2 to after + short / 2
-        return min(max(spare, covers.first), before) to min(max(spare, covers.second), after)
+        var first = min(max(wanted, covers.first), before)
+        var second = min(max(wanted, covers.second), after)
+        // Never less than the view is wide, or MapLibre would zoom in to fit: where one side has few tiles, the other
+        // gives more.
+        first = min(first + max(0.0, view - (first + box + second)), before)
+        second = min(second + max(0.0, view - (first + box + second)), after)
+        return first to second
     }
 
     private fun inset(low: Double, high: Double, by: Double): Pair<Double, Double> {

@@ -95,6 +95,56 @@ class CameraLimitTests {
         }
     }
 
+    /** Where the camera ends up when it asks for [wanted], with the margin around the box. */
+    private fun heldWithMargin(wanted: Coordinate, zoom: Double, view: CameraLimit.Viewport): Coordinate =
+        CameraLimit.clamp(wanted, CameraLimit.centers(CameraLimit.reach(box, view, zoom, 0.2), view, zoom))
+
+    @Test
+    fun withAMarginTheFarthestViewLeavesItOnBothSides() {
+        val zoom = CameraLimit.minimumZoom(box, phone, 0.2)
+        val shown = edges(box, middle, zoom, phone)
+        val width = shown.right - shown.left
+        assertEquals(phone.width / 1.4, width, 0.01)
+        for (wanted in farAway) {
+            val e = edges(box, heldWithMargin(wanted, zoom, phone), zoom, phone)
+            // A fifth of the box stays clear on each side, wherever the camera was asked to go.
+            assertTrue(e.left >= 0.2 * width - 0.01 && e.right <= phone.width - 0.2 * width + 0.01, "$e")
+            val clear = 0.2 * (e.bottom - e.top)
+            assertTrue(e.top >= clear - 0.01 && e.bottom <= phone.height - clear + 0.01, "$e")
+        }
+    }
+
+    @Test
+    fun theMarginNeverTakesTheViewPastTheTiles() {
+        for (view in listOf(phone, tabletLandscape, CameraLimit.Viewport(1032.0, 1376.0))) {
+            val zoom = CameraLimit.minimumZoom(box, view, 0.2)
+            val bare = CameraLimit.minimumZoom(box, view)
+            assertTrue(zoom <= bare && zoom >= bare - kotlin.math.log2(1.4) - 1e-9, "$view")
+            for (wanted in farAway) {
+                for (at in listOf(zoom, zoom + 0.4, zoom + 1.2, 14.0)) {
+                    val e = edges(CameraLimit.drawn(box, at), heldWithMargin(wanted, at, view), at, view)
+                    assertTrue(
+                        e.left <= 0.01 && e.top <= 0.01 && e.right >= view.width - 0.01 && e.bottom >= view.height - 0.01,
+                        "$view zoom $at from $wanted: $e",
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun closeInTheMapGoesPastTheBoxByTheMarginOrHalfTheViewAsFarAsThereAreTiles() {
+        for (zoom in listOf(11.0, 12.5, 14.0)) {
+            val reach = CameraLimit.reach(box, phone, zoom, 0.2)
+            val tiles = CameraLimit.drawn(box, zoom)
+            val wide = kotlin.math.min(0.2 * (box.east - box.west), phone.width / CameraLimit.worldSize(zoom) / 2 * 360)
+            assertEquals(kotlin.math.min(box.east + wide, tiles.east), reach.east, 1e-9)
+            assertEquals(kotlin.math.max(box.west - wide, tiles.west), reach.west, 1e-9)
+            assertTrue(reach.north <= tiles.north + 1e-9 && reach.south >= tiles.south - 1e-9)
+            assertEquals(reach, reach.union(box))
+        }
+    }
+
     @Test
     fun aCameraThatAlreadyShowsOnlyTheBoxStaysWhereItIs() {
         val kept = held(middle, 14.0, phone)
