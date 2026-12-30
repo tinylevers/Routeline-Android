@@ -186,6 +186,80 @@ class RouteBundlingTests {
     }
 
     @Test
+    fun aLittleDetourToAStopDoesNotBendTheLines() {
+        // The shape steps about 20 m off the street into a bay and comes back onto the same course 90 m on.
+        val points = street(-89.40, -89.38).toMutableList()
+        points[31] = Coordinate(43.00018, points[31].longitude)
+        points[32] = Coordinate(43.00018, points[32].longitude)
+        val result = RouteBundler.overview(listOf(input("A", order = 1, points = points)))
+        assertTrue(result.flatMap { it.coordinates }.all { abs(it.latitude - 43.0) < 0.00003 })
+    }
+
+    @Test
+    fun aMoveToAnotherStreetIsNotStraightenedAway() {
+        val points = street(-89.40, -89.39) + street(-89.39, -89.38, latitude = 43.0006)
+        val latitudes = RouteBundler.overview(listOf(input("A", order = 1, points = points)))
+            .flatMap { it.coordinates }.map { it.latitude }
+        assertTrue(latitudes.min() < 43.00005 && latitudes.max() > 43.00055)
+    }
+
+    @Test
+    fun aRouteJoiningForAWhileDoesNotMoveTheOthers() {
+        // C rides along the middle of the street that A and B share: A and B keep the lanes they had.
+        val result = RouteBundler.overview(
+            listOf(
+                input("A", order = 1, points = street(-89.400, -89.370)),
+                input("B", order = 2, points = street(-89.400, -89.370)),
+                input("C", order = 3, points = street(-89.390, -89.380)),
+            ),
+        )
+        assertEquals(1, lines(result, "A").map { it.lane }.toSet().size)
+        assertEquals(1, lines(result, "B").map { it.lane }.toSet().size)
+    }
+
+    /** A walk through the points, in metres east and north. */
+    private fun walk(points: List<Pair<Double, Double>>): List<RouteBundler.Piece> =
+        points.zipWithNext { a, b ->
+            RouteBundler.Piece(
+                RouteBundler.Point(a.first, a.second),
+                RouteBundler.Point(b.first, b.second),
+                key = null,
+                sign = 1.0,
+            )
+        }
+
+    @Test
+    fun aZigZagAtACornerIsTakenOut() {
+        // West along a street, then south, out and back twice on the way: what snapping can leave at a corner.
+        val pieces = walk(
+            listOf(
+                20.0 to 0.0, 6.0 to 1.0, 10.0 to -15.0, 5.0 to -7.0, -1.0 to 1.0, 5.0 to -7.0, 10.0 to -15.0,
+                7.0 to -20.0, 3.0 to -26.0,
+            ),
+        )
+        assertEquals(listOf(1.0, -15.0, -20.0, -26.0), RouteBundler.unlooped(pieces).map { it.to.y })
+    }
+
+    @Test
+    fun aStraightStreetOfShortStepsIsKept() {
+        assertEquals(20, RouteBundler.unlooped(walk((0..20).map { it.toDouble() to 0.0 })).size)
+    }
+
+    @Test
+    fun aLongSpurTheBusDrivesIntoIsKept() {
+        val spur = walk(listOf(0.0 to 0.0, 100.0 to 0.0, 100.0 to 100.0, 100.0 to 0.0, 200.0 to 0.0))
+        assertEquals(4, RouteBundler.unlooped(spur).size)
+    }
+
+    @Test
+    fun aTurnIsOneCornerAndAGentleBendNone() {
+        val turn = walk((0..10).map { it * 10.0 to 0.0 } + (1..10).map { 100.0 to it * 10.0 })
+        assertEquals(setOf(10), RouteBundler.corners(turn))
+        val bend = walk((0..20).map { it * 10.0 to it * it / 4.0 })
+        assertTrue(RouteBundler.corners(bend).isEmpty())
+    }
+
+    @Test
     fun crowdCountsTheRoutesOnAStreet() {
         val result = RouteBundler.overview(
             listOf(
