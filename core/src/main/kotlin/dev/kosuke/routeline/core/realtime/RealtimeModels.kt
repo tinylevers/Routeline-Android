@@ -70,6 +70,9 @@ data class TripPrediction(
     val stops: List<StopPrediction>,
 )
 
+/** True when the trip does not run: cancelled, or taken out altogether. */
+val TripPrediction.isCancelled: Boolean get() = isCancelledRelationship(scheduleRelationship)
+
 /** Inclusive active time range for a [ServiceAlert]. */
 data class AlertPeriod(
     val start: Instant? = null,

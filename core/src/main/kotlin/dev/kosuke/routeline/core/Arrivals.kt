@@ -15,6 +15,8 @@ data class Arrival(
     val status: Status,
     val vehicle: VehicleSample?,
     val cancelled: Boolean,
+    /** True when the trip updates say the bus will not stop here. Listed only where the board asks for it. */
+    val skipped: Boolean = false,
 ) {
     /** Realtime availability status for this arrival. */
     enum class Status {
@@ -66,6 +68,8 @@ data class TripStopEta(
     val scheduled: Instant,
     val predicted: Instant?,
     val passed: Boolean,
+    /** True when the trip updates say the bus will not stop here. */
+    val skipped: Boolean = false,
 ) {
     val id: Int get() = sequence
     val expected: Instant get() = predicted ?: scheduled
@@ -87,7 +91,8 @@ object Arrivals {
     /**
      * Computes departures at [stopId] around [now], combining static schedule times with
      * live vehicle tracking and stop predictions. Earlier departures within [earlierSeconds]
-     * are preserved without counting against [limit].
+     * are preserved without counting against [limit]. A bus that will not stop here is left
+     * out unless [includingSkipped] asks for it.
      */
     fun upcoming(
         schedule: Schedule,
@@ -98,6 +103,7 @@ object Arrivals {
         vehicles: List<VehicleSample>,
         limit: Int = 40,
         earlierSeconds: Long = 0L,
+        includingSkipped: Boolean = false,
     ): List<Arrival> {
         val safeEarlier = earlierSeconds.coerceIn(0L, MAX_SEARCH_SPAN_SECONDS)
         val safeWindow = windowSeconds.coerceIn(0L, MAX_SEARCH_SPAN_SECONDS)
@@ -143,7 +149,8 @@ object Arrivals {
             }
             val cancelled = prediction != null && isCancelledRelationship(prediction.scheduleRelationship)
             val stopPred = findStopPrediction(prediction, dep.sequence, stopId)
-            if (stopPred != null && isSkippedStop(stopPred)) continue
+            val skipped = stopPred != null && isSkippedStop(stopPred)
+            if (skipped && !includingSkipped) continue
 
             val vehicle = vehiclesByTrip[dep.tripId]?.firstOrNull { v ->
                 if (v.startDate.isNotEmpty()) {
@@ -152,7 +159,8 @@ object Arrivals {
                     schedule.serviceDate(dep.tripId, now) == dep.serviceDate
                 }
             }
-            val predicted = stopPred?.departure ?: stopPred?.arrival
+            // A bus that will not stop has no arrival here to predict: the row keeps the timetable's time.
+            val predicted = if (skipped) null else stopPred?.departure ?: stopPred?.arrival
             val status = if (vehicle != null && predicted != null) {
                 Arrival.Status.LIVE
             } else {
@@ -170,6 +178,7 @@ object Arrivals {
                 status = status,
                 vehicle = vehicle,
                 cancelled = cancelled,
+                skipped = skipped,
             )
 
             if (arrival.hasGone(now) && arrival.expected.isBefore(dropGoneBefore)) {
@@ -183,7 +192,9 @@ object Arrivals {
         return (gone + upcoming.take(safeLimit)).sortedWith(arrivalOrder)
     }
 
-    /** Returns every non-skipped stop along [tripId] with its ETA and whether it has been passed. */
+    /**
+     * Returns every stop along [tripId] with its ETA, whether it has been passed, and whether the bus will skip it.
+     */
     fun tripStops(
         schedule: Schedule,
         tripId: String,
@@ -204,10 +215,10 @@ object Arrivals {
         val result = ArrayList<TripStopEta>(stopTimes.size)
         for (st in stopTimes) {
             val stopPred = findStopPrediction(prediction, st.sequence, st.stopId)
-            if (stopPred != null && isSkippedStop(stopPred)) continue
+            val skipped = stopPred != null && isSkippedStop(stopPred)
 
             val scheduled = origin.plusSeconds(st.arrival.toLong())
-            val predicted = stopPred?.arrival ?: stopPred?.departure
+            val predicted = if (skipped) null else stopPred?.arrival ?: stopPred?.departure
             val expected = predicted ?: scheduled
             val passed = if (currentSequence != null) {
                 st.sequence < currentSequence
@@ -221,13 +232,14 @@ object Arrivals {
                     scheduled = scheduled,
                     predicted = predicted,
                     passed = passed,
+                    skipped = skipped,
                 ),
             )
         }
         return result
     }
 
-    /** Returns only stops along [tripId] that have not yet been passed as of [now]. */
+    /** Returns only the stops the bus will still call at, as of [now]. */
     fun remainingStops(
         schedule: Schedule,
         tripId: String,
@@ -235,7 +247,7 @@ object Arrivals {
         prediction: TripPrediction?,
     ): List<TripStopEta> =
         tripStops(schedule = schedule, tripId = tripId, now = now, prediction = prediction)
-            .filter { !it.passed }
+            .filter { !it.passed && !it.skipped }
 
     private fun findStopPrediction(
         prediction: TripPrediction?,

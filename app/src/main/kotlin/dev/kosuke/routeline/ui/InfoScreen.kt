@@ -481,7 +481,9 @@ private fun FavoriteStopRow(
                 predictions = predictions,
                 vehicles = vehicles,
                 limit = 12,
-            ).filter { arrival -> arrival.routeId !in preferences.hiddenRoutes && !arrival.isUnconfirmed(now) }.take(3)
+            ).filter { arrival ->
+                arrival.routeId !in preferences.hiddenRoutes && !arrival.isUnconfirmed(now) && !arrival.cancelled
+            }.take(3)
         }.orEmpty()
     }
     // Two stops with the same name, one on each side of the street, can only be told apart by where their buses go.

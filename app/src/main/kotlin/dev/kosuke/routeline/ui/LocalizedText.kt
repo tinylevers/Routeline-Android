@@ -55,6 +55,7 @@ internal fun localizedArrival(
     timeText: TimeText,
 ): String {
     if (arrival.cancelled) return stringResource(R.string.arrival_cancelled)
+    if (arrival.skipped) return stringResource(R.string.arrival_not_stopping)
     if (timeText.arrivalStyle == ArrivalStyle.CLOCK) return timeText.clock(arrival.expected)
     val mins = arrival.minutes(now)
     return when {

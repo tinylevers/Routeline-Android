@@ -66,6 +66,10 @@ data class StopTime(
     val sequence: Int,
     val arrival: Int,
     val departure: Int,
+    /** False where the timetable says nobody can get on here (`pickup_type` 1)... */
+    val boards: Boolean = true,
+    /** ...or off (`drop_off_type` 1). */
+    val alights: Boolean = true,
 )
 
 /** Indexed stop visit linking back to a trip and stop sequence. */
@@ -74,6 +78,8 @@ data class StopVisit(
     val sequence: Int,
     val arrival: Int,
     val departure: Int,
+    /** False where nobody can get on (`pickup_type` 1). */
+    val boards: Boolean = true,
 )
 
 /** Resolved scheduled departure instant at a stop. */

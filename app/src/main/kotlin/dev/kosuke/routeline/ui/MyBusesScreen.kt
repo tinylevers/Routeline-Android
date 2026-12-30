@@ -97,6 +97,7 @@ fun MyBusesScreen(
     isDark: Boolean,
     onUpdatePreferences: ((Preferences) -> Preferences) -> Unit,
     onEnsureNotificationPermission: (onGranted: () -> Unit) -> Unit,
+    isDropOffOnly: (String) -> Boolean,
     onSaveRule: (WatchRule) -> Unit,
     onDeleteRule: (String) -> Unit,
     onToggleRule: (String) -> Unit,
@@ -327,6 +328,7 @@ fun MyBusesScreen(
             preferences = preferences,
             timeText = timeText,
             isDark = isDark,
+            isDropOffOnly = isDropOffOnly,
             onSave = { updated ->
                 onSaveRule(updated)
                 editingRule = null
@@ -421,6 +423,7 @@ private fun WatchRuleEditorDialog(
     preferences: Preferences,
     timeText: TimeText,
     isDark: Boolean,
+    isDropOffOnly: (String) -> Boolean,
     onSave: (WatchRule) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
@@ -450,7 +453,9 @@ private fun WatchRuleEditorDialog(
         stringResource(R.string.weekday_sun_short),
     )
 
-    val canSave = stopId.isNotBlank() && selectedDays.isNotEmpty() && startMinute < endMinute
+    // A watch waits for a bus to get on, so it needs a stop where one picks riders up.
+    val noBoarding = isDropOffOnly(stopId)
+    val canSave = stopId.isNotBlank() && !noBoarding && selectedDays.isNotEmpty() && startMinute < endMinute
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -503,6 +508,13 @@ private fun WatchRuleEditorDialog(
                                 }
                                 Icon(Icons.Default.ChevronRight, contentDescription = null)
                             }
+                        }
+                        if (noBoarding) {
+                            Text(
+                                text = stringResource(R.string.my_buses_no_boarding),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
                         }
                     }
 

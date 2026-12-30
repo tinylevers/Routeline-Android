@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Schedule
@@ -60,6 +61,7 @@ fun TripSheet(
     now: Instant,
     timeText: TimeText,
     preferences: Preferences,
+    cancelled: Boolean,
     onBackToStop: (String) -> Unit,
     onSelectStop: (String) -> Unit,
     onClose: () -> Unit,
@@ -95,15 +97,22 @@ fun TripSheet(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() },
             )
+            val statusColor =
+                if (cancelled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    Icons.Default.Schedule,
+                    if (cancelled) Icons.Default.Cancel else Icons.Default.Schedule,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = statusColor,
                     modifier = Modifier.size(14.dp),
                 )
                 Spacer(Modifier.width(6.dp))
-                Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = if (cancelled) stringResource(R.string.arrival_cancelled) else status,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = if (cancelled) FontWeight.SemiBold else null,
+                    color = statusColor,
+                )
             }
             if (trip.directionName.isNotEmpty()) {
                 Text(

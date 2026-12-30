@@ -9,7 +9,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kosuke.routeline.R
@@ -50,8 +55,11 @@ internal fun TripStopRow(
     val detailed = detail.showDelay && detail.showScheduled
     val large = LocalDensity.current.fontScale >= 1.5f
     val delay = eta.predicted?.let { (it.epochSecond - eta.scheduled.epochSecond).toDouble().roundToInt() }
-    val delayLabel = if (!eta.passed && detail.showDelay) localizedDelay(delay) else null
-    val time = timeText.clock(if (detailed || eta.passed) eta.scheduled else eta.expected)
+    val delayLabel = if (!eta.passed && !eta.skipped && detail.showDelay) localizedDelay(delay) else null
+    // A stop the bus will skip keeps the timetable's time, struck out.
+    val skipped = eta.skipped && !eta.passed
+    val time = timeText.clock(if (detailed || eta.passed || eta.skipped) eta.scheduled else eta.expected)
+    val timeDecoration = if (skipped) TextDecoration.LineThrough else null
     val passedDescription = stringResource(R.string.trip_stop_passed)
 
     val name: @Composable (Modifier) -> Unit = { modifier ->
@@ -62,6 +70,22 @@ internal fun TripStopRow(
                 maxLines = if (large) Int.MAX_VALUE else 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (skipped) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(
+                        Icons.Default.Block,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.arrival_not_stopping),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
             if (delayLabel != null) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
@@ -93,13 +117,23 @@ internal fun TripStopRow(
     if (large) {
         Column(modifier = row, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             name(Modifier)
-            Text(time, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(
+                time,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                textDecoration = timeDecoration,
+            )
         }
     } else {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = row) {
             name(Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
-            Text(time, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(
+                time,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                textDecoration = timeDecoration,
+            )
         }
     }
 }

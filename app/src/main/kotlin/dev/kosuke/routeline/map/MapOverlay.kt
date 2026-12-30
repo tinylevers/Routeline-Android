@@ -88,7 +88,7 @@ data class MapOverlayData(
     fun encodeJson(): String = json.encodeToString(serializer(), this)
 
     companion object {
-        const val CURRENT_VERSION: Int = 13
+        const val CURRENT_VERSION: Int = 14
 
         private val json = Json {
             ignoreUnknownKeys = true

@@ -72,9 +72,11 @@ internal fun Double.roundToIntClamped(): Int {
     return coerceIn(Int.MIN_VALUE.toDouble(), Int.MAX_VALUE.toDouble()).roundToInt()
 }
 
+/** The trip does not run: cancelled, or taken out altogether. */
 internal fun isCancelledRelationship(relationship: String): Boolean =
     relationship.equals("CANCELED", ignoreCase = true) ||
-        relationship.equals("CANCELLED", ignoreCase = true)
+        relationship.equals("CANCELLED", ignoreCase = true) ||
+        relationship.equals("DELETED", ignoreCase = true)
 
 internal fun isSkippedStop(stop: StopPrediction): Boolean =
     stop.skipped || stop.scheduleRelationship.equals("SKIPPED", ignoreCase = true)

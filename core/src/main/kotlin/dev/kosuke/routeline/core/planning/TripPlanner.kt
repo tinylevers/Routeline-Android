@@ -83,6 +83,9 @@ class TripPlanner(val schedule: Schedule) {
         val arriveInstant: Instant,
         val delay: Int?,
         val isLive: Boolean,
+        /** The timetable lets riders on at [fromStop], and off at [toStop]. */
+        val boards: Boolean,
+        val alights: Boolean,
     )
 
     private class Boarded(
@@ -549,6 +552,8 @@ class TripPlanner(val schedule: Schedule) {
                                 arriveInstant = arrInstant,
                                 delay = delayAt[depSt.sequence],
                                 isLive = isLive,
+                                boards = depSt.boards,
+                                alights = arrSt.alights,
                             ),
                         )
                     }
@@ -648,7 +653,7 @@ class TripPlanner(val schedule: Schedule) {
                 var board = boarded[c.tripInstanceKey]
                 val canExtend = if (board == null) {
                     val prevLabel = prev[c.fromStop]
-                    if (prevLabel != null && usable[c.fromStop]) {
+                    if (prevLabel != null && usable[c.fromStop] && c.boards) {
                         val needed = if (prevLabel.arrivedByBus) {
                             prevLabel.arrival + minTransfer
                         } else {
@@ -670,7 +675,7 @@ class TripPlanner(val schedule: Schedule) {
                 } else {
                     false
                 }
-                if (canExtend && board != null && usable[c.toStop]) {
+                if (canExtend && board != null && usable[c.toStop] && c.alights) {
                     val existing = curr[c.toStop]
                     if (existing == null || c.arrival < existing.arrival) {
                         curr[c.toStop] = Label(

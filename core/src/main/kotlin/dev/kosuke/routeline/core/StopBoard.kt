@@ -39,7 +39,9 @@ object StopBoard {
         predictions: List<TripPrediction>,
         vehicles: List<VehicleSample>,
     ): Board {
-        fun coming(list: List<Arrival>): Boolean = list.any { !it.hasGone(now) && !it.isUnconfirmed(now) }
+        // A bus that will not stop or does not run is listed, so that nobody waits for it, but it is not coming.
+        fun coming(list: List<Arrival>): Boolean =
+            list.any { !it.hasGone(now) && !it.isUnconfirmed(now) && !it.skipped && !it.cancelled }
 
         val near = Arrivals.upcoming(
             schedule = schedule,
@@ -50,6 +52,7 @@ object StopBoard {
             vehicles = vehicles,
             limit = rowLimit(windowSeconds),
             earlierSeconds = earlierSeconds,
+            includingSkipped = true,
         )
         if (coming(near)) return Board(near)
         val resumed = Arrivals.upcoming(
@@ -61,6 +64,7 @@ object StopBoard {
             vehicles = vehicles,
             limit = RESUME_ROWS,
             earlierSeconds = earlierSeconds,
+            includingSkipped = true,
         )
         return Board(resumed, isLater = coming(resumed))
     }

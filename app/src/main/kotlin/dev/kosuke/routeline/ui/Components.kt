@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -78,6 +79,12 @@ internal fun LiveStatus(
             Icons.Default.Cancel,
             MaterialTheme.colorScheme.error,
             stringResource(R.string.arrival_cancelled),
+            MaterialTheme.colorScheme.error,
+        )
+        arrival.skipped -> Status(
+            Icons.Default.Block,
+            MaterialTheme.colorScheme.error,
+            stringResource(R.string.arrival_not_stopping),
             MaterialTheme.colorScheme.error,
         )
         departed -> Status(

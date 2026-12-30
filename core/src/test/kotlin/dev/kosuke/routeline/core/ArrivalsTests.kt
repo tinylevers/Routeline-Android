@@ -235,6 +235,63 @@ class ArrivalsTests {
     }
 
     @Test
+    fun theBoardListsABusThatWillSkipTheStopAtItsTimetableTime(@TempDir dir: Path) {
+        val schedule = makeFeed(dir)
+        val board = StopBoard.build(
+            schedule = schedule, stopId = "s1", now = monday(schedule, 7, 50),
+            windowSeconds = 20L * 3600L, earlierSeconds = 0L,
+            predictions = listOf(prediction("t1", "s1", 1, monday(schedule, 8, 4), skipped = true)),
+            vehicles = listOf(vehicle("t1")),
+        )
+        assertEquals(listOf("t1", "t2"), board.arrivals.map { it.tripId })
+        val skipped = board.arrivals.first()
+        assertTrue(skipped.skipped)
+        assertNull(skipped.predicted)
+        assertEquals(monday(schedule, 8, 0), skipped.expected)
+    }
+
+    @Test
+    fun aBusThatWillNotComeIsNotCountedAsComing(@TempDir dir: Path) {
+        val schedule = makeFeed(dir)
+        // Only t1 falls inside the window, and it is cancelled or skips the stop: the board says when service resumes.
+        for (update in listOf(
+            prediction("t1", "s1", 1, monday(schedule, 8, 0), relationship = "DELETED"),
+            prediction("t1", "s1", 1, monday(schedule, 8, 0), skipped = true),
+        )) {
+            val board = StopBoard.build(
+                schedule = schedule, stopId = "s1", now = monday(schedule, 7, 50),
+                windowSeconds = 3600L, earlierSeconds = 0L, predictions = listOf(update), vehicles = emptyList(),
+            )
+            assertTrue(board.isLater)
+            assertTrue("t2" in board.arrivals.map { it.tripId })
+        }
+    }
+
+    @Test
+    fun aDeletedTripIsCancelled(@TempDir dir: Path) {
+        val schedule = makeFeed(dir)
+        val result = Arrivals.upcoming(
+            schedule = schedule, stopId = "s1", now = monday(schedule, 7, 50),
+            windowSeconds = 3600L,
+            predictions = listOf(prediction("t1", "s1", 1, monday(schedule, 8, 0), relationship = "DELETED")),
+            vehicles = emptyList(),
+        )
+        assertTrue(result.single().cancelled)
+    }
+
+    @Test
+    fun theTripsStopListMarksAStopTheBusWillSkip(@TempDir dir: Path) {
+        val schedule = makeFeed(dir)
+        val update = prediction("t1", "s2", 2, monday(schedule, 8, 12), skipped = true)
+        val stops = Arrivals.tripStops(schedule, "t1", monday(schedule, 7, 50), update)
+        assertEquals(listOf("s1", "s2"), stops.map { it.stopId })
+        assertEquals(listOf(false, true), stops.map { it.skipped })
+        assertNull(stops[1].predicted)
+        val remaining = Arrivals.remainingStops(schedule, "t1", monday(schedule, 7, 50), update)
+        assertEquals(listOf("s1"), remaining.map { it.stopId })
+    }
+
+    @Test
     fun windowLimitsHowFarAheadWeLook(@TempDir dir: Path) {
         val schedule = makeFeed(dir)
         val result = Arrivals.upcoming(

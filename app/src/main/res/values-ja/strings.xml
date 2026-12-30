@@ -115,6 +115,8 @@
   <string name="arrival_live">ライブ</string>
   <string name="arrival_scheduled">時刻表どおり</string>
   <string name="arrival_cancelled">運休</string>
+  <string name="arrival_not_stopping">ここには止まりません</string>
+  <string name="stop_drop_off_only">このバス停は降車専用です．乗るときは近くのバス停を使ってください．</string>
   <string name="timetable_back_to_live">発車標に戻る</string>
   <string name="timetable_all_routes">すべての路線</string>
   <string name="timetable_no_trips">この日は運行がありません．</string>
@@ -395,6 +397,7 @@
   <string name="my_buses_from">出発</string>
   <string name="my_buses_to">到着</string>
   <string name="my_buses_hours_invalid">終了は開始より後にしてください．</string>
+  <string name="my_buses_no_boarding">このバス停では乗れません．乗るバス停を選んでください．</string>
   <string name="weekday_mon_short">月</string>
   <string name="weekday_tue_short">火</string>
   <string name="weekday_wed_short">水</string>

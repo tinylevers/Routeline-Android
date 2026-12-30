@@ -102,6 +102,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.kosuke.routeline.R
 import dev.kosuke.routeline.applyAppLanguage
+import dev.kosuke.routeline.core.isDropOffOnly
 import dev.kosuke.routeline.core.Arrival
 import dev.kosuke.routeline.core.Coordinate
 import dev.kosuke.routeline.core.FleetCounts
@@ -966,6 +967,7 @@ fun RootScreen(
                         isDark = isDark,
                         onUpdatePreferences = model.preferencesStore::update,
                         onEnsureNotificationPermission = ::ensureNotificationPermission,
+                        isDropOffOnly = { stopId -> uiState.schedule?.isDropOffOnly(stopId) == true },
                         onSaveRule = model::saveWatchRule,
                         onDeleteRule = model::deleteWatchRule,
                         onToggleRule = model::toggleWatchRule,
@@ -1376,6 +1378,7 @@ private fun ActiveSheetContent(
                         model.minimizeSheet()
                     },
                     onClose = model::closeSheet,
+                    onSelectStop = { stopId -> model.selectStop(stopId, fly = true) },
                     onDirectionsToStop = {
                         onRequestLocationPermission()
                         model.startDirectionsTo(
@@ -1474,6 +1477,7 @@ private fun ActiveSheetContent(
                 now = uiState.now,
                 timeText = timeText,
                 preferences = uiState.preferences,
+                cancelled = model.isCancelled(activeSheet.tripId, activeSheet.serviceDate),
                 onBackToStop = { stopId -> model.selectStop(stopId, fly = true) },
                 onSelectStop = { stopId -> model.selectStop(stopId, fly = true) },
                 onClose = model::closeSheet,

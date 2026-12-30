@@ -49,6 +49,7 @@ import dev.kosuke.routeline.core.TimetableSwitch
 import dev.kosuke.routeline.core.TripPlanner
 import dev.kosuke.routeline.core.TripPrediction
 import dev.kosuke.routeline.core.TripStopEta
+import dev.kosuke.routeline.core.isCancelled
 import dev.kosuke.routeline.core.VehicleSample
 import dev.kosuke.routeline.core.ViaStop
 import dev.kosuke.routeline.core.WatchEvaluator
@@ -2633,6 +2634,14 @@ class AppModel(
             currentSequence = currentSequence,
             serviceDate = serviceDate,
         )
+    }
+
+    /** Whether the city says this run of a trip does not happen. */
+    fun isCancelled(tripId: String, serviceDate: ServiceDate): Boolean {
+        val date = serviceDate.value.toString()
+        return _uiState.value.predictions.any { p ->
+            p.tripId == tripId && (p.startDate.isEmpty() || p.startDate == date) && p.isCancelled
+        }
     }
 
     /** The rider's position, or `null` when it is unknown. Never a substitute such as the city centre. */

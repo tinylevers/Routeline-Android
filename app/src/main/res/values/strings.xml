@@ -118,6 +118,8 @@
   <string name="arrival_live">Live</string>
   <string name="arrival_scheduled">Scheduled</string>
   <string name="arrival_cancelled">Cancelled</string>
+  <string name="arrival_not_stopping">Not stopping here</string>
+  <string name="stop_drop_off_only">Buses only let riders off here. To get on, use a stop nearby.</string>
   <string name="timetable_back_to_live">Live board</string>
   <string name="timetable_all_routes">All routes</string>
   <string name="timetable_no_trips">No service on this day.</string>
@@ -405,6 +407,7 @@
   <string name="my_buses_from">From</string>
   <string name="my_buses_to">To</string>
   <string name="my_buses_hours_invalid">The end has to be after the start.</string>
+  <string name="my_buses_no_boarding">No bus picks riders up here. Choose the stop you get on at.</string>
   <string name="weekday_mon_short">M</string>
   <string name="weekday_tue_short">T</string>
   <string name="weekday_wed_short">W</string>

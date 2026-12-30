@@ -260,7 +260,9 @@ class TripPlannerTests {
     @Test
     fun unreachableDestinationGivesNoJourney(@TempDir dir: Path) {
         val schedule = makePlannerFeed(dir)
-        assertTrue(TripPlanner(schedule).planDepartAt(stop(schedule, "A"), stop(schedule, "F"), monday(schedule, 7, 55)).isEmpty())
+        // Far from every stop.
+        val far = point(43.1, -89.3, "Far")
+        assertTrue(TripPlanner(schedule).planDepartAt(stop(schedule, "A"), far, monday(schedule, 7, 55)).isEmpty())
     }
 
     @Test
@@ -485,7 +487,8 @@ class TripPlannerTests {
         val schedule = makePlannerFeed(dir)
         val journeys = TripPlanner(schedule).planViaDepartAt(
             from = stop(schedule, "A"),
-            via = listOf(ViaStop(stop(schedule, "F"), dwellSeconds = 600.0)),
+            // A place far from every stop, so nothing reaches it.
+            via = listOf(ViaStop(point(43.1, -89.3, "Far"), dwellSeconds = 600.0)),
             to = stop(schedule, "D"),
             departAt = monday(schedule, 7, 55),
         )

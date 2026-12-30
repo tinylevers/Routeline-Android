@@ -128,8 +128,9 @@ class Schedule(
     }
 
     /**
-     * Returns scheduled departures from [fromStopId] within `[from, until]`, excluding
-     * terminal arrivals (last stop of each trip) and sorted chronologically by departure [Instant].
+     * Returns scheduled departures from [fromStopId] within `[from, until]`, sorted chronologically by
+     * departure [Instant]. Visits where nobody can get on are left out: a trip's last stop, and those the
+     * timetable marks as taking no riders.
      */
     fun scheduledDepartures(fromStopId: String, from: Instant, until: Instant): List<ScheduledDeparture> {
         if (until.isBefore(from)) return emptyList()
@@ -153,8 +154,7 @@ class Schedule(
                     if (visit.departure.toLong() < minSec) continue
                     val trip = trips[visit.tripId] ?: continue
                     if (trip.serviceId !in activeServices) continue
-                    val tripStops = stopTimes[visit.tripId] ?: continue
-                    if (tripStops.lastOrNull()?.sequence == visit.sequence) continue
+                    if (!canBoard(visit)) continue
 
                     val depInstant = origin.plusSeconds(visit.departure.toLong())
                     if (!depInstant.isBefore(from) && !depInstant.isAfter(until)) {
@@ -349,6 +349,9 @@ class Schedule(
             val stops = parseStops(readFile("stops.txt"))
             val trips = parseTrips(readFile("trips.txt"))
             val (stopTimes, visitsByStop) = parseStopTimes(readFile("stop_times.txt"), stops, trips)
+            // A stop no trip calls at (a station's own entry, an entrance, a stop out of use) has nothing to
+            // show: left out, so that the map and the search only offer places a bus comes to.
+            val usedStops = stops.filterKeys { it in visitsByStop }
             val shapes = parseShapes(readFile("shapes.txt"))
             val calendars = parseCalendars(readFile("calendar.txt"))
             val calendarExceptions = parseCalendarExceptions(readFile("calendar_dates.txt"))
@@ -359,7 +362,7 @@ class Schedule(
                 feedStart = feedInfo.start,
                 feedEnd = feedInfo.end,
                 routes = routes,
-                stops = stops,
+                stops = usedStops,
                 trips = trips,
                 stopTimes = stopTimes,
                 shapes = shapes,
@@ -515,6 +518,8 @@ class Schedule(
             val depCol = csv.header["departure_time"]
             val stopCol = csv.header["stop_id"]
             val seqCol = csv.header["stop_sequence"]
+            val pickupCol = csv.header["pickup_type"]
+            val dropOffCol = csv.header["drop_off_type"]
 
             val byTrip = HashMap<String, MutableList<StopTime>>(trips.size.coerceAtLeast(16))
             val byStop = HashMap<String, MutableList<StopVisit>>(stops.size.coerceAtLeast(16))
@@ -534,10 +539,13 @@ class Schedule(
                 val tripId = trips[rawTripId]?.id ?: rawTripId
                 val stopId = stops[rawStopId]?.id ?: rawStopId
 
+                // 1 means "not here"; 2 and 3 (ask the operator or the driver) still let a rider on or off.
+                val boards = row.int(pickupCol) != 1
+                val alights = row.int(dropOffCol) != 1
                 byTrip.getOrPut(tripId) { ArrayList() }
-                    .add(StopTime(stopId = stopId, sequence = sequence, arrival = arrival, departure = departure))
+                    .add(StopTime(stopId, sequence, arrival, departure, boards = boards, alights = alights))
                 byStop.getOrPut(stopId) { ArrayList() }
-                    .add(StopVisit(tripId = tripId, sequence = sequence, arrival = arrival, departure = departure))
+                    .add(StopVisit(tripId, sequence, arrival, departure, boards = boards))
             }
 
             for (list in byTrip.values) {

@@ -27,6 +27,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.VerticalAlignBottom
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
@@ -78,6 +79,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kosuke.routeline.R
 import dev.kosuke.routeline.core.Arrival
+import dev.kosuke.routeline.core.BoardingStop
 import dev.kosuke.routeline.core.CardinalDirection
 import dev.kosuke.routeline.core.Compass
 import dev.kosuke.routeline.core.Coordinate
@@ -90,6 +92,8 @@ import dev.kosuke.routeline.core.ServiceAlert
 import dev.kosuke.routeline.core.StopBoard
 import dev.kosuke.routeline.core.TripPrediction
 import dev.kosuke.routeline.core.VehicleSample
+import dev.kosuke.routeline.core.boardingStops
+import dev.kosuke.routeline.core.isDropOffOnly
 import dev.kosuke.routeline.map.MapOverlay
 import dev.kosuke.routeline.map.MapOverlayData
 import dev.kosuke.routeline.support.ArrivalStyle
@@ -148,6 +152,7 @@ fun StopSheet(
     onSelectTimetableEntry: (ScheduledDeparture, Arrival?) -> Unit,
     onMinimize: () -> Unit,
     onClose: () -> Unit,
+    onSelectStop: (String) -> Unit,
     modifier: Modifier = Modifier,
     onDirectionsToStop: (() -> Unit)? = null,
     onOpenPunctuality: ((routeId: String, stopId: String, dayType: DayType, wholeRoute: Boolean) -> Unit)? = null,
@@ -272,6 +277,11 @@ fun StopSheet(
             return@Column
         }
 
+        // Where nobody can get on, the board gives way to the stops nearby to board at.
+        val dropOffOnly = remember(stop.id, schedule) { schedule?.isDropOffOnly(stop.id) == true }
+        val boardingStops = remember(stop.id, schedule) {
+            if (dropOffOnly) schedule?.boardingStops(near = stop.id).orEmpty() else emptyList()
+        }
         val arrivals = board.arrivals
         // A stop served in more than one direction (a terminus, a loop) says which way each bus goes.
         val directions = arrivals.associate { it.tripId to schedule?.trips?.get(it.tripId)?.directionName.orEmpty() }
@@ -304,7 +314,30 @@ fun StopSheet(
                     HorizontalDivider()
                 }
 
-                item(key = "earlier-controls") {
+                if (dropOffOnly) {
+                    item(key = "drop-off-only") {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        ) {
+                            Icon(
+                                Icons.Default.VerticalAlignBottom,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.stop_drop_off_only),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                    items(boardingStops, key = { "boarding-${it.stop.id}" }) { candidate ->
+                        BoardingStopRow(candidate, overlay, preferences, onSelectStop)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    }
+                }
+
+                if (!dropOffOnly) item(key = "earlier-controls") {
                     BoardControls(
                         label = stringResource(
                             if (hasEarlierWindow) R.string.stop_even_earlier else R.string.stop_earlier_departures,
@@ -316,7 +349,7 @@ fun StopSheet(
                     )
                 }
 
-                if (arrivals.isEmpty()) {
+                if (arrivals.isEmpty() && !dropOffOnly) {
                     item(key = "empty-departures") {
                         Text(
                             text = stringResource(
@@ -364,7 +397,7 @@ fun StopSheet(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                 }
 
-                item(key = "later-controls") {
+                if (!dropOffOnly) item(key = "later-controls") {
                     BoardControls(
                         label = stringResource(R.string.stop_later_departures),
                         icon = Icons.Default.KeyboardArrowDown,
@@ -468,7 +501,7 @@ fun StopSheet(
                     }
                 }
 
-                if (schedule != null) {
+                if (schedule != null && !dropOffOnly) {
                     item(key = "full-timetable-row") {
                         HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
                         Row(
@@ -578,6 +611,41 @@ internal fun compassArrow(degrees: Int?): ImageVector = when (Compass.direction(
     null -> Icons.Default.Place
 }
 
+/** A stop nearby where one of this stop's routes picks riders up. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BoardingStopRow(
+    candidate: BoardingStop,
+    overlay: MapOverlay?,
+    preferences: Preferences,
+    onSelectStop: (String) -> Unit,
+) {
+    val details = listOfNotNull(
+        localizedBound(candidate.stop.facing),
+        TimeText.distance(candidate.meters, RegionUnits.imperial),
+    )
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onSelectStop(candidate.stop.id) }
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .semantics(mergeDescendants = true) {},
+    ) {
+        Text(text = candidate.stop.name, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            text = details.joinToString(" \u00B7 "),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (routeId in candidate.routeIds) {
+                RouteBadge(routeId = routeId, overlay = overlay, palette = preferences.routePalette, compact = true)
+            }
+        }
+    }
+}
+
 /** The button that reaches further back or forward, and the way back once the board has been extended. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -651,7 +719,7 @@ private fun ArrivalRow(
                 Text(
                     text = arrival.headsign.prettyHeadsign(),
                     style = MaterialTheme.typography.bodyLarge,
-                    textDecoration = if (arrival.cancelled) TextDecoration.LineThrough else null,
+                    textDecoration = if (arrival.cancelled || arrival.skipped) TextDecoration.LineThrough else null,
                     modifier = Modifier.alignByBaseline(),
                 )
                 if (direction != null) {
@@ -739,7 +807,7 @@ private fun ArrivalTimes(
 
     Column(horizontalAlignment = Alignment.End) {
         when {
-            arrival.cancelled -> Text(
+            arrival.cancelled || arrival.skipped -> Text(
                 text = timeText.clock(arrival.scheduled),
                 style = large,
                 color = quiet,
